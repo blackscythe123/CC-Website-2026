@@ -271,6 +271,9 @@ export interface SectionRequest {
   url: string;
   createdAt: string;
   check: SectionChangeCheck;
+  /** Site checks on the request's current version: ready to publish, still waiting, or failed. */
+  ci: "ready" | "waiting" | "failed";
+  ciMessage: string | null;
 }
 
 /** Open section requests the user may see: their own, plus any they could publish. */
@@ -284,7 +287,10 @@ export async function listSectionRequests(token: string, login: string, roles: C
     const check = classifySectionFiles(files);
     const mine = (pr.user?.login || "").toLowerCase() === login.toLowerCase();
     if (!mine && !(check.ok && roleFor(roles, login, check))) continue;
+    const ciMessage = await ciProblem(octokit, pr.head.sha);
     out.push({
+      ci: ciMessage === null ? "ready" : /failed|cancelled/.test(ciMessage) ? "failed" : "waiting",
+      ciMessage,
       pullNumber: pr.number,
       title: pr.title,
       author: pr.user?.login || "",

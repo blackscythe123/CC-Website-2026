@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ALL_VERTICAL_SLUGS, getLiveClubRoles } from "@/lib/roles";
-import { canManageSections, editableTargets } from "@/lib/sections-auth";
+import { PEOPLE_TEAMS } from "@coding-club/content-schema/sections";
+import { canManageSections, editableTargets, sectionEditorRole } from "@/lib/sections-auth";
 import { listSectionRequests, submitSectionChange, type SectionChange, type SectionImage } from "@/lib/sections-pipeline";
 import { errorStatus, sessionUser } from "@/lib/sections-api";
 
@@ -24,7 +25,8 @@ export async function GET(request: NextRequest) {
       ],
     }));
     const requests = await listSectionRequests(user.token, user.login, roles);
-    return NextResponse.json({ login: user.login, superadmin, targets, managed, prHeads: superadmin ? roles.pr_heads || [] : undefined, requests });
+    const peopleTeams = PEOPLE_TEAMS.filter((team) => sectionEditorRole(roles, user.login, { scope: "club", type: "people", team }));
+    return NextResponse.json({ login: user.login, superadmin, targets, managed, peopleTeams, prHeads: superadmin ? roles.pr_heads || [] : undefined, requests });
   } catch (e) {
     console.error("Sections overview error:", e);
     return NextResponse.json({ error: "Couldn't load sections from GitHub." }, { status: 502 });

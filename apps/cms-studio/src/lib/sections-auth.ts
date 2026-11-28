@@ -32,7 +32,7 @@ export function sectionEditorRole(roles: ClubRoles, login: string, t: SectionTar
   if (t.scope === "club") {
     if (t.type !== "people") return null;
     if (has(roles.pr_heads, login)) return "pr_head";
-    if (isHead(roles, login, t.team)) return "vertical_head";
+    if (t.team && isHead(roles, login, t.team)) return "vertical_head";
     return null;
   }
   if (!def.scopes.includes("vertical") || !roles.vertical_heads || !(t.scope in roles.vertical_heads)) return null;

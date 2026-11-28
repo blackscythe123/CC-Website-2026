@@ -87,7 +87,9 @@ test("extension rule: every section type is registered in the schema, the portal
     assert.ok(blocks.includes(type.includes("-") ? `'${type}'` : `${type}:`), `VerticalPortalHome has no renderer for "${type}"`);
     assert.equal(validateSectionsConfig({ version: 1, sections: [{ type }] }).ok, true, type);
   }
-  const cms = fs.readdirSync(path.join(repoRoot, "apps/cms-studio/src"), { recursive: true }).map(String).filter((f) => /sections/i.test(f) && /\.tsx$/.test(f));
+  const cms = fs.readdirSync(path.join(repoRoot, "apps/cms-studio/src"), { recursive: true }).map(String).map((f) => f.replaceAll("\\", "/"))
+    // the Sections screen UI only (not its API, lib or tests)
+    .filter((f) => /sections/i.test(f) && /\.tsx?$/.test(f) && (f.startsWith("components/") || f.startsWith("app/admin/")));
   assert.ok(cms.length > 0, "CMS Studio has no Sections screen");
   const cmsText = cms.map((f) => fs.readFileSync(path.join(repoRoot, "apps/cms-studio/src", f), "utf8")).join("\n");
   for (const type of Object.keys(SECTION_TYPES)) assert.ok(cmsText.includes(`"${type}"`) || cmsText.includes(`'${type}'`), `CMS Sections screen doesn't handle "${type}"`);

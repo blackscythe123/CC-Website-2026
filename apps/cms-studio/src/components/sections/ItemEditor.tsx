@@ -1,0 +1,280 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { ITEM_SLUG_MAX, ITEM_SLUG_RE, validateItem, type SectionType } from "@coding-club/content-schema/sections";
+import { Button, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
+import { imagesTooLarge, TOO_LARGE_MESSAGE } from "@/lib/hooks/apiClient";
+import { buildFrontmatter, formFromItem, slugify, TYPE_FORMS, type FieldDef, type FormState } from "./sectionForms";
+
+export interface ItemSubmit {
+  slug: string;
+  frontmatter: Record<string, unknown>;
+  body: string;
+  images: { field: "poster" | "photo"; filename: string; base64: string }[];
+}
+
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+
+function readBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1] || "");
+    r.onerror = () => reject(new Error("Couldn't read that file"));
+    r.readAsDataURL(file);
+  });
+}
+
+/** Form for one item (event, project, hall of fame entry, resource, person). The fields come from TYPE_FORMS. */
+export default function ItemEditor({
+  type,
+  scope,
+  mode,
+  initial,
+  submitting,
+  onSubmit,
+  onCancel,
+}: {
+  type: SectionType;
+  scope: string;
+  mode: "create" | "edit";
+  initial?: { slug: string; frontmatter: Record<string, unknown>; body: string };
+  submitting: boolean;
+  onSubmit: (s: ItemSubmit) => void;
+  onCancel: () => void;
+}) {
+  const def = TYPE_FORMS[type]!;
+  const [form, setForm] = useState<FormState>(() => (initial ? formFromItem(type, initial.frontmatter, initial.body) : formFromItem(type, {}, "")));
+  const [slug, setSlug] = useState(initial?.slug ?? "");
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [pending, setPending] = useState<Record<string, { filename: string; base64: string }>>({});
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const setValue = (key: string, value: string) => {
+    setForm((f) => {
+      const next = { ...f, values: { ...f.values, [key]: value } };
+      return next;
+    });
+    if (mode === "create" && !slugTouched && key === def.titleKey) setSlug(slugify(value, ITEM_SLUG_MAX));
+  };
+
+  const { errors, frontmatter } = useMemo(() => {
+    const fm = buildFrontmatter(type, form);
+    const toValidate = { ...fm };
+    for (const k of Object.keys(pending)) toValidate[k] = `/uploads/sections/${scope}/pending.png`;
+    const errs: string[] = [];
+    if (mode === "create" && (!ITEM_SLUG_RE.test(slug) || slug.length > ITEM_SLUG_MAX)) {
+      errs.push(`short name: use lowercase words joined by dashes, at most ${ITEM_SLUG_MAX} characters.`);
+    }
+    const r = validateItem(type, mode === "create" ? slug || "x" : slug, toValidate, form.body);
+    if (!r.ok) errs.push(...r.errors.filter((e) => !e.startsWith("File name")));
+    return { errors: errs, frontmatter: fm };
+  }, [type, form, slug, pending, scope, mode]);
+
+  const fieldError = (key: string) => (showErrors ? errors.find((e) => e.startsWith(`${key} `)) ?? null : null);
+  const knownKeys = def.fields.map((f) => f.key);
+  const otherErrors = showErrors
+    ? errors.filter((e) => !knownKeys.some((k) => e.startsWith(`${k} `)) && !e.startsWith("short name") && !(def.people && e.startsWith("people")))
+    : [];
+  const peopleError = showErrors ? errors.find((e) => e.startsWith("people")) ?? null : null;
+  const slugError = showErrors ? errors.find((e) => e.startsWith("short name")) ?? null : null;
+
+  const pickFile = async (field: FieldDef, file: File | undefined) => {
+    if (!file || !field.upload) return;
+    setImageError(null);
+    if (!/\.(png|jpe?g|webp|gif)$/i.test(file.name)) return setImageError("Pick a .jpg, .png, .webp or .gif picture.");
+    if (file.size > MAX_IMAGE_BYTES) return setImageError("That picture is bigger than 3 MB. Pick a smaller one.");
+    try {
+      const base64 = await readBase64(file);
+      setPending((p) => ({ ...p, [field.key]: { filename: file.name, base64 } }));
+      setForm((f) => ({ ...f, values: { ...f.values, [field.key]: "" } }));
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : "Couldn't read that file");
+    }
+  };
+
+  const submit = () => {
+    setShowErrors(true);
+    if (errors.length) return;
+    const images = Object.entries(pending).map(([field, v]) => ({ field: field as "poster" | "photo", filename: v.filename, base64: v.base64 }));
+    if (imagesTooLarge(images)) return setImageError(TOO_LARGE_MESSAGE);
+    onSubmit({ slug, frontmatter, body: form.body, images });
+  };
+
+  const renderField = (f: FieldDef) => {
+    const id = `f-${f.key}`;
+    const value = form.values[f.key] ?? "";
+    const err = fieldError(f.key);
+    const counter = f.max && (f.kind === "text" || f.kind === "textarea") ? { value: value.length, max: f.max } : undefined;
+    let control;
+    if (f.kind === "textarea") {
+      control = <Textarea id={id} rows={3} value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)} />;
+    } else if (f.kind === "list") {
+      control = <Textarea id={id} rows={4} value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)} />;
+    } else if (f.kind === "select") {
+      control = (
+        <Select id={id} value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)}>
+          {f.required ? null : <option value="">Not set</option>}
+          {f.options!.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      );
+    } else if (f.kind === "image") {
+      const p = pending[f.key];
+      control = (
+        <div className="space-y-2">
+          {p ? (
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm">
+              <ImagePlus className="h-4 w-4 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{p.filename} (uploads when you save)</span>
+              <IconButton
+                icon={X}
+                label="Remove picture"
+                onClick={() => setPending((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== f.key)))}
+              />
+            </div>
+          ) : (
+            <Input id={id} type="url" placeholder="https://.../picture.jpg" value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)} />
+          )}
+          {f.upload && !p ? (
+            <>
+              <input
+                ref={(el) => {
+                  fileRefs.current[f.key] = el;
+                }}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                aria-label={`Upload ${f.label.toLowerCase()}`}
+                onChange={(e) => {
+                  void pickFile(f, e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <Button size="sm" icon={ImagePlus} onClick={() => fileRefs.current[f.key]?.click()}>
+                Upload a picture
+              </Button>
+            </>
+          ) : null}
+        </div>
+      );
+    } else {
+      const inputType = f.kind === "url" ? "url" : f.kind === "date" ? "date" : f.kind === "time" ? "time" : f.kind === "number" ? "number" : "text";
+      control = (
+        <Input id={id} type={inputType} placeholder={f.placeholder} value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)} />
+      );
+    }
+    return (
+      <Field
+        key={f.key}
+        label={
+          <>
+            {f.label}
+            {f.required ? null : <span className="ml-1 font-normal text-muted">(optional)</span>}
+          </>
+        }
+        htmlFor={f.kind === "image" && pending[f.key] ? `${id}-x` : id}
+        hint={f.hint}
+        error={err}
+        counter={counter}
+        className={f.kind === "textarea" || f.kind === "list" || f.kind === "image" ? "sm:col-span-2" : ""}
+      >
+        {control}
+      </Field>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {mode === "create" ? (
+        <Field
+          label="Short name"
+          htmlFor="f-slug"
+          hint="Used in the web address. Lowercase words joined by dashes. It can't be changed later."
+          error={slugError}
+        >
+          <Input
+            id="f-slug"
+            value={slug}
+            invalid={!!slugError}
+            onChange={(e) => {
+              setSlugTouched(true);
+              setSlug(e.target.value);
+            }}
+          />
+        </Field>
+      ) : (
+        <p className="text-[13px] text-muted">
+          Short name: <span className="font-mono">{slug}</span> (can&apos;t be changed)
+        </p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">{def.fields.map(renderField)}</div>
+
+      {def.people ? (
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-[13px] font-semibold">People in the team</legend>
+          {form.people.map((p, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <Input
+                aria-label={`Person ${i + 1} name`}
+                placeholder="Name"
+                className="min-w-0 flex-1 basis-40"
+                value={p.name}
+                onChange={(e) => setForm((f) => ({ ...f, people: f.people.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))}
+              />
+              <Input
+                aria-label={`Person ${i + 1} photo link`}
+                placeholder="Photo link (optional, https://...)"
+                className="min-w-0 flex-1 basis-48"
+                value={p.photo}
+                onChange={(e) => setForm((f) => ({ ...f, people: f.people.map((x, j) => (j === i ? { ...x, photo: e.target.value } : x)) }))}
+              />
+              <IconButton
+                icon={Trash2}
+                label={`Remove person ${i + 1}`}
+                onClick={() => setForm((f) => ({ ...f, people: f.people.filter((_, j) => j !== i) }))}
+              />
+            </div>
+          ))}
+          {peopleError ? <p className="text-xs font-medium text-danger">{peopleError}</p> : null}
+          {form.people.length < 8 ? (
+            <Button size="sm" icon={Plus} onClick={() => setForm((f) => ({ ...f, people: [...f.people, { name: "", photo: "" }] }))}>
+              Add a person
+            </Button>
+          ) : null}
+        </fieldset>
+      ) : null}
+
+      {def.bodyLabel ? (
+        <Field label={<>{def.bodyLabel}<span className="ml-1 font-normal text-muted">(optional)</span></>} htmlFor="f-body" hint="Plain text or Markdown.">
+          <Textarea id="f-body" rows={8} value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
+        </Field>
+      ) : null}
+
+      {imageError ? <p className="text-sm font-medium text-danger">{imageError}</p> : null}
+      {otherErrors.length ? (
+        <ul className="list-disc space-y-0.5 rounded-lg bg-danger-bg p-3 pl-7 text-sm text-danger" role="alert">
+          {otherErrors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      ) : null}
+      {showErrors && errors.length ? <p className="text-sm font-medium text-danger">Please fix the highlighted parts, then save again.</p> : null}
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button onClick={onCancel} disabled={submitting}>
+          Cancel
+        </Button>
+        <Button variant="primary" loading={submitting} onClick={submit}>
+          Save as a request
+        </Button>
+      </div>
+    </div>
+  );
+}

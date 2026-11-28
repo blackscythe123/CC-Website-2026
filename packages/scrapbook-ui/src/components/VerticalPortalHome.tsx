@@ -6,6 +6,7 @@ import {localSectionPlan} from '../local-section-plan';
 import PlannedSectionPreview from './PlannedSectionPreview';
 import HackathonCalendar from './HackathonCalendar';
 import FindYourPeople from './FindYourPeople';
+import SeniorTapes from './SeniorTapes';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'));
 import ClubBroadcast,{type BroadcastItem} from './ClubBroadcast';
@@ -49,6 +50,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;
  const blocks:Record<string,()=>React.ReactNode>={
   'find-people':()=><FindYourPeople key="find-people"/>,
+  'senior-tapes':()=><SeniorTapes key="senior-tapes" resources={data.resources}/>,
   'hackathon-calendar':()=><HackathonCalendar key="hackathon-calendar" entries={data.events.filter(event=>event.registrationUrl).map(event=>({id:event.slug,title:event.title,date:event.date,url:event.registrationUrl!,source:'View organiser details'}))}/>,
   projects:()=>projects.length?<section key="projects" id="section-projects" className="ssn-scroll-panel" aria-label={`${category} projects`}><div className="vertical-project-surface"><ProjectsIsolated projects={projects} heading={title('projects')?.toUpperCase()} settled={arrived}/></div></section>:<div key="projects">{empty('projects','projects','Projects from this vertical will appear here soon.')}</div>,
   events:()=>data.events.length?<section key="events" id="section-events" className="ssn-scroll-panel" aria-label={`${category} events`}><EventsBooks events={toEvents(data.events,category,slug)} heading={title('events')?.toUpperCase()}/></section>:<div key="events">{empty('events','events','No events scheduled yet. Check back soon.')}</div>,

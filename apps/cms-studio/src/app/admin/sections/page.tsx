@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { reconcileRequests, type PendingRequestChanges } from "@/components/sections/reconcile";
 import { LayoutGrid, Pencil, Plus, Trash2 } from "lucide-react";
 import { CLUB_TEAMS, PEOPLE_TEAMS, SECTION_TYPES, type SectionType } from "@coding-club/content-schema/sections";
 import { useToast } from "@/components/toast/ToastProvider";
@@ -55,6 +56,8 @@ export default function SectionsPage() {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [highlight, setHighlight] = useState<number | null>(null);
+  // What this screen just did, applied over GitHub's lagging list of open requests (see reconcile.ts).
+  const [pending, setPending] = useState<PendingRequestChanges>({ added: [], closed: [] });
 
   const [content, setContent] = useState<unknown>(undefined); // undefined = loading
   const [config, setConfig] = useState<unknown>(undefined);
@@ -149,6 +152,7 @@ export default function SectionsPage() {
       if (!ok) throw new Error(data.error || "Couldn't save this change");
       toast.success("Saved as a request. It can be published once the site checks pass (about 2 minutes).");
       setHighlight(data.pullNumber);
+      if (data.request) setPending((p) => ({ ...p, added: [data.request as unknown as SectionRequest, ...p.added] }));
       setEditor(null);
       await loadOverview();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -213,8 +217,8 @@ export default function SectionsPage() {
           title="You don't have access to any sections yet"
           body="Ask your vertical's Head to give you access to a section."
         />
-        {overview.requests.length ? (
-          <RequestsList requests={overview.requests} highlight={highlight} onChanged={() => void loadOverview()} onRefresh={() => void loadOverview()} refreshing={refreshing} />
+        {reconcileRequests(overview.requests, pending).length ? (
+          <RequestsList requests={reconcileRequests(overview.requests, pending)} highlight={highlight} onChanged={(closed) => { setPending((p) => ({ ...p, closed: [...p.closed, closed] })); void loadOverview(); }} onRefresh={() => void loadOverview()} refreshing={refreshing} />
         ) : null}
       </div>
     );
@@ -234,9 +238,10 @@ export default function SectionsPage() {
       </header>
 
       <RequestsList
-        requests={overview.requests}
+        requests={reconcileRequests(overview.requests, pending)}
         highlight={highlight}
-        onChanged={() => {
+        onChanged={(closed) => {
+          setPending((p) => ({ ...p, closed: [...p.closed, closed] }));
           setHighlight(null);
           void loadOverview();
           void loadContent();

@@ -178,7 +178,7 @@ export async function submitSectionChange(p: {
   change: SectionChange;
   images?: SectionImage[];
   roles?: ClubRoles;
-}): Promise<{ pullNumber: number; prUrl: string; branch: string; headSha: string }> {
+}): Promise<{ pullNumber: number; prUrl: string; branch: string; headSha: string; request: SectionRequest }> {
   const octokit = getOctokit(p.token);
   const roles = p.roles ?? (await getLiveClubRoles(true, { token: p.token }));
   const { change } = p;
@@ -259,7 +259,22 @@ export async function submitSectionChange(p: {
     title: `${change.mode === "delete" ? "chore" : "feat"}(${scopeTag}): ${what}`,
     body: `Section change from CMS Studio by @${p.login} (${role}).\n\nIt is published from the Studio's Sections screen once the site checks pass. Editing this branch on GitHub blocks publishing unless the editor is also allowed to edit this section.`,
   });
-  return { pullNumber: pr.number, prUrl: pr.html_url, branch, headSha: commit.sha };
+  const written = classifySectionFiles(
+    files.map((f, i) => ({ filename: f.path, status: i === 0 ? (change.mode === "delete" ? "removed" : onMain ? "modified" : "added") : "added" }))
+  );
+  const request: SectionRequest = {
+    pullNumber: pr.number,
+    title: pr.title,
+    author: p.login,
+    branch,
+    headSha: commit.sha,
+    url: pr.html_url,
+    createdAt: pr.created_at,
+    check: written,
+    ci: "waiting",
+    ciMessage: null,
+  };
+  return { pullNumber: pr.number, prUrl: pr.html_url, branch, headSha: commit.sha, request };
 }
 
 export interface SectionRequest {

@@ -49,6 +49,8 @@ describe("sections: Head and Superadmin", () => {
     const r = await save("h1");
     expect(r.status).toBe(200);
     expect(r.json.branch).toMatch(/^section\/ai-ml\/events-orientation-\d+$/);
+    // the screen shows this before GitHub's open-PR list catches up (components/sections/reconcile.ts)
+    expect(r.json.request).toMatchObject({ pullNumber: r.json.pullNumber, ci: "waiting", check: { ok: true, kind: "content", type: "events", status: "added" } });
     expect(w.fake.readText("main", EVENT_PATH)).toBeNull();
     const p = await publish("h1", r.json.pullNumber);
     expect(p.status).toBe(200);

@@ -45,7 +45,8 @@ export default function RequestsList({
 }: {
   requests: SectionRequest[];
   highlight: number | null;
-  onChanged: () => void;
+  /** A request was published or withdrawn (its number), so it can be hidden before GitHub's list catches up. */
+  onChanged: (closedPull: number) => void;
   onRefresh: () => void;
   refreshing: boolean;
 }) {
@@ -68,7 +69,7 @@ export default function RequestsList({
       if (ok) {
         toast.success(data.message || "Published. The site updates within a few minutes.");
         setWaiting((w) => ({ ...w, [r.pullNumber]: false }));
-        onChanged();
+        onChanged(r.pullNumber);
       } else if (status === 409 && /check|running|pending|wait|progress/i.test(String(data.error || ""))) {
         setWaiting((w) => ({ ...w, [r.pullNumber]: true }));
         toast.info(WAITING);
@@ -95,8 +96,9 @@ export default function RequestsList({
       );
       if (!ok) throw new Error(data.error || "Couldn't withdraw this request");
       toast.success(data.message || "Request withdrawn.");
+      const closed = withdrawing.pullNumber;
       setWithdrawing(null);
-      onChanged();
+      onChanged(closed);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't withdraw this request");
     } finally {

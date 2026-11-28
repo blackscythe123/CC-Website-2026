@@ -9,8 +9,22 @@ import {
   submitTrackPullRequest,
   trackOutline,
 } from "@/lib/github";
+import { OWNER, REPO, MAIN_BRANCH } from "@/lib/repo";
+import { sameTrack } from "@/components/tracks/trackState";
 import { getLiveClubRoles, getUserRoleInfo } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
+
+/** The validated track stored at `ref`, or null when there is no (valid) file there. */
+async function trackAt(octokit: ReturnType<typeof getOctokit>, path: string, vertical: string, slug: string, ref: string) {
+  try {
+    const { data } = await octokit.repos.getContent({ owner: OWNER, repo: REPO, path, ref });
+    if (Array.isArray(data) || !("content" in data) || typeof data.content !== "string") return null;
+    const json = JSON.parse(Buffer.from(data.content, "base64").toString("utf-8"));
+    return validateTrack(json, { vertical, slug }).track ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * GET /api/tracks?vertical=<v>              → { tracks: TrackOutline[] }   (placement picker, track list)
@@ -94,12 +108,25 @@ export async function POST(request: NextRequest) {
     if (role !== "vertical_head" && role !== "superadmin") {
       return NextResponse.json({ error: "Only the Vertical Head or a Superadmin can create or edit learning tracks." }, { status: 403 });
     }
+    let headRef: string | null = null;
     if (pullNumber !== undefined) {
       // Anti-IDOR: only the PR's own author (or a Superadmin) may push revisions into it.
       const pr = await getPRDetails(token, pullNumber);
       // Only the vertical's Head or a Superadmin reach this point (checked above); both may revise any track proposal there.
       if ((pr.user?.login || "").toLowerCase() !== String(user.login).toLowerCase() && role !== "superadmin" && role !== "vertical_head") {
         return NextResponse.json({ error: "You can't update a track proposal opened by someone else." }, { status: 403 });
+      }
+      // A stale head is reported by the save itself (409); only compare when the author is looking at the current copy.
+      if (pr.head.sha === expectedHeadSha) headRef = pr.head.ref;
+    }
+    // No empty requests: refuse a submit that is identical to what it would replace (main for an edit, the request's own copy for a revision).
+    if (mode !== "delete" && checked.track) {
+      const octokit = getOctokit(token);
+      const path = `content/verticals/${vertical}/tracks/${slug}.json`;
+      const current =
+        headRef !== null ? await trackAt(octokit, path, vertical, slug, headRef) : pullNumber === undefined && mode === "edit" ? await trackAt(octokit, path, vertical, slug, MAIN_BRANCH) : null;
+      if (current && sameTrack(current, checked.track)) {
+        return NextResponse.json({ error: "Nothing changed." }, { status: 400 });
       }
     }
     const result = await submitTrackPullRequest({

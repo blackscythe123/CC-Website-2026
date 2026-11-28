@@ -214,3 +214,24 @@ describe("15. learning-track proposals", () => {
     expect((await w.call("m1", "GET", "/api/tracks?vertical=ai-ml&slug=missing")).status).toBe(404);
   });
 });
+
+describe("a_track_request_with_nothing_changed_is_refused", () => {
+  it("edit identical to main, and a revision identical to the request, both get 400 'Nothing changed.' and write nothing", async () => {
+    const same = track([{ id: "basics", items: [link("l1")] }]);
+    w.fake.push("main", { [PATH]: JSON.stringify(same, null, 2) }, { message: "feat(ai-ml): seed", author: "h1" });
+    const before = w.fake.mutations().length;
+    const edit = await propose("h1", { mode: "edit", track: { ...same, title: " ML Roadmap " } });
+    expect(edit.status).toBe(400);
+    expect(edit.json.error).toBe("Nothing changed.");
+    expect(w.fake.mutations().length).toBe(before);
+
+    const changed = await propose("h1", { mode: "edit", track: track([{ id: "basics", items: [link("l1")] }], "ML Roadmap v2") });
+    expect(changed.status).toBe(200);
+    const pull = changed.json.pullNumber as number;
+    const afterOpen = w.fake.mutations().length;
+    const rev = await propose("h1", { mode: "edit", pullNumber: pull, expectedHeadSha: w.fake.headSha(pull), track: track([{ id: "basics", items: [link("l1")] }], "ML Roadmap v2") });
+    expect(rev.status).toBe(400);
+    expect(rev.json.error).toBe("Nothing changed.");
+    expect(w.fake.mutations().length).toBe(afterOpen);
+  });
+});

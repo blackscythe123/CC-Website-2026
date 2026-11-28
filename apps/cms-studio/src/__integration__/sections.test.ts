@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import matter from "gray-matter";
 import { makeWorld, PNG_B64, type World } from "./harness";
+import { setCachedRoles } from "@/lib/roles";
 
 // CMS-managed portal sections (docs/designs/vertical-sections.md v1.1). Seed roles (harness): superadmins sa1, sa2;
 // ai-ml Head h1, Deputies d1 d2, Members m1 m2 d3; full-stack Head h2, Deputy d3. x1, x2 have no role.
@@ -81,6 +82,15 @@ describe("sections: Head and Superadmin", () => {
     expect((await publish("h2", r.json.pullNumber)).status).toBe(403);
     expect((await publish("sa1", r.json.pullNumber)).status).toBe(200);
     expect(lastMainMessage()).toContain("(superadmin)");
+  });
+
+  // Regression (PR #48): saving "Shown on the portal" with nothing switched on opened a request that changed nothing.
+  it("a sections change that shows the same thing as before is refused", async () => {
+    const cfg = (data: unknown) => w.call("h1", "POST", "/api/sections", { change: { target: { scope: "ai-ml", type: "sections" }, mode: "config", data } });
+    const empty = await cfg({ version: 1, sections: [] });
+    expect(empty.status).toBe(400);
+    expect(empty.json.error).toMatch(/Nothing changed/);
+    expect(w.fake.branches("section/")).toEqual([]);
   });
 
   it("only the Head or a Superadmin can switch sections on, and the config is validated", async () => {
@@ -295,5 +305,58 @@ describe("sections: leaderboard, people and club sections", () => {
     const x1 = await w.call("x1", "GET", "/api/sections");
     expect(x1.json.targets).toEqual([]);
     expect(x1.json.requests).toEqual([]);
+  });
+});
+
+// Owner request (2026-11-29): access is edited on screen and stored with one "Save access" button (no popup),
+// as a single roles.json commit per vertical.
+describe("sections: save all access for a vertical at once", () => {
+  const setAccess = (login: string, editors: Record<string, string[]>, vertical = "ai-ml") =>
+    w.call(login, "POST", "/api/sections/editors", { vertical, action: "set", editors });
+
+  it("the Head saves several grants in one commit, and an unchanged save writes nothing", async () => {
+    const before = w.mainTip();
+    const r = await setAccess("h1", { events: ["m1", "d1"], "hall-of-fame": ["m2"] });
+    expect(r.status).toBe(200);
+    expect(w.rolesOnMain().section_editors).toEqual({ "ai-ml": { events: ["m1", "d1"], "hall-of-fame": ["m2"] } });
+    expect(w.fake.history("main").filter((c) => !c.parents.includes(before) || c.sha !== before).length).toBeGreaterThan(0);
+    expect(lastMainMessage()).toMatch(/^chore\(governance\): update section access in ai-ml by @h1/);
+    const tip = w.mainTip();
+    const again = await setAccess("h1", { events: ["m1", "d1"], "hall-of-fame": ["m2"] });
+    expect(again.status).toBe(200);
+    expect(again.json.message).toBe("No change.");
+    expect(w.mainTip()).toBe(tip);
+  });
+
+  it("removing people works, and every listed person must be a Member or Deputy of that vertical", async () => {
+    await setAccess("h1", { events: ["m1"] });
+    expect((await setAccess("h1", { events: [] })).status).toBe(200);
+    expect(w.rolesOnMain().section_editors).toEqual({});
+    expect((await setAccess("h1", { events: ["x1"] })).status).toBe(400);
+    expect((await setAccess("h1", { nonsense: ["m1"] })).status).toBe(400);
+  });
+
+  it("a_grant_for_someone_who_left_the_vertical_does_not_block_saving_access", async () => {
+    // m1 holds an old grant but is no longer a Member of ai-ml (e.g. roles changed outside the Studio).
+    const roles = w.rolesOnMain();
+    roles.section_editors = { "ai-ml": { events: ["m1"] } };
+    roles.members["ai-ml"] = roles.members["ai-ml"].filter((u: string) => u !== "m1");
+    w.fake.push("main", { "content/club/roles.json": JSON.stringify(roles, null, 2) });
+    setCachedRoles(roles);
+    const r = await setAccess("h1", { events: ["m1", "d1"] });
+    expect(r.status).toBe(200);
+    expect(w.rolesOnMain().section_editors).toEqual({ "ai-ml": { events: ["d1"] } });
+  });
+
+  it("a_new_grant_to_someone_outside_the_vertical_is_refused_by_name", async () => {
+    const r = await setAccess("h1", { events: ["x1"] });
+    expect(r.status).toBe(400);
+    expect(r.json.error).toContain("@x1");
+  });
+
+  it("only the vertical's Head or a Superadmin can save access", async () => {
+    expect((await setAccess("d1", { events: ["m1"] })).status).toBe(403);
+    expect((await setAccess("h2", { events: ["m1"] })).status).toBe(403);
+    expect((await setAccess("sa1", { events: ["m1"] })).status).toBe(200);
   });
 });

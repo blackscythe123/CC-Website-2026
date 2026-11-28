@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRoleInfo } from "@/lib/roles";
 import type { UserProfile } from "@/lib/hooks/useStudioSession";
 import { canReviewPr } from "@/lib/governance";
@@ -72,8 +72,8 @@ export function useReviewQueue(user: UserProfile | null, roleInfo: UserRoleInfo 
     if (!user) return;
     try {
       const res = await fetch("/api/posts/reviews");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not load reviews");
+      const { ok, data } = await readApiJson(res);
+      if (!ok) throw new Error(data.error || "Could not load reviews");
       setPrs(
         (data.prs || []).map((p: Partial<ReviewPr>) => ({
           ...p,
@@ -96,6 +96,23 @@ export function useReviewQueue(user: UserProfile | null, roleInfo: UserRoleInfo 
     if (user) refresh();
     else setLoading(false);
   }, [user, refresh]);
+
+  /** Show the result of a write at once (GitHub's reads lag), then quietly re-read after `delayMs`. */
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    []
+  );
+  const patch = useCallback(
+    (update: (prs: ReviewPr[]) => ReviewPr[], delayMs = 3500) => {
+      setPrs(update);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void refresh(), delayMs);
+    },
+    [refresh]
+  );
 
   const derived = useMemo(() => {
     const login = user?.login.toLowerCase() || "";
@@ -129,7 +146,7 @@ export function useReviewQueue(user: UserProfile | null, roleInfo: UserRoleInfo 
     };
   }, [prs, user, roleInfo, roles]);
 
-  return { prs, loading, error, refresh, roles, ...derived };
+  return { prs, loading, error, refresh, patch, roles, ...derived };
 }
 
 export type ReviewQueue = ReturnType<typeof useReviewQueue>;

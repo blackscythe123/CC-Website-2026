@@ -5,7 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "../..");
-const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+// Line endings are normalised: Git on Windows may check files out with CRLF, which is not a real difference.
+const read = (f) => fs.readFileSync(path.join(root, f), "utf8").replace(/\r\n/g, "\n");
 const portals = fs.readdirSync(path.join(root, "apps")).filter((d) => /-portal$|^vertical-portal-template$/.test(d) && d !== "main-portal");
 
 test("every portal (and the template) has the identical, hardened posts lib", () => {

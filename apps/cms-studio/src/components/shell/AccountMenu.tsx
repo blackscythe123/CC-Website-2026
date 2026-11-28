@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { inboxHref, needsFullLoad } from "./inboxLinks";
 import { CircleAlert, Clock, LogOut, SquareCheck } from "lucide-react";
 import { Avatar, ConfirmDialog, Menu } from "@/components/ui";
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
@@ -49,6 +50,7 @@ export default function AccountMenu({
   placement?: "below" | "above";
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -87,7 +89,11 @@ export default function AccountMenu({
       label: `#${n.number} ${n.title}`,
       icon: INBOX_TEXT[n.type].icon,
       hint: INBOX_TEXT[n.type].label,
-      onSelect: () => router.push(n.type === "changes_requested" ? `/admin?revise=${n.number}` : "/admin/reviews"),
+      onSelect: () => {
+        const href = inboxHref(n);
+        if (needsFullLoad(pathname, href)) window.location.assign(href);
+        else router.push(href);
+      },
     })),
     { id: "signout", label: "Sign out", icon: LogOut, onSelect: signOut },
   ];

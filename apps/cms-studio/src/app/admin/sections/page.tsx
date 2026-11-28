@@ -1,17 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reconcileRequests, type PendingRequestChanges } from "@/components/sections/reconcile";
 import { LayoutGrid, Pencil, Plus, Trash2 } from "lucide-react";
 import { CLUB_TEAMS, PEOPLE_TEAMS, SECTION_TYPES, type SectionType } from "@coding-club/content-schema/sections";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
+import { useUnsavedGuard, withQueryParam } from "@/lib/hooks/useStudioState";
 import { Button, Card, ConfirmDialog, EmptyState, Select, Skeleton } from "@/components/ui";
 import { NoArticles } from "@/components/illustrations";
 import ItemEditor, { type ItemSubmit } from "@/components/sections/ItemEditor";
 import LeaderboardEditor from "@/components/sections/LeaderboardEditor";
 import RoadmapEditor from "@/components/sections/RoadmapEditor";
-import { AccessPanel, ConfigPanel, type ManagedVertical } from "@/components/sections/ManagePanels";
+import { AccessPanel, ConfigPanel, PrHeadsPanel, type ManagedVertical } from "@/components/sections/ManagePanels";
+import {
+  addressReadyToSync,
+  choiceFromSearch,
+  contentKey,
+  hasOpenConfigRequest,
+  PUBLISH_REREAD_DELAYS_MS,
+  scopeFromSearch,
+  switchLosesWork,
+} from "@/components/sections/sectionsState";
 import RequestsList, { type SectionRequest } from "@/components/sections/RequestsList";
 import { itemSubtitle, itemTitle, scopeName, teamName, TYPE_FORMS } from "@/components/sections/sectionForms";
 
@@ -61,9 +71,30 @@ export default function SectionsPage() {
 
   const [content, setContent] = useState<unknown>(undefined); // undefined = loading
   const [config, setConfig] = useState<unknown>(undefined);
-  const [opening, setOpening] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Item | null>(null);
   const [busy, setBusy] = useState(false);
+  // Unsaved work, reported by the editor and the panels, so nothing is thrown away without asking.
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [configDirty, setConfigDirty] = useState(false);
+  const [accessDirty, setAccessDirty] = useState(false);
+  const [prDirty, setPrDirty] = useState(false);
+  const [discardAsk, setDiscardAsk] = useState<{ apply: () => void } | null>(null);
+  // Just published: the lists are re-read again a few seconds later because GitHub and the site lag behind.
+  const [settling, setSettling] = useState(false);
+  const rereadTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const reread = useRef<() => void>(() => {});
+  useUnsavedGuard(editorDirty || configDirty || accessDirty || prDirty);
+  useEffect(() => () => rereadTimers.current.forEach(clearTimeout), []);
+  const locked = submitting || busy;
+  const closeEditor = () => {
+    setEditor(null);
+    setEditorDirty(false);
+  };
+  /** Run `apply`, but first ask when it would throw away unsaved work. */
+  const guarded = (kind: "scope" | "type" | "team" | "cancel", apply: () => void) => {
+    if (switchLosesWork(kind, { editor: editorDirty, config: configDirty, access: accessDirty })) setDiscardAsk({ apply });
+    else apply();
+  };
 
   const loadOverview = useCallback(async () => {
     setRefreshing(true);
@@ -85,10 +116,12 @@ export default function SectionsPage() {
   const targets = overview?.targets ?? [];
   const target = targets.find((t) => t.scope === scope);
   useEffect(() => {
-    if (targets.length && !targets.some((t) => t.scope === scope)) setScope(targets[0].scope);
+    if (!targets.length || targets.some((t) => t.scope === scope)) return;
+    // First load (or a vertical the user can no longer edit): take it from the address, else the first one.
+    setScope(scopeFromSearch(window.location.search, targets.map((t) => t.scope)));
   }, [targets, scope]);
   useEffect(() => {
-    if (target && !(type && target.types.includes(type as SectionType))) setType(target.types[0] ?? "");
+    if (target && !(type && target.types.includes(type as SectionType))) setType(choiceFromSearch(window.location.search, "type", target.types) as SectionType | "");
   }, [target, type]);
 
   // Teams the user may edit People for: everything for Superadmins/PR Heads, else their own vertical(s).
@@ -97,15 +130,30 @@ export default function SectionsPage() {
     return overview.peopleTeams || [];
   }, [overview]);
   useEffect(() => {
-    if (scope === "club" && type === "people" && !teams.includes(team)) setTeam(teams[0] ?? "");
+    if (scope === "club" && type === "people" && !teams.includes(team)) setTeam(choiceFromSearch(window.location.search, "team", teams));
   }, [scope, type, teams, team]);
 
   const def = type ? SECTION_TYPES[type] : null;
   const needsTeam = type === "people";
 
-  const loadContent = useCallback(async () => {
+  // Where you are lives in the address (?scope=&type=&team=), so a refresh or a shared link keeps it.
+  useEffect(() => {
+    // Only once everything has been restored from the address; until then the address is the source of truth.
+    if (!addressReadyToSync(scope, type, team, needsTeam)) return;
+    const step = (href: string, key: string, value: string) => window.location.origin + withQueryParam(href, key, value);
+    let next = step(window.location.href, "scope", scope);
+    next = step(next, "type", type);
+    next = step(next, "team", needsTeam ? team : "");
+    if (next !== window.location.href) window.history.replaceState(window.history.state, "", next);
+  }, [scope, type, team, needsTeam]);
+
+  // Kept in a ref so a new toast or re-render can never re-run the loads (and close an open editor).
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const ckey = contentKey(scope, type, team, needsTeam);
+  const loadContent = useCallback(async (silent = false) => {
     if (!scope || !type || (needsTeam && !team)) return;
-    setContent(undefined);
+    if (!silent) setContent(undefined);
     try {
       const qs = new URLSearchParams({ scope, type });
       if (needsTeam) qs.set("team", team);
@@ -113,30 +161,50 @@ export default function SectionsPage() {
       if (!ok) throw new Error(data.error || "Couldn't load this section");
       setContent(data.data ?? null);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't load this section");
-      setContent(null);
+      toastRef.current.error(err instanceof Error ? err.message : "Couldn't load this section");
+      if (!silent) setContent(null);
     }
-  }, [scope, type, team, needsTeam, toast]);
+  }, [scope, type, team, needsTeam]);
   useEffect(() => {
     setEditor(null);
+    setEditorDirty(false);
     void loadContent();
-  }, [loadContent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ckey]);
 
-  const loadConfig = useCallback(async () => {
-    if (!scope || scope === "club" || !target?.manage) return;
-    setConfig(undefined);
+  const manage = !!target?.manage;
+  const loadConfig = useCallback(async (silent = false) => {
+    if (!scope || scope === "club" || !manage) return;
+    if (!silent) setConfig(undefined);
     try {
       const { ok, data } = await readApiJson(await fetch(`/api/sections/content?scope=${encodeURIComponent(scope)}&type=sections`));
       if (!ok) throw new Error(data.error || "Couldn't load which sections are shown");
       setConfig(data.data ?? null);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't load which sections are shown");
-      setConfig(null);
+      toastRef.current.error(err instanceof Error ? err.message : "Couldn't load which sections are shown");
+      if (!silent) setConfig(null);
     }
-  }, [scope, target?.manage, toast]);
+  }, [scope, manage]);
   useEffect(() => {
     void loadConfig();
   }, [loadConfig]);
+  reread.current = () => {
+    void loadOverview();
+    void loadContent(true);
+    void loadConfig(true);
+  };
+  /** A request was published: show it now, then look again a few seconds later when GitHub has caught up. */
+  const afterPublish = () => {
+    rereadTimers.current.forEach(clearTimeout);
+    setSettling(true);
+    reread.current();
+    rereadTimers.current = PUBLISH_REREAD_DELAYS_MS.map((ms, i) =>
+      setTimeout(() => {
+        reread.current();
+        if (i === PUBLISH_REREAD_DELAYS_MS.length - 1) setSettling(false);
+      }, ms)
+    );
+  };
 
   /** Send one change; on success show the new request at the top. */
   const send = async (change: unknown, images?: ItemSubmit["images"]): Promise<boolean> => {
@@ -153,8 +221,8 @@ export default function SectionsPage() {
       toast.success("Saved as a request. It can be published once the site checks pass (about 2 minutes).");
       setHighlight(data.pullNumber);
       if (data.request) setPending((p) => ({ ...p, added: [data.request as unknown as SectionRequest, ...p.added] }));
-      setEditor(null);
-      await loadOverview();
+      closeEditor();
+      void loadOverview();
       window.scrollTo({ top: 0, behavior: "smooth" });
       return true;
     } catch (err) {
@@ -178,11 +246,7 @@ export default function SectionsPage() {
     if (ok) setRemoving(null);
   };
 
-  const startEdit = async (item: Item) => {
-    setOpening(item.slug);
-    setEditor({ kind: "item", mode: "edit", initial: item });
-    setOpening(null);
-  };
+  const startEdit = (item: Item) => setEditor({ kind: "item", mode: "edit", initial: item });
 
   if (loadError && !overview) {
     return (
@@ -224,6 +288,7 @@ export default function SectionsPage() {
     );
   }
 
+  const requests = reconcileRequests(overview.requests, pending);
   const managed = overview.managed.find((m) => m.vertical === scope) ?? null;
   const list = Array.isArray(content) ? (content as Item[]) : null;
   const form = type ? TYPE_FORMS[type] : undefined;
@@ -238,13 +303,14 @@ export default function SectionsPage() {
       </header>
 
       <RequestsList
-        requests={reconcileRequests(overview.requests, pending)}
+        requests={requests}
         highlight={highlight}
-        onChanged={(closed) => {
+        disabled={locked}
+        onChanged={(closed, how) => {
           setPending((p) => ({ ...p, closed: [...p.closed, closed] }));
           setHighlight(null);
-          void loadOverview();
-          void loadContent();
+          if (how === "published") afterPublish();
+          else void loadOverview();
         }}
         onRefresh={() => void loadOverview()}
         refreshing={refreshing}
@@ -254,7 +320,7 @@ export default function SectionsPage() {
         <label htmlFor="sections-scope" className="sr-only">
           Which part of the club
         </label>
-        <Select id="sections-scope" value={scope} onChange={(e) => setScope(e.target.value)} className="sm:w-64">
+        <Select id="sections-scope" value={scope} disabled={locked} onChange={(e) => guarded("scope", () => setScope(e.target.value))} className="sm:w-64">
           {targets.map((t) => (
             <option key={t.scope} value={t.scope}>
               {scopeName(t.scope)}
@@ -269,19 +335,22 @@ export default function SectionsPage() {
             <Skeleton className="h-40 w-full" />
           ) : (
             <ConfigPanel
-              key={`${scope}-${JSON.stringify(config)}`}
+              key={scope}
               scope={scope}
               data={config as never}
               submitting={submitting}
+              requestOpen={hasOpenConfigRequest(requests, scope)}
+              settling={settling}
               onSubmit={(data) => void send({ target: { scope, type: "sections" }, mode: "config", data })}
+              onDirtyChange={setConfigDirty}
             />
           )}
-          <AccessPanel managed={managed} prHeads={undefined} onChanged={() => void loadOverview()} />
+          {managed ? <AccessPanel managed={managed} onChanged={() => void loadOverview()} onDirtyChange={setAccessDirty} /> : null}
         </div>
       ) : null}
       {overview.superadmin && overview.prHeads ? (
         <div className="mt-4">
-          <AccessPanel managed={null} prHeads={overview.prHeads} onChanged={() => void loadOverview()} />
+          <PrHeadsPanel prHeads={overview.prHeads} onChanged={() => void loadOverview()} onDirtyChange={setPrDirty} />
         </div>
       ) : null}
 
@@ -291,7 +360,7 @@ export default function SectionsPage() {
         </h2>
         <div className="mt-2 flex flex-wrap gap-2" role="tablist" aria-label="Section">
           {(target?.types ?? []).map((t) => (
-            <Button key={t} size="sm" variant={t === type ? "primary" : "secondary"} role="tab" aria-selected={t === type} onClick={() => setType(t)}>
+            <Button key={t} size="sm" variant={t === type ? "primary" : "secondary"} role="tab" aria-selected={t === type} disabled={locked} onClick={() => guarded("type", () => setType(t))}>
               {typeLabel(t)}
             </Button>
           ))}
@@ -304,7 +373,7 @@ export default function SectionsPage() {
                 <label htmlFor="sections-team" className="mb-1.5 block text-[13px] font-semibold">
                   Which team
                 </label>
-                <Select id="sections-team" value={team} onChange={(e) => setTeam(e.target.value)} className="sm:w-64">
+                <Select id="sections-team" value={team} disabled={locked} onChange={(e) => guarded("team", () => setTeam(e.target.value))} className="sm:w-64">
                   {teams.map((t) => (
                     <option key={t} value={t}>
                       {CLUB_TEAMS.includes(t) ? teamName(t) : scopeName(t)}
@@ -330,14 +399,16 @@ export default function SectionsPage() {
                       initial={content as never}
                       submitting={submitting}
                       onSubmit={(data) => void send({ target: tgt(), mode: "json", data })}
-                      onCancel={() => setEditor(null)}
+                      onCancel={() => guarded("cancel", closeEditor)}
+                      onDirtyChange={setEditorDirty}
                     />
                   ) : (
                     <RoadmapEditor
                       initial={content as never}
                       submitting={submitting}
                       onSubmit={(data) => void send({ target: tgt(), mode: "json", data })}
-                      onCancel={() => setEditor(null)}
+                      onCancel={() => guarded("cancel", closeEditor)}
+                      onDirtyChange={setEditorDirty}
                     />
                   )}
                 </Card>
@@ -366,13 +437,14 @@ export default function SectionsPage() {
                   initial={editor.initial}
                   submitting={submitting}
                   onSubmit={(s) => void submitItem(s)}
-                  onCancel={() => setEditor(null)}
+                  onCancel={() => guarded("cancel", closeEditor)}
+                  onDirtyChange={setEditorDirty}
                 />
               </Card>
             ) : (
               <>
                 <div className="flex justify-end">
-                  <Button size="sm" variant="primary" icon={Plus} disabled={needsTeam && !team} onClick={() => setEditor({ kind: "item", mode: "create" })}>
+                  <Button size="sm" variant="primary" icon={Plus} disabled={locked || (needsTeam && !team)} onClick={() => setEditor({ kind: "item", mode: "create" })}>
                     Add {form?.noun ?? "item"}
                   </Button>
                 </div>
@@ -385,10 +457,10 @@ export default function SectionsPage() {
                         <p className="truncate font-semibold">{itemTitle(type, item.frontmatter, item.slug)}</p>
                         <p className="truncate text-[13px] text-muted">{itemSubtitle(type, item.frontmatter) || item.slug}</p>
                       </div>
-                      <Button size="sm" icon={Pencil} loading={opening === item.slug} onClick={() => void startEdit(item)}>
+                      <Button size="sm" icon={Pencil} disabled={locked} onClick={() => startEdit(item)}>
                         Edit
                       </Button>
-                      <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setRemoving(item)}>
+                      <Button size="sm" variant="ghost" icon={Trash2} disabled={locked} onClick={() => setRemoving(item)}>
                         Remove
                       </Button>
                     </Card>
@@ -400,6 +472,22 @@ export default function SectionsPage() {
         ) : null}
       </section>
 
+      <ConfirmDialog
+        open={discardAsk !== null}
+        title="Throw away your unsaved changes?"
+        confirmLabel="Throw away"
+        cancelLabel="Keep editing"
+        onCancel={() => setDiscardAsk(null)}
+        onConfirm={() => {
+          const ask = discardAsk;
+          setDiscardAsk(null);
+          setEditorDirty(false);
+          setConfigDirty(false);
+          setAccessDirty(false);
+          ask?.apply();
+        }}
+        message={<p>You have changes that aren&apos;t saved as a request yet. If you carry on, they are lost.</p>}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={`Remove “${removing && type ? itemTitle(type, removing.frontmatter, removing.slug) : ""}”?`}

@@ -52,7 +52,7 @@ export function SignInScreen() {
         <SignInHero className="mx-auto my-8 h-32 w-auto" />
         <h2 className="text-lg font-bold tracking-tight">Write, review and publish club articles</h2>
         <p className="mt-1.5 text-sm text-muted">
-          Sign in with the GitHub account that has access to the club repository. Your drafts open as pull requests for review.
+          Sign in with the GitHub account that has access to the club repository. Your posts are sent as requests for review.
         </p>
         <a href="/api/auth" className={`${buttonClasses({ variant: "primary", size: "lg", block: true })} mt-6`}>
           Sign in with GitHub

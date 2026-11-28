@@ -22,8 +22,8 @@ export default function RequestChangesDialog({
     <Dialog
       open={Boolean(pr)}
       onClose={submitting ? () => {} : onCancel}
-      title={pr ? `Request changes on PR #${pr.number}` : ""}
-      description={pr ? <>Your feedback is posted on the pull request and shown to @{pr.author} in their editor.</> : undefined}
+      title={pr ? `Request changes on request #${pr.number}` : ""}
+      description={pr ? <>Your feedback is saved on the request and shown to @{pr.author} in their editor.</> : undefined}
       footer={
         <>
           <Button onClick={onCancel} disabled={submitting}>

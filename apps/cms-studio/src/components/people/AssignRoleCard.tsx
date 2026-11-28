@@ -6,7 +6,7 @@ import type { ClubRoles, UserRoleInfo, UserRoleType } from "@/lib/roles";
 import { ALL_VERTICALS } from "@/lib/verticals";
 import { assignableRoles } from "@/lib/governance";
 import { Avatar, Button, Card, ConfirmDialog, Field, Input, Select, Spinner } from "@/components/ui";
-import { ROLE_LABEL, actorRoleIn, currentAssignment } from "./shared";
+import { ROLE_LABEL, actorRoleIn, alreadyHasRole, currentAssignment } from "./shared";
 
 export interface CandidateUser {
   login: string;
@@ -83,6 +83,7 @@ export default function AssignRoleCard({
 
   const [confirming, setConfirming] = useState(false);
   const target = username.trim().replace(/^@/, "");
+  const alreadyHas = alreadyHasRole(roles, target, role, role === "superadmin" ? undefined : vertical);
   const verticalName = ALL_VERTICALS.find((v) => v.slug === vertical)?.name || vertical;
   const replacingHead = Boolean(currentHead && currentHead.toLowerCase() !== target.toLowerCase());
 
@@ -133,7 +134,7 @@ export default function AssignRoleCard({
             </div>
           </Field>
           <Field label="Role" htmlFor="assign-role">
-            <Select id="assign-role" value={role} onChange={(e) => setRole(e.target.value as UserRoleType)}>
+            <Select id="assign-role" value={role} disabled={saving} onChange={(e) => setRole(e.target.value as UserRoleType)}>
               {roleOptions.map((r) => (
                 <option key={r} value={r}>
                   {ROLE_LABEL[r]}
@@ -143,7 +144,7 @@ export default function AssignRoleCard({
           </Field>
           {role !== "superadmin" ? (
             <Field label="Vertical" htmlFor="assign-vertical">
-              <Select id="assign-vertical" value={vertical} onChange={(e) => setVertical(e.target.value)}>
+              <Select id="assign-vertical" value={vertical} disabled={saving} onChange={(e) => setVertical(e.target.value)}>
                 {verticals.map((v) => (
                   <option key={v.slug} value={v.slug}>
                     {v.name}
@@ -220,8 +221,10 @@ export default function AssignRoleCard({
           </p>
         ) : null}
 
-        <div className="flex justify-end">
-          <Button type="submit" variant="primary" icon={UserCheck} loading={saving} disabled={!username.trim()}>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {confirming ? <span className="text-[13px] font-medium text-muted">Confirm in the dialog to save</span> : null}
+          {alreadyHas && !confirming ? <span className="text-[13px] font-medium text-muted">@{target} already has this role</span> : null}
+          <Button type="submit" variant="primary" icon={UserCheck} loading={saving} disabled={!username.trim() || alreadyHas}>
             Save role
           </Button>
         </div>

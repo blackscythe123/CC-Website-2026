@@ -31,6 +31,7 @@ export default function ConfirmDialog({
       onClose={loading ? () => {} : onCancel}
       title={title}
       size="sm"
+      role="alertdialog"
       footer={
         <>
           <Button variant="secondary" onClick={onCancel} disabled={loading} data-autofocus>

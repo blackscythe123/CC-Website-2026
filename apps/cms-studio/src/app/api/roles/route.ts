@@ -223,6 +223,8 @@ export async function POST(request: NextRequest) {
         success: true,
         message: action === "assign" ? `@${cleanUsername} already has that role.` : `@${cleanUsername} didn't have that role.`,
         roles: liveRoles,
+        // Nothing was written: the screen shows this as information, not as "saved".
+        noop: true,
         inviteDispatched: false,
       });
     }

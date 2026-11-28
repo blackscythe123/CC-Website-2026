@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Eye, Link2, ListPlus, Plus, Send, SquarePlay, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, Link2, ListPlus, Plus, Send, SquarePlay, Trash2, Undo2, X } from "lucide-react";
 import TrackView from "@coding-club/content-render/track-view";
 import { parseYouTubeUrl } from "@coding-club/content-render";
 import { validateTrack } from "@coding-club/content-schema/tracks";
 import { Button, ConfirmDialog, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
+import { useUnsavedGuard } from "@/lib/hooks/useStudioState";
+import { clearDraftAfterSuccess, nothingChanged, removalNeedsConfirm, removeAt, type RemovedItem } from "./trackState";
 import { clearTrackDraft, getTrackDraft, saveTrackDraft } from "@/lib/draftStorage";
 import {
   emptyItem,
@@ -25,7 +27,7 @@ export interface TrackEditorTarget {
   vertical: string;
   verticalName: string;
   mode: "create" | "edit";
-  /** Fixed for edits and PR revisions; chosen by the user for a new track. */
+  /** Fixed for edits and revisions of a request; chosen by the user for a new track. */
   slug: string | null;
   initial: EditTrack;
   /** Blogs placed per section on main: { "<topicId>" | "<topicId>/<subId>": n } */
@@ -61,6 +63,7 @@ function ItemsEditor({
   moveTargets?: { key: string; label: string }[];
   onMoveTo?: (index: number, targetKey: string) => void;
 }) {
+  const [undo, setUndo] = useState<RemovedItem<EditItem> | null>(null);
   const update = (index: number, patch: Partial<EditItem>) => onChange(items.map((it, i) => (i === index ? { ...it, ...patch } : it)));
   return (
     <div className="space-y-2">
@@ -97,7 +100,12 @@ function ItemsEditor({
                   </select>
                 </>
               ) : null}
-              <IconButton size="sm" icon={X} tone="danger" label="Remove this resource" onClick={() => onChange(items.filter((_, j) => j !== i))} />
+              <IconButton size="sm" icon={X} tone="danger" label="Remove this resource" onClick={() => {
+                  const r = removeAt(items, i);
+                  setUndo(r.undo);
+                  onChange(r.items);
+                }}
+              />
             </div>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <Field label="Title" htmlFor={`${base}-title`}>
@@ -130,6 +138,19 @@ function ItemsEditor({
         <Button size="sm" icon={SquarePlay} onClick={() => onChange([...items, emptyItem("video")])}>
           Add video
         </Button>
+        {undo ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Undo2}
+            onClick={() => {
+              onChange(undo.restore(items));
+              setUndo(null);
+            }}
+          >
+            Undo remove
+          </Button>
+        ) : null}
       </div>
     </div>
   );
@@ -174,7 +195,8 @@ export default function TrackEditor({
   target: TrackEditorTarget;
   login: string;
   submitting: boolean;
-  onSubmit: (slug: string, track: ReturnType<typeof toTrack>) => void;
+  /** Resolves true when the request was saved (the on-device draft is cleared only then). */
+  onSubmit: (slug: string, track: ReturnType<typeof toTrack>) => Promise<boolean>;
   onCancel: () => void;
   /** Shown for published tracks: request deleting the whole track. */
   onDelete?: () => void;
@@ -187,6 +209,8 @@ export default function TrackEditor({
   const [pendingRemove, setPendingRemove] = useState<PendingRemove>(null);
   const [restore, setRestore] = useState<{ value: { edit: EditTrack; slug: string }; updatedAt: number } | null>(null);
   const loaded = useRef(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
 
   // Offer unsaved local changes for this track, then autosave edits to this device.
   useEffect(() => {
@@ -202,7 +226,7 @@ export default function TrackEditor({
   }, [login, draftKey, target.initial]);
   useEffect(() => {
     if (!loaded.current || restore) return;
-    const t = setTimeout(() => void saveTrackDraft(login, draftKey, { edit, slug }), 800);
+    const t = setTimeout(() => void saveTrackDraft(login, draftKey, { edit, slug }).then(() => setDraftSavedAt(Date.now())).catch(() => {}), 800);
     return () => clearTimeout(t);
   }, [edit, slug, login, draftKey, restore]);
 
@@ -210,6 +234,10 @@ export default function TrackEditor({
   const track = useMemo(() => toTrack(edit, target.vertical), [edit, target.vertical]);
   const result = useMemo(() => validateTrack(track, { vertical: target.vertical, slug: effectiveSlug || "x" }), [track, target.vertical, effectiveSlug]);
   const itemProblems = edit.topics.flatMap((t) => [...t.items, ...t.subtopics.flatMap((s) => s.items)]).map(itemProblem).filter(Boolean);
+  // Compare the form state (not toTrack output, which invents random ids for new sections).
+  const unchanged = useMemo(() => nothingChanged(target.initial, edit), [target.initial, edit]);
+  const dirty = !unchanged;
+  useUnsavedGuard(dirty && !submitting);
   const problems = [
     ...(!effectiveSlug ? ["Give the track a short name for its web address."] : []),
     ...(itemProblems.length ? [`${itemProblems.length} resource${itemProblems.length === 1 ? " needs" : "s need"} a title and a valid link.`] : []),
@@ -255,16 +283,18 @@ export default function TrackEditor({
       };
     });
 
-  const askRemove = (label: string, placed: number, run: () => void) => {
-    if (placed === 0 && !label) return run();
+  const askRemove = (section: EditTopic | EditSubtopic, label: string, placed: number, run: () => void) => {
+    if (!removalNeedsConfirm(section, placed)) return run();
     setPendingRemove({ label, placed, run });
   };
 
   const submit = async () => {
-    if (problems.length) return;
-    await clearTrackDraft(login, draftKey).catch(() => {});
-    onSubmit(effectiveSlug, track);
+    if (problems.length || unchanged) return;
+    // The on-device draft is only cleared once the server accepted the request.
+    await clearDraftAfterSuccess(() => onSubmit(effectiveSlug, track), () => clearTrackDraft(login, draftKey));
   };
+
+  const cancel = () => (dirty ? setConfirmCancel(true) : onCancel());
 
   return (
     <div className="space-y-5">
@@ -302,11 +332,13 @@ export default function TrackEditor({
           {preview ? "Back to editing" : "Preview"}
         </Button>
         <span className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        {dirty && draftSavedAt ? <span className="text-[12px] text-muted">Draft saved on this device</span> : null}
+        {unchanged ? <span className="text-[12px] text-muted">No changes yet</span> : null}
+        <Button size="sm" variant="ghost" onClick={cancel}>
           Cancel
         </Button>
-        <Button size="sm" variant="primary" icon={Send} loading={submitting} disabled={problems.length > 0} onClick={submit}>
-          {target.pullNumber ? `Update PR #${target.pullNumber}` : "Submit for review"}
+        <Button size="sm" variant="primary" icon={Send} loading={submitting} disabled={problems.length > 0 || unchanged} onClick={submit}>
+          {target.pullNumber ? "Update request" : "Save as a request"}
         </Button>
       </div>
 
@@ -375,7 +407,7 @@ export default function TrackEditor({
                     tone="danger"
                     label="Remove topic"
                     disabled={edit.topics.length === 1}
-                    onClick={() => askRemove(topic.title || `Topic ${ti + 1}`, placed, () => setEdit((e) => ({ ...e, topics: e.topics.filter((_, i) => i !== ti) })))}
+                    onClick={() => askRemove(topic, topic.title || `Topic ${ti + 1}`, placed, () => setEdit((e) => ({ ...e, topics: e.topics.filter((_, i) => i !== ti) })))}
                   />
                 </div>
                 <SectionFields section={topic} idPrefix={tp} label="Topic" onChange={(patch) => setTopic(ti, patch)} />
@@ -403,7 +435,7 @@ export default function TrackEditor({
                           icon={Trash2}
                           tone="danger"
                           label="Remove subtopic"
-                          onClick={() => askRemove(sub.title || `Subtopic ${si + 1}`, subPlaced, () => setTopic(ti, { subtopics: topic.subtopics.filter((_, i) => i !== si) }))}
+                          onClick={() => askRemove(sub, sub.title || `Subtopic ${si + 1}`, subPlaced, () => setTopic(ti, { subtopics: topic.subtopics.filter((_, i) => i !== si) }))}
                         />
                       </div>
                       <SectionFields section={sub} idPrefix={sp} label="Subtopic" onChange={(patch) => setSub(ti, si, patch)} />
@@ -437,6 +469,17 @@ export default function TrackEditor({
         </>
       )}
 
+      <ConfirmDialog
+        open={confirmCancel}
+        title="Leave without saving a request?"
+        confirmLabel="Leave"
+        onCancel={() => setConfirmCancel(false)}
+        onConfirm={() => {
+          setConfirmCancel(false);
+          onCancel();
+        }}
+        message={<p>Your changes are kept on this device and offered back next time you open this track, but no request has been saved.</p>}
+      />
       <ConfirmDialog
         open={pendingRemove !== null}
         title={`Remove “${pendingRemove?.label ?? ""}”?`}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ExternalLink, Lock, Pencil, Share2, Trash2 } from "lucide-react";
 import { publicPostUrl, verticalLabel } from "@/lib/verticals";
 import { Badge, Button, VerticalIcon, buttonClasses } from "@/components/ui";
+import { pendingLabel } from "./articleState";
 
 export interface PublishedPost {
   slug: string;
@@ -17,7 +18,18 @@ export interface PublishedPost {
   canEdit?: boolean;
 }
 
-export default function ArticleRow({ post, onRepurpose, onUnpublish }: { post: PublishedPost; onRepurpose: () => void; onUnpublish: () => void }) {
+export default function ArticleRow({
+  post,
+  pending = null,
+  onRepurpose,
+  onUnpublish,
+}: {
+  post: PublishedPost;
+  /** An unpublish request is already open for this article. */
+  pending?: "unpublish" | null;
+  onRepurpose: () => void;
+  onUnpublish: () => void;
+}) {
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-border bg-bg p-4 shadow-card sm:flex-row sm:items-center sm:gap-5">
       <div className="min-w-0 flex-1">
@@ -29,6 +41,7 @@ export default function ArticleRow({ post, onRepurpose, onUnpublish }: { post: P
           <span className="text-[13px] text-muted">
             {post.date || "No date"} · {post.author}
           </span>
+          {pending ? <Badge tone="warning">{pendingLabel(pending)}</Badge> : null}
         </div>
         <h3 className="mt-1.5 text-[15px] font-bold leading-snug tracking-tight">{post.title}</h3>
         {post.summary ? <p className="mt-1 line-clamp-2 text-sm text-muted">{post.summary}</p> : null}
@@ -49,7 +62,7 @@ export default function ArticleRow({ post, onRepurpose, onUnpublish }: { post: P
           Repurpose
         </Button>
         {post.canDelete ? (
-          <Button size="sm" variant="danger" icon={Trash2} onClick={onUnpublish}>
+          <Button size="sm" variant="danger" icon={Trash2} onClick={onUnpublish} disabled={Boolean(pending)} title={pending ? "An unpublish request is already waiting for approval" : undefined}>
             Unpublish
           </Button>
         ) : (

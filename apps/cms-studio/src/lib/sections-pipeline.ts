@@ -6,6 +6,7 @@
 // the editor's live permission, every contributor's permission, the content schema at the exact commit,
 // "nothing newer on main" and green CI. The merge then uses the publish token (GitHub never counts an
 // approval from the PR's opener) and records `Section-edited-by` on main.
+import { ciStateFromMessage, type PublishCode } from "@/components/sections/sectionsState";
 import crypto from "node:crypto";
 import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import type { Octokit } from "@octokit/rest";
@@ -260,6 +261,10 @@ export async function submitSectionChange(p: {
     const problems = sectionFileProblems(path, text);
     if (problems.length) throw fail(problems.slice(0, 3).join(" · "), 400);
     if (onMain && onMain.text === text && files.length === 0) throw fail("Nothing changed.", 400);
+    // No sections.json means "blogs only", so an empty list on a vertical without the file changes nothing.
+    if (!onMain && change.mode === "config" && ((change.data as { sections?: unknown[] })?.sections ?? []).length === 0) {
+      throw fail("Nothing changed: no sections are switched on yet.", 400);
+    }
   }
   files.unshift({ path, content: text });
 
@@ -359,7 +364,7 @@ export async function listSectionRequests(token: string, login: string, roles: C
     if (!mine && !(check.ok && roleFor(roles, login, check))) continue;
     const ciMessage = await ciProblem(octokit, pr.head.sha);
     out.push({
-      ci: ciMessage === null ? "ready" : /failed|cancelled/.test(ciMessage) ? "failed" : "waiting",
+      ci: ciStateFromMessage(ciMessage),
       ciMessage,
       pullNumber: pr.number,
       title: pr.title,
@@ -381,7 +386,7 @@ export async function publishSectionRequest(p: {
   pullNumber: number;
   expectedHeadSha: string;
   roles?: ClubRoles;
-}): Promise<{ status: number; message: string }> {
+}): Promise<{ status: number; message: string; code?: PublishCode }> {
   const octokit = getOctokit(p.token);
   const { data: pr } = await octokit.pulls.get({ owner: OWNER, repo: REPO, pull_number: p.pullNumber });
   if (pr.state !== "open") return { status: 400, message: "This request is not open." };
@@ -389,7 +394,7 @@ export async function publishSectionRequest(p: {
     return { status: 400, message: "This isn't a section request made by the Studio." };
   }
   if (!p.expectedHeadSha || pr.head.sha !== p.expectedHeadSha) {
-    return { status: 409, message: "This request changed since you opened it. Reload and check it again." };
+    return { status: 409, message: "This request changed since you opened it. Reload and check it again.", code: "stale" };
   }
   const headSha = pr.head.sha;
   const files = await octokit.paginate(octokit.pulls.listFiles, { owner: OWNER, repo: REPO, pull_number: p.pullNumber, per_page: 100 });
@@ -410,7 +415,7 @@ export async function publishSectionRequest(p: {
   // body. Commit author names can be forged by anyone who can push, so they are never trusted; any push
   // after the Studio's commit changes the head and voids the seal.
   if (commits.length !== 1 || !hasValidSeal(pr.body, pr.head.ref, headSha)) {
-    return { status: 403, message: "This request was changed outside the Studio, so it can't be published. Withdraw it and make the change again." };
+    return { status: 403, message: "This request was changed outside the Studio, so it can't be published. Withdraw it and make the change again.", code: "changed-outside" };
   }
   const prAuthor = pr.user?.login || "";
   if (!prAuthor || !roleFor(roles, prAuthor, check)) {
@@ -437,9 +442,9 @@ export async function publishSectionRequest(p: {
     }
   }
   const stale = await changedOnMainSinceBranching(octokit, check.path, headSha);
-  if (stale) return { status: 409, message: stale };
+  if (stale) return { status: 409, message: stale, code: "stale" };
   const ci = await ciProblem(octokit, headSha, { requireSuccess: true });
-  if (ci) return { status: 409, message: ci };
+  if (ci) return { status: 409, message: ci, code: ciStateFromMessage(ci) === "failed" ? "ci-failed" : "ci-waiting" };
 
   const publishToken = process.env.CMS_PUBLISH_TOKEN || process.env.GITHUB_ADMIN_TOKEN;
   if (!publishToken) return { status: 503, message: "Publishing isn't set up on this server yet (missing publish token). Ask the site owner." };

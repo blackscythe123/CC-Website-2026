@@ -33,3 +33,14 @@
 .fyp-person:nth-child(5) .fyp-leg,.fyp-person:nth-child(5) .fyp-waist{background:linear-gradient(90deg,#ad897c,#806357)}
 .fyp-person:nth-child(2) .fyp-shoe{background:linear-gradient(#9b7358,#5f4539);border-bottom-color:#493a31}
 .fyp-person:nth-child(4) .fyp-shoe{background:linear-gradient(#505968,#2b3440);border-bottom-color:#202a2f}
+/* Fitted hair caps overlap the scalp; side pieces keep the cut connected. */
+.fyp-person.man .fyp-hair{inset:0 -1px auto;height:31px;transform:none;border-radius:36px 36px 12px 7px;box-shadow:inset -5px -3px 6px #0002;background:radial-gradient(ellipse at 30% 20%,#ffffff26,transparent 65%),var(--hair)}
+.fyp-person.man .fyp-hair:before,.fyp-person.man .fyp-hair:after{content:'';position:absolute;top:19px;width:8px;height:18px;background:var(--hair);border-radius:0 0 5px 5px}
+.fyp-person.man .fyp-hair:before{left:0}.fyp-person.man .fyp-hair:after{right:0}
+.fyp-person.man.curly .fyp-hair{inset:-2px -2px auto;height:33px;border-radius:40% 50% 18% 18%;box-shadow:inset -5px -3px 6px #0002}
+/* Each speaker gestures during the same twelve-second cycle as their bubble. */
+.is-together .fyp-person:nth-child(n) .fyp-figure{animation:none}
+.is-together .fyp-person .fyp-arm.right{animation:fyp-explain 12s ease-in-out infinite;animation-delay:calc(var(--index)*2.4s)}
+.is-together .fyp-person.is-waving .fyp-arm.right{animation:fyp-wave .65s ease-in-out infinite alternate;animation-delay:0s;z-index:6}
+@keyframes fyp-explain{0%{transform:rotate(8deg)}3%{transform:rotate(-38deg)}6%{transform:rotate(-24deg)}9%{transform:rotate(-46deg)}12%{transform:rotate(-28deg)}15%{transform:rotate(-38deg)}18%,100%{transform:rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){.is-together .fyp-person .fyp-arm.right{animation:none}}

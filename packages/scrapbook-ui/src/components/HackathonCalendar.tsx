@@ -1,0 +1,81 @@
+'use client';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import gsap from 'gsap';
+import {ArrowUpRight,ChevronLeft,ChevronRight,X} from 'lucide-react';
+import '../../styles/hackathon-calendar.css';
+export type HackathonCalendarEntry={id:string;title:string;date:string;url:string;source?:string};
+const monthName=(date:Date)=>date.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+const monthAt=(base:Date,offset:number)=>new Date(base.getFullYear(),base.getMonth()+offset,1);
+const keyOf=(year:number,month:number,day:number)=>`${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+function MonthGrid({month,entries,selected,onSelect,passive=false}:{month:Date;entries:HackathonCalendarEntry[];selected:string|null;onSelect:(key:string)=>void;passive?:boolean}){
+ const year=month.getFullYear(),m=month.getMonth(),offset=(new Date(year,m,1).getDay()+6)%7,days=new Date(year,m+1,0).getDate();
+ const today=new Date(),todayKey=keyOf(today.getFullYear(),today.getMonth(),today.getDate());
+ return <><div className="hc-page-month">{monthName(month)}</div><div className="hc-weekdays" aria-hidden="true">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><span key={d}>{d}</span>)}</div><div className="hc-grid" role={passive?undefined:'group'} aria-label={passive?undefined:monthName(month)+' dates'}>{Array.from({length:42},(_,i)=>{
+  const day=i-offset+1;if(day<1||day>days)return <span className="hc-blank" key={i}/>;
+  const key=keyOf(year,m,day),items=entries.filter(e=>e.date===key),n=items.length;
+  const contents=<><span className="hc-day-number">{day}</span>{n>0&&<span className="hc-day-events" aria-hidden="true"><span className="hc-dots">{Array.from({length:Math.min(3,n)},(_,j)=><i key={j}/>)}</span><b>{n}</b></span>}</>;
+  return passive?<span className={'hc-day '+(selected===key?'is-selected':'')} key={key}>{contents}</span>:<button type="button" key={key} className={'hc-day '+(selected===key?'is-selected':'')} aria-label={`${day} ${monthName(month)}, ${n} ${n===1?'hackathon':'hackathons'}`} aria-pressed={selected===key} aria-current={key===todayKey?'date':undefined} onClick={()=>onSelect(key)}>{contents}</button>;
+ })}</div></>;
+}
+/** Pure presentation: the caller supplies published dated links; no external feed is invented here. */
+export default function HackathonCalendar({entries,title='HACKATHON CALENDAR'}:{entries:HackathonCalendarEntry[];title?:string}){
+ const [base]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
+ const [offset,setOffset]=useState(0),[selected,setSelected]=useState<string|null>(null),[turning,setTurning]=useState(false),[direction,setDirection]=useState(1);
+ const root=useRef<HTMLElement>(null),surface=useRef<HTMLDivElement>(null),leaf=useRef<HTMLDivElement>(null),phase=useRef({value:0}),monthOffset=useRef(0),directionRef=useRef(1),busy=useRef(false),tween=useRef<gsap.core.Tween|null>(null);
+ const month=monthAt(base,offset),next=monthAt(base,offset+direction);
+ const safeEntries=entries.filter(e=>/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&/^https:\/\//i.test(e.url));
+ const selectedEntries=safeEntries.filter(e=>e.date===selected);
+ const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const paint=()=>{if(leaf.current)leaf.current.style.transform=`rotateX(${-180*directionRef.current*phase.current.value}deg)`};
+ const begin=(dir:number)=>{if(busy.current)return false;directionRef.current=dir;setDirection(dir);phase.current.value=0;setTurning(true);return true};
+ const finish=(complete:boolean)=>{
+  busy.current=true;tween.current?.kill();
+  tween.current=gsap.to(phase.current,{value:complete?1:0,duration:reduce()?0:.42,ease:'power2.out',onUpdate:paint,onComplete:()=>{if(complete){monthOffset.current+=directionRef.current;setOffset(monthOffset.current);setSelected(null)}phase.current.value=0;busy.current=false;setTurning(false)}});
+ };
+ const turn=(dir:number)=>{if(!begin(dir))return;busy.current=true;finish(true)};
+ useEffect(()=>{
+  const el=surface.current;if(!el)return;let wheelTimer:ReturnType<typeof setTimeout>|undefined,gesture=false;
+  let drag:{id:number;x:number;y:number;moved:boolean}|null=null;
+  const wheel=(event:WheelEvent)=>{
+   if(event.ctrlKey||Math.abs(event.deltaX)<=Math.abs(event.deltaY)||Math.abs(event.deltaX)<.5)return;
+   event.preventDefault();if(busy.current)return;
+   if(!gesture){if(!begin(event.deltaX>0?1:-1))return;gesture=true}
+   const pixels=event.deltaX*(event.deltaMode===1?16:event.deltaMode===2?el.clientWidth:1);
+   phase.current.value=Math.max(0,Math.min(1,phase.current.value+pixels*directionRef.current/Math.max(180,el.clientWidth*.55)));paint();
+   clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>{gesture=false;finish(phase.current.value>.12)},140);
+  };
+  const down=(event:PointerEvent)=>{if(event.button!==0||busy.current||gesture||(event.target as HTMLElement).closest('button,a'))return;drag={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};el.setPointerCapture(event.pointerId)};
+  const move=(event:PointerEvent)=>{if(!drag||drag.id!==event.pointerId)return;const dx=event.clientX-drag.x,dy=event.clientY-drag.y;if(!drag.moved){if(Math.abs(dx)<7||Math.abs(dy)>Math.abs(dx))return;if(!begin(dx<0?1:-1))return;drag.moved=true}event.preventDefault();phase.current.value=Math.max(0,Math.min(1,-dx*directionRef.current/Math.max(130,el.clientWidth*.6)));paint()};
+  const up=(event:PointerEvent)=>{if(!drag||drag.id!==event.pointerId)return;const moved=drag.moved;drag=null;if(el.hasPointerCapture(event.pointerId))el.releasePointerCapture(event.pointerId);if(moved)finish(event.type!=='pointercancel'&&phase.current.value>.18)};
+  el.addEventListener('wheel',wheel,{passive:false});el.addEventListener('pointerdown',down);el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  return()=>{clearTimeout(wheelTimer);tween.current?.kill();el.removeEventListener('wheel',wheel);el.removeEventListener('pointerdown',down);el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)};
+ },[]);
+ useLayoutEffect(()=>{
+  const section=root.current;if(!section||reduce())return;let frame=0,replay:number|null=null;
+  const context=gsap.context(()=>{const pieces=section.querySelectorAll('[data-calendar-piece]');gsap.set(pieces,{opacity:0,y:(_,el)=>el.classList.contains('hc-rings')?-80:65,rotation:(_,el)=>el.classList.contains('hc-link-panel')?5:-5});},section);
+  const pieces=Array.from(section.querySelectorAll<HTMLElement>('[data-calendar-piece]'));
+  const update=()=>{frame=0;const box=section.getBoundingClientRect(),h=innerHeight;const entry=gsap.utils.clamp(0,1,(h*.88-box.top)/(h*.65)),exit=gsap.utils.clamp(0,1,(box.bottom-h*.16)/(h*.58)),arrival=replay===null?1:gsap.utils.clamp(0,1,(performance.now()-replay)/1000);if(arrival<1)schedule();else replay=null;const progress=Math.min(entry,exit,arrival);pieces.forEach((piece,i)=>{const p=gsap.utils.clamp(0,1,(progress-i*.045)/(1-i*.045));gsap.set(piece,{opacity:p,y:(piece.classList.contains('hc-rings')?-80:65)*(1-p),rotation:(piece.classList.contains('hc-link-panel')?5:-5)*(1-p)})})};
+  function schedule(){if(!frame)frame=requestAnimationFrame(update)}
+  const navigate=(event:Event)=>{if((event as CustomEvent<{id:string}>).detail?.id==='hackathon-calendar'){replay=performance.now();schedule()}};
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);window.addEventListener('ssn:section-change',navigate);schedule();
+  return()=>{cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('ssn:section-change',navigate);context.revert()};
+ },[]);
+ useEffect(()=>{if(!selected)return;const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setSelected(null)};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape)},[selected]);
+ const selectedLabel=selected?new Date(selected+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'';
+ return <section ref={root} id="section-hackathon-calendar" className="hackathon-calendar" aria-label="Hackathon calendar">
+ <header className="hc-heading"><p>ssn@codingclub:~$ <b>hackathons_</b></p><h2><em>//</em> {title}</h2><span>Find your next challenge. Pick a date to explore.</span></header>
+ <div className="hc-layout">
+ <div className="hc-object"><div className="hc-stand" data-calendar-piece aria-hidden="true"/><div className="hc-paper-stack" data-calendar-piece aria-hidden="true"/>
+ <div ref={surface} className="hc-paper" data-calendar-piece onKeyDown={e=>{if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}}}>
+ <div className="hc-month-controls"><button aria-label="Previous calendar month" onClick={()=>turn(-1)} disabled={turning}><ChevronLeft/></button><button className="hc-today" onClick={()=>{if(turning)return;setOffset(0);monthOffset.current=0;setSelected(null)}} disabled={turning}>Today</button><button aria-label="Next calendar month" onClick={()=>turn(1)} disabled={turning}><ChevronRight/></button></div>
+ <div className="hc-page-under" inert={turning||undefined}><MonthGrid month={turning?next:month} entries={safeEntries} selected={selected} onSelect={setSelected}/></div>
+ {turning&&<div ref={leaf} className="hc-turn-leaf" aria-hidden="true" inert><div className="hc-leaf-front"><MonthGrid month={month} entries={safeEntries} selected={selected} onSelect={()=>{}} passive/></div><div className="hc-leaf-back"><MonthGrid month={next} entries={safeEntries} selected={null} onSelect={()=>{}} passive/></div></div>}
+ <div className="hc-page-foot"><span>● A dot marks a hackathon · the number shows how many</span><span className="hc-curl" aria-hidden="true"/></div>
+ </div><div className="hc-rings" data-calendar-piece aria-hidden="true">{Array.from({length:6},(_,i)=><i key={i}/>)}</div>
+ <p className="hc-gesture-hint">Swipe sideways on your trackpad or drag the paper edge · use arrows to turn months</p><p className="hc-live-month" role="status" aria-live="polite">{monthName(month)}</p>
+ </div>
+ <aside className={'hc-link-panel '+(selected?'is-open':'')} data-calendar-piece aria-label="Hackathons on the selected date">
+ {selected?<><button className="hc-close-day" aria-label="Close selected date" onClick={()=>setSelected(null)}><X size={18}/></button><span className="hc-panel-eyebrow">YOUR NEXT OPPORTUNITY</span><h3>{selectedLabel}</h3><p className="hc-panel-count">{selectedEntries.length} {selectedEntries.length===1?'hackathon':'hackathons'} on this date</p>{selectedEntries.length?<ul>{selectedEntries.map(item=><li key={item.id}><a href={item.url} target="_blank" rel="noopener noreferrer"><span><strong>{item.title}</strong><small>{item.source||'Visit organiser website'} · opens in a new tab</small></span><ArrowUpRight size={21}/></a></li>)}</ul>:<p className="hc-no-events">No hackathons listed for this day yet. Try another marked date.</p>}</>:<><span className="hc-panel-eyebrow">MAKE ROOM FOR SOMETHING NEW</span><h3>A date. A team.<br/>Your next big idea.</h3><p>Select a date to see its hackathons and open their registration pages.</p>{safeEntries.length===0&&<p className="hc-no-events">Hackathon links are coming soon. You can still flip through the calendar.</p>}</>}
+ </aside>
+ </div></section>;
+}

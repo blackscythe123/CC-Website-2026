@@ -1,0 +1,143 @@
+# Design: Vertical Sections as CMS-managed features (and removing all dummy data)
+
+Status: **v1.1, 2026-11-28.** Revised after two EGM reviews (design, readiness/scope) and owner decisions. §11 overrides earlier sections where they differ.
+Request (owner): portals show lots of dummy data (leaderboards, events, projects, hall of fame, people, sample posts). Remove all of it. Every kind of portal section must be a real feature a vertical can opt into and manage from the CMS ("not every portal should have a leaderboard; whoever wants it can create it"). Future custom features must also be CMS-manageable, and that rule must be written into CLAUDE.md / AGENTS.md.
+
+Owner decisions (2026-11-28):
+- Delete all sample posts and the sample event.
+- A vertical's Head (or a Superadmin) manages its sections and can grant per-section edit access to that vertical's Members and Deputies.
+- Granted editors' changes **publish directly** after automatic checks (schema + green CI), recorded with their name.
+- Fast-changing sections (leaderboard) update **live without a redeploy** (≈5 min delay, read from the public repo).
+
+## 0. Inventory of dummy data (EGM, 2026-11-28)
+
+| Where | Dummy content | Source |
+|---|---|---|
+| Vertical portals · Projects | 11 invented projects (two say "A sample …") | `packages/scrapbook-ui/src/data/projects.ts`, default prop in `ProjectsIsolated.tsx` |
+| Vertical portals · Events | 10 hardcoded Apr–May 2026 events, links `#` | `packages/scrapbook-ui/src/data/events.ts` via `vertical-content.ts` |
+| CP / Cyber · Leaderboard | fake names, points, "APRIL 2026", "example coder rankings" | `CommunityExtras.tsx` |
+| SSN Hacks · Hall of Fame | 3 invented teams, `pravatar.cc` faces | `CommunityExtras.tsx` |
+| CP / AI-ML / Cyber · Resources | real blog cards + real links, but fake difficulty (`i%2`), key named "demo" | `CommunityExtras.tsx` |
+| CP / AI-ML · Roadmap | hand-written paths (editorial, not fake) | `RoadmapLab.tsx` |
+| Per-vertical tabs | hardcoded list | `community-features.ts` |
+| Main · People (home + `/people`) | 90+ invented people, stock photos | `apps/main-portal/src/data/people.ts` |
+| Main · Projects, Events (home + pages) | same fake data | re-exports of the above |
+| Main · `/verticals/[slug]` Leadership card | fake leads ("AI/ML Lead", `@ssn-coding-club`) | `content/verticals/*/metadata.json` `lead` |
+| Main · copy | "8 / 10 verticals", "Nine communities" hardcoded | Landing, Footer (unused), Verticals, blog pages |
+| Main · dead components | HeroDesk, EventsSection, ProjectsSection, PeopleSection, AboutSection, VerticalsTabs, Navbar, SearchModal, Footer (not rendered) | `apps/main-portal/src/components` |
+| `content/` | 8 sample vertical posts (fictional authors, all 2026-10-10), 1 syndication copy, `content/events/spring-hackathon-2026.md` (example.com), `content/settings/club.json` placeholders | — |
+
+Real today: blogs, dispatches (posts tagged announcement/news), learning tracks, the club launch post, comments, roles.json.
+
+## 1. Concepts
+
+- **Section type**: a kind of portal block with a schema, a renderer and a CMS editor. v1 types: `events`, `projects`, `hall-of-fame`, `leaderboard`, `resources`, `roadmap`. Built-in, always present: `blogs` (and `dispatches`, derived from posts).
+- **Section**: a section type turned on for one vertical, with an optional custom title, in an order. A vertical shows only the sections it turned on.
+- **Section content**: files under the vertical's folder, edited in the CMS through the usual PR pipeline.
+
+## 2. Files (Git is the database)
+
+```
+content/verticals/<v>/
+  sections.json                 # which sections are on, order, titles
+  events/<slug>.md              # one event per file (frontmatter + markdown body)
+  projects/<slug>.md            # one project per file
+  hall-of-fame/<slug>.md        # one achievement per file
+  leaderboard.json              # boards → entries (live-updated)
+  resources.json                # curated links
+  tracks/<slug>.json            # existing learning tracks (roadmap source)
+```
+
+`sections.json`:
+```json
+{ "version": 1, "sections": [
+  { "type": "events" },
+  { "type": "leaderboard", "title": "Contest standings" },
+  { "type": "roadmap", "track": "dsa-starter-sheet" }
+] }
+```
+- Order = nav order after the built-in `blogs`. Missing file = blogs only. Unknown keys rejected. Each type at most once (except none in v1).
+
+Item schemas (strict; plain text fields; all validated by one shared module `packages/content-schema/src/sections.mjs`, used by CI, CMS and portals):
+- **event** frontmatter: `title`, `date` (YYYY-MM-DD), `endDate?`, `time?`, `venue?`, `kind` (workshop | contest | talk | hackathon | meetup | other), `registrationUrl?` (https), `poster?` (`/uploads/...`), `published: true`; body = description.
+- **project**: `title`, `summary` (≤200), `stack[]` (≤12), `features[]` (≤8), `repoUrl?`, `demoUrl?` (https), `image?`, `team[]` (`{ name, github? }`), `status` (active | completed), `date`; body = details.
+- **hall-of-fame**: `title`, `achievement`, `date`, `people[]` (`{ name, github? }`), `image?`; body = story.
+- **leaderboard.json**: `{ version, boards: [{ id, title, period, unit, status (active|archived), description?, entries: [{ name, github?, score, note? }] }] }`; rank is computed (ties share a rank), never stored; limits 12 boards × 200 entries, ≤100 KB.
+- **resources.json**: `{ version, links: [{ id, title, url (https), description?, level? (beginner|intermediate|advanced) }] }`; blogs of the vertical are still listed automatically.
+- **roadmap**: `sections.json` names a track; the 3D roadmap draws that track's topics. No separate file.
+
+Images (posters, project shots, hall-of-fame photos) use the existing deferred upload to `apps/main-portal/public/uploads/` on the request's branch.
+
+## 3. Permissions
+
+- `roles.json` gains `section_editors: { "<vertical>": { "<type>": ["login", ...] } }` (normalised, deep-cloned, CODEOWNERS unaffected).
+- `canEditSection(user, vertical, type)` = Superadmin, or the vertical's Head, or listed in `section_editors[v][type]` **and** currently a Member or Deputy of that vertical (checked against live roles, so losing the role removes access).
+- Turning sections on/off, reordering, granting/revoking editors: **Head or Superadmin only**.
+- Granting writes roles.json like the People page does today (atomic, conflict-checked).
+
+## 4. Editing and publishing
+
+- CMS sidebar **Sections**: pick vertical → list of sections (on/off, order, title) → open one to edit its items (forms per type, preview with the real portal component, image upload, local draft).
+- Every save opens a request on branch `section/<v>/<type>-<id>`. A section request may change only that vertical's files for **one** section type (plus new upload images); `sections.json` changes are their own request. The classifier, branch/kind binding, complete-listing checks, stale-change guard and expectedHeadSha pinning all apply, as for tracks.
+- Who publishes: the Head/Superadmin (existing self-publish) **and granted editors** (owner decision): after schema validation + green CI on the exact version, the server merges with the publish token. Trailer `Section-edited-by: @x (editor|vertical_head|superadmin)`; PR comment.
+- Deleting an item = a request that removes its file. Withdraw, edit and the stale-change guard work as for blogs.
+
+## 5. Display and deploy cost
+
+- Portals: nav and home are built from `sections.json`; each enabled section renders its real data; an enabled section with no items shows a clean empty state. Turning a section off removes it from nav and home.
+- **Live sections** (leaderboard in v1): the build embeds a snapshot; on load the page fetches the file from `raw.githubusercontent.com` (public repo), validates it with the shared schema and swaps it in. `scripts/lib/affected-apps.mjs` excludes `leaderboard.json` from redeploy triggers. Repo URL lives in one config constant (repo will move to the club org).
+- Other sections change rarely and redeploy normally (one deploy of that portal + main portal per published change; Vercel uploads are now one archive per app).
+
+## 6. Main site
+
+- **People**: built from `roles.json` (Superadmins, then each vertical's Head, Deputies, Members) with GitHub avatar + username. No invented people. (Display names can come later from an optional `content/club/people.json`.)
+- **Vertical page Leadership card**: the real Head from roles.json; "Head to be announced" when none. The `lead` block is removed from `metadata.json`.
+- **Events / Projects**: collected from every vertical's published items (+ optional `content/club/events/*.md` for club-wide events, Superadmin-managed); empty states when none.
+- Counts derived from `content/verticals` (8). Dead components deleted.
+
+## 7. Cleanup
+
+Delete: `scrapbook-ui/src/data/projects.ts`, `data/events.ts`, the dummy arrays in `CommunityExtras.tsx`, `pravatar` usage, `main-portal/src/data/people.ts` (+ projects/events re-exports), dead components, `metadata.json` `lead` blocks, the 8 sample posts + syndication copy, `content/events/spring-hackathon-2026.md`, placeholders in `content/settings/club.json`. Update `scrapbook-ui/tests/vertical-content.test.ts`.
+
+## 8. Extending (to be written into CLAUDE.md and AGENTS.md)
+
+Every portal feature must be CMS-manageable. To add a section type (e.g. a vertical wants a block backed by live data):
+1. Schema in `packages/content-schema/src/sections.mjs` (strict, plain text, size limits) + CI validation.
+2. Renderer in `packages/scrapbook-ui` (real data only, empty state, no dummy defaults).
+3. CMS editor form + permission/type registration in `apps/cms-studio` (classifier, branch kind, tests).
+4. Register the type so `sections.json` can enable it; document it here.
+A vertical-specific app change that bypasses the CMS (hardcoded content) is not allowed.
+
+## 9. Rollout (one branch, one PR, one deploy)
+
+1. Shared schema + CI + section loaders; renderers fed real data with empty states; `sections.json` drives nav; cleanup (§7); main-site People/leadership/events/projects.
+2. CMS Sections screen, editors, request/publish pipeline, live leaderboard.
+3. Docs (CLAUDE.md, AGENTS.md, this design), tests (schema, CI, integration, browser), EGM review, one PR.
+
+## 10. Open questions
+
+- Club-wide events on the main site: Superadmin-managed `content/club/events/` (proposed) — or verticals only?
+- Default sections when this ships: everything off (portals show only blogs until Heads turn sections on), or keep today's per-vertical tabs turned on but empty?
+
+## 11. v1.1 decisions (override earlier sections)
+
+Owner decisions added 2026-11-28:
+- **People is CMS-managed content**, not derived from roles.json: entries with name, role/title, team (office-bearers, pr, or a vertical), optional GitHub, photo. Photos may stay placeholders for now. Editors: a Superadmin (everyone), a vertical's Head (their vertical's people), and the **PR Head** (a new club-level role in roles.json, assigned by Superadmins) for all people. People may also be edited directly in the repo. Initial entries are seeded from roles.json (GitHub username as name, placeholder photo) so no invented person is shown.
+- **Club-wide events**: yes, Superadmin-managed under `content/club/events/<slug>.md`; the main site shows them with every vertical's events.
+
+From the EGM reviews (adopted):
+1. **Defaults**: a vertical with no `sections.json` shows blogs only. Real content that exists today is migrated and switched on: CP / AI-ML / Cyber resource links become resource items; CP / AI-ML keep a roadmap section (the current editorial paths, unchanged, until a track-driven roadmap lands in v2).
+2. **One generic item model**: events, projects, hall-of-fame, resources and people are all markdown-with-frontmatter item files sharing one loader and one CMS form driven by a per-type field config in `packages/content-schema/src/sections.mjs`. The leaderboard is the only JSON section, with a small table editor and CSV paste.
+3. **Item ids** = file name, `^[a-z0-9]+(?:-[a-z0-9]+)*$`, ≤60, immutable once published (rename = delete + new). Board and entry ids unique within the file; leaderboard entries get an `id`.
+4. **Strict allowlist for section requests**: computed from the verified `canEditSection(author, scope, type)` and the PR's real file list (never the branch name): only `content/verticals/<v>/<type-dir>/*.md` (or `leaderboard.json`), plus new images under `apps/main-portal/public/uploads/<v>/`. `sections.json`, roles.json, other types/verticals, workflows, scripts, renames and non-added uploads are refused. Re-checked at merge against the exact head sha.
+5. **Permissions evaluated against `main` at merge time** (live roles), never the PR branch; a revoked editor's open request can no longer be published.
+6. **Schema validation runs server-side** in the CMS (trusted code) before publishing, in addition to CI; editor requests may never change workflow, script or package files (item 4), so they cannot influence CI.
+7. **Trailer built server-side** from the session identity: `Section-edited-by: @x <x@users.noreply.github.com> (editor|vertical_head|pr_head|superadmin)`; grants/revocations are roles.json commits naming the grantor.
+8. **Live leaderboard via the portal's own server**: a route in each portal reads the file from GitHub with `revalidate = 300` (same-origin, no CSP or campus rate-limit issue, survives a repo move by config), validates it with the shared schema, and the page falls back to the build snapshot on any error. `affected-apps.mjs` excludes exactly `content/verticals/<v>/leaderboard.json` from redeploys (CI still validates it).
+9. **Dates**: club timezone IST; `time` is `HH:mm`; `endDate ≥ date`; "upcoming" = `endDate ?? date` ≥ today (IST). Leaderboard ranking = competition ranking (1, 2, 2, 4) by score descending, ties by name.
+10. **Rendering**: text only, no `dangerouslySetInnerHTML` except markdown bodies through the existing sanitizer; links must be https; `rel="noopener noreferrer"` on external links.
+11. **Components** take required real-data props (no sample defaults) and render empty states: events calendar with 0 events, podium with 0–2 entries, hall-of-fame shelf with 0 items, resources with 0 links. The portal's default scroll target is the first enabled section (blogs if none).
+12. **Safe migration order**: move types into the schema module → required props with empty states → switch every caller (8 portals, main portal) → only then delete `data/projects.ts`, `data/events.ts`, `data/people.ts`, the `data/*` export, dummy arrays, pravatar, `metadata.json` `lead` (stop reading it first), dead components, sample posts and event. Tests rewritten accordingly.
+13. **Extension rule enforced by tests**: one registry of section types drives the schema, portal renderers and CMS forms; a test fails if a type is registered in one place but not the others, or if `packages/scrapbook-ui` ships hardcoded content arrays.
+14. **Scope of v1**: events, projects, hall-of-fame, leaderboard, resources, people, roadmap (existing editorial), club events. Track-driven roadmap and per-person display-name consent are v2.
+15. **Delivery**: one branch, one PR, one deploy (Vercel limits), committed in the order of item 12 so it can be reviewed step by step.

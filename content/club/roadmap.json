@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "mode": "rail",
+  "name": "SSN Coding Club",
+  "stops": [
+    {
+      "title": "The launch platform",
+      "summary": "Bring the main website and all eight vertical portals together into a polished, responsive home for the club.",
+      "practice": "Launch focus: consistent navigation, mobile layouts, and reliable access across the main portal and verticals.",
+      "prerequisites": "Foundation / launch readiness."
+    },
+    {
+      "title": "Content that keeps growing",
+      "summary": "Make publishing projects, events, blogs, and resources a regular part of every vertical’s activity.",
+      "practice": "Next release goal: keep each vertical’s projects, events, blogs, and resource collections up to date through the publishing workflow.",
+      "prerequisites": "Next / publishing and content growth."
+    },
+    {
+      "title": "A connected club experience",
+      "summary": "Connect discovery across the website so members can find upcoming events, useful resources, and the people behind the work.",
+      "practice": "Future direction: improve cross-vertical discovery and make related content easier to explore.",
+      "prerequisites": "Planned direction / connected discovery."
+    },
+    {
+      "title": "Deeper learning journeys",
+      "summary": "Expand roadmaps with richer topic guides, practical milestones, and resources shaped by each vertical.",
+      "practice": "Future direction: connect roadmap stops to more detailed guides and hands-on learning activities.",
+      "prerequisites": "Planned direction / learning experiences."
+    },
+    {
+      "title": "Built with the community",
+      "summary": "Use member feedback to improve accessibility, performance, and the features the community needs next.",
+      "practice": "Ongoing goal: gather feedback, prioritise useful improvements, and share what changes in each release.",
+      "prerequisites": "Ongoing / community-led improvements."
+    }
+  ]
+}

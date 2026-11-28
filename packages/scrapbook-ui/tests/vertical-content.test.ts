@@ -1,25 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {getVerticalContent,verticalCategories,type VerticalSlug} from '../src/vertical-content';
-import {sampleProjects} from '../src/data/projects';
-import {events} from '../src/data/events';
+import {portalTabs,toEvents,toProjects,toAchievements,clockText} from '../src/sections-view';
 
-for(const slug of Object.keys(verticalCategories) as VerticalSlug[]){
- test(`${slug} contains its own projects and events only`,()=>{
-  const content=getVerticalContent(slug);
-  assert.ok(content.projects.length>0,'Existing projects must remain discoverable');
-  assert.ok(content.events.length>0,'Existing events must remain discoverable');
-  assert.ok(content.projects.every(p=>p.category===verticalCategories[slug]));
-  assert.ok(content.events.every(e=>e.vertical===verticalCategories[slug]));
- });
-}
-test('canonical portal aliases select the existing AR/VR, Design and CP content',()=>{
- assert.deepEqual(getVerticalContent('ar-vr-game-dev').projects.map(p=>p.id),['horizonxr']);
- assert.deepEqual(getVerticalContent('design-ui-ux').projects.map(p=>p.id),['pixelpad']);
- assert.deepEqual(getVerticalContent('competitive-programming').projects.map(p=>p.id),['algolab']);
+test('a vertical with no sections shows blogs only (dispatches for AI/ML and Cyber)',()=>{
+ assert.deepEqual(portalTabs('full-stack',[]),['blogs']);
+ assert.deepEqual(portalTabs('ai-ml',[]),['blogs','dispatches']);
+ assert.deepEqual(portalTabs('competitive-programming',[{type:'leaderboard'},{type:'events'}]),['blogs','leaderboard','events']);
 });
-test('every technical item appears once across the eight portals',()=>{
- const all=(Object.keys(verticalCategories) as VerticalSlug[]).map(getVerticalContent);
- assert.equal(all.flatMap(c=>c.projects).length,sampleProjects.length);
- assert.equal(all.flatMap(c=>c.events).length,events.length);
+test('event items map to the calendar shape without inventing links',()=>{
+ const [e]=toEvents([{slug:'orientation',title:'Orientation',date:'2026-12-02',time:'17:30',venue:'Main hall',kind:'community',summary:'Welcome',body:''}],'CP','competitive-programming');
+ assert.equal(e.time,'5:30 PM');assert.equal(e.type,'Community');assert.equal(e.link,undefined);assert.equal(e.image,'/event-posters/cp.svg');
+ assert.equal(clockText(undefined),'Time to be announced');assert.equal(clockText('00:05'),'12:05 AM');
+});
+test('projects and achievements keep only what the files say',()=>{
+ const [p]=toProjects([{slug:'algo',title:'Algo',tagline:'t',summary:'s',features:[],stack:['C++'],status:'completed',body:''}],'CP','competitive-programming');
+ assert.equal(p.name,'Algo');assert.equal(p.note,'shipped.');assert.equal(p.url,undefined);
+ const [a]=toAchievements([{slug:'win',team:'Team A',result:'1st',event:'Hack',year:'2026',people:[{name:'Asha'}],summary:'s',body:'d'}]);
+ assert.equal(a.portraits[0].image,'');assert.equal(a.members,'Asha');
+});
+test('no sample data ships with the package',async()=>{
+ const fs=await import('node:fs');
+ assert.equal(fs.existsSync(new URL('../src/data/projects.ts',import.meta.url)),false);
+ assert.equal(fs.existsSync(new URL('../src/data/events.ts',import.meta.url)),false);
 });

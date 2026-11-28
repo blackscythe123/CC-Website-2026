@@ -73,12 +73,24 @@ export interface Leaderboard {
   version: 1;
   boards: LeaderboardBoard[];
 }
+export interface RoadmapStop {
+  title: string;
+  summary: string;
+  practice: string;
+  prerequisites: string;
+}
+export interface Roadmap {
+  version: 1;
+  mode: "road" | "sea" | "rail";
+  name: string;
+  stops: RoadmapStop[];
+}
 export interface SectionsConfig {
   version: 1;
   sections: { type: Exclude<SectionType, "people">; title?: string }[];
 }
 export interface SectionTypeDef {
-  kind: "items" | "json" | "builtin";
+  kind: "items" | "json";
   dir?: string;
   file?: string;
   label: string;
@@ -106,6 +118,9 @@ export declare function validateItem(
   ctx?: { bytes?: number }
 ): { ok: boolean; errors: string[]; item: (Record<string, unknown> & { slug: string; body: string }) | null };
 export declare function validateLeaderboard(json: unknown, ctx?: { bytes?: number }): { ok: boolean; errors: string[]; leaderboard: Leaderboard | null };
+export declare const ROADMAP_STOPS: number;
+export declare function validateRoadmap(json: unknown): { ok: boolean; errors: string[]; roadmap: Roadmap | null };
+export declare function validateJsonSection(type: SectionType, json: unknown, ctx?: { bytes?: number }): { ok: boolean; errors: string[]; data: unknown };
 export declare function rankEntries<T extends { score: number; name: string }>(entries: T[]): (T & { rank: number })[];
 export declare function sectionPath(scope: string, type: SectionType, team?: string): string | null;
 export declare function parseSectionPath(path: string): { scope: string; type: SectionType; team?: string; slug?: string } | null;

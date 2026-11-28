@@ -10,10 +10,5 @@
     "PostgreSQL & Redis",
     "REST & GraphQL",
     "Modern Web Architecture"
-  ],
-  "lead": {
-    "name": "Full Stack Lead",
-    "role": "Vertical Head",
-    "github": "ssn-coding-club"
-  }
+  ]
 }

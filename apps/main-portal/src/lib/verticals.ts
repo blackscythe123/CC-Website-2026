@@ -8,12 +8,6 @@ export interface VerticalMetadata {
   description: string;
   color?: string;
   topics?: string[];
-  lead: {
-    name: string;
-    role: string;
-    github?: string;
-    avatar?: string;
-  };
 }
 
 function resolveVerticalsDir(): string {

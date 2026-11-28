@@ -4,6 +4,13 @@ import matter from "gray-matter";
 import { z } from "zod";
 import { validateTrack, parsePlacement, placementErrors } from "../packages/content-schema/src/tracks.mjs";
 import { parseCommentsConfig } from "../packages/content-schema/src/comments.mjs";
+import {
+  SECTION_TYPES,
+  parseSectionPath,
+  validateItem,
+  validateJsonSection,
+  validateSectionsConfig,
+} from "../packages/content-schema/src/sections.mjs";
 
 const ROOT_DIR = process.cwd();
 const CONTENT_DIR = path.join(ROOT_DIR, "content");
@@ -80,18 +87,12 @@ const EPHEMERAL_URL = /^\s*(blob:|data:)/i;
 const MD_IMAGE_LINK = /!\[[^\]]*\]\(\s*<?\s*([^)\s>]+)/g;
 const HTML_IMG_SRC = /<img\b[^>]*\bsrc\s*=\s*["']?\s*([^"'\s>]+)/gi;
 
-// Real events directories (content/events and content/club/events).
-const EVENTS_PATH = /^content\/(club\/)?events\//;
+// Section item folders (events, projects, hall-of-fame, resources, people): validated by the shared section
+// schema, not as posts. The old top-level content/events/ folder is no longer read by anything.
+const SECTION_ITEM_DIR = /^content\/(verticals\/[^/]+\/(events|projects|hall-of-fame|resources)|club\/(events|people))\//;
+const LEGACY_EVENTS_PATH = /^content\/events\//;
 const SYNDICATION_PATH = /^content\/syndication\//;
 const POSTS_DIR_PATH = /^content\/(verticals\/[^/]+\/|club\/)?posts\//;
-
-const EventSchema = z.object({
-  title: z.string().min(3, "Title must be at least 3 characters"),
-  date: z.union([z.string(), z.date()]),
-  location: z.string().optional(),
-  description: z.string().optional(),
-  registrationUrl: z.string().optional(),
-});
 
 const SyndicationSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
@@ -170,6 +171,36 @@ for (const filePath of allPostFiles) {
     });
   }
 
+  // CMS-managed section items (design docs/designs/vertical-sections.md)
+  if (SECTION_ITEM_DIR.test(relativePath) || LEGACY_EVENTS_PATH.test(relativePath)) {
+    const where = parseSectionPath(relativePath);
+    if (!where || !where.slug) {
+      hasErrors = true;
+      errors.push({
+        file: relativePath,
+        issue: LEGACY_EVENTS_PATH.test(relativePath)
+          ? "content/events/ is no longer used. Events live in content/club/events/ or content/verticals/<v>/events/ (managed in the CMS)."
+          : "Not a valid section item path (one <slug>.md per item; people go in content/club/people/<team>/).",
+      });
+      continue;
+    }
+    let item;
+    try {
+      const raw = fs.readFileSync(filePath, "utf-8");
+      item = { raw, ...matter(raw) };
+    } catch (err) {
+      hasErrors = true;
+      errors.push({ file: relativePath, issue: `Failed to parse frontmatter: ${err.message}` });
+      continue;
+    }
+    const result = validateItem(where.type, where.slug, item.data, item.content, { bytes: Buffer.byteLength(item.raw) });
+    for (const issue of result.errors) {
+      hasErrors = true;
+      errors.push({ file: relativePath, issue });
+    }
+    continue;
+  }
+
   // Parse file content
   let rawContent;
   let parsed;
@@ -186,11 +217,8 @@ for (const filePath of allPostFiles) {
   }
 
   // Schema Validation based on content type
-  const isEvent = EVENTS_PATH.test(relativePath);
   const isSyndication = SYNDICATION_PATH.test(relativePath);
-  const schemaResult = isEvent
-    ? EventSchema.safeParse(parsed.data)
-    : isSyndication
+  const schemaResult = isSyndication
     ? SyndicationSchema.safeParse(parsed.data)
     : PostSchema.safeParse(parsed.data);
 
@@ -202,7 +230,7 @@ for (const filePath of allPostFiles) {
         issue: `Frontmatter error at '${err.path.join(".")}': ${err.message}`,
       });
     }
-  } else if (!isEvent && !isSyndication) {
+  } else if (!isSyndication) {
     const data = schemaResult.data;
 
     // Image URL validation (coverImage, authorAvatar)
@@ -321,6 +349,47 @@ if (fs.existsSync(VERTICALS_DIR)) {
   }
 }
 console.log(`Validated ${trackCount} learning track file(s).`);
+
+// 2b'. Portal sections: sections.json, leaderboard.json and roadmap.json per vertical, and the club roadmap.
+//   Item folders may only hold <slug>.md files (checked above); stray files are reported here.
+const sectionFile = (rel, type, abs) => {
+  const raw = fs.readFileSync(abs, "utf8");
+  let json;
+  try {
+    json = JSON.parse(raw);
+  } catch (e) {
+    hasErrors = true;
+    errors.push({ file: rel, issue: `Not valid JSON: ${e.message}` });
+    return;
+  }
+  const result =
+    type === "sections" ? validateSectionsConfig(json) : validateJsonSection(type, json, { bytes: Buffer.byteLength(raw) });
+  for (const issue of result.errors) {
+    hasErrors = true;
+    errors.push({ file: rel, issue });
+  }
+};
+const itemDirs = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && !d.teamDirs).map((d) => d.dir);
+for (const vertical of TECH_VERTICALS) {
+  const base = path.join(VERTICALS_DIR, vertical);
+  if (!fs.existsSync(base)) continue;
+  for (const [file, type] of [["sections.json", "sections"], ["leaderboard.json", "leaderboard"], ["roadmap.json", "roadmap"]]) {
+    if (fs.existsSync(path.join(base, file))) sectionFile(`content/verticals/${vertical}/${file}`, type, path.join(base, file));
+  }
+  for (const dir of itemDirs) {
+    const d = path.join(base, dir);
+    if (!fs.existsSync(d)) continue;
+    for (const f of fs.readdirSync(d)) {
+      if (!f.endsWith(".md")) {
+        hasErrors = true;
+        errors.push({ file: `content/verticals/${vertical}/${dir}/${f}`, issue: `Only <slug>.md files are allowed in a ${dir}/ folder.` });
+      }
+    }
+  }
+}
+if (fs.existsSync(path.join(CONTENT_DIR, "club", "roadmap.json"))) {
+  sectionFile("content/club/roadmap.json", "roadmap", path.join(CONTENT_DIR, "club", "roadmap.json"));
+}
 
 // 2c. Blog placements (frontmatter `placement: { track, topic, subtopic? }`).
 //   - malformed placement, a placement on a club post, or a placed post hidden from its own portal → error

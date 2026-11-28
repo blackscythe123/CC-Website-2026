@@ -4,6 +4,7 @@ import { getVerticalBySlug, getAllVerticalSlugs } from "@/lib/verticals";
 import { getPostsByVertical, resolveContentDir } from "@/lib/posts";
 import { loadTracks } from "@coding-club/content-render/server";
 import portals from "../../../../../../content/club/portals.json";
+import roles from "../../../../../../content/club/roles.json";
 import type { Metadata } from "next";
 
 export async function generateStaticParams() {
@@ -38,6 +39,11 @@ export default async function VerticalDynamicPage({
   }
 
   const posts = getPostsByVertical(slug);
+  const byVertical = (m: unknown) => ((m as Record<string, string[]> | undefined)?.[slug] ?? []);
+  const leaders = [
+    ...byVertical(roles.vertical_heads).map((login) => ({ login, role: "Vertical Head" })),
+    ...byVertical(roles.deputies).map((login) => ({ login, role: "Deputy" })),
+  ];
   // Tracks live on the vertical's own portal (progress is saved per site), so the hub links out.
   const portalDomain = (portals as { vertical: string; domain: string }[]).find((p) => p.vertical === slug)?.domain;
   const tracks = portalDomain ? loadTracks(resolveContentDir(), slug) : [];
@@ -50,7 +56,7 @@ export default async function VerticalDynamicPage({
           href="/#section-verticals"
           className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-stone-600 hover:text-stone-900 transition"
         >
-          &larr; Back to All 8 Verticals
+          &larr; Back to All {getAllVerticalSlugs().length} Verticals
         </Link>
       </div>
 
@@ -101,34 +107,28 @@ export default async function VerticalDynamicPage({
             )}
           </div>
 
-          {/* Vertical Head Card */}
+          {/* Vertical Leadership: the real Head and Deputies from content/club/roles.json (managed in CMS People) */}
           <div className="rounded-2xl border border-stone-200 bg-white p-6 sm:w-80 shadow-sm shrink-0">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-stone-400">
               Vertical Leadership
             </div>
-            <div className="mt-3 flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-stone-900 font-mono font-bold text-white text-sm shadow-inner">
-                {vertical.lead.name.slice(0, 2).toUpperCase()}
-              </div>
-              <div>
-                <div className="font-bold text-stone-900 text-sm">
-                  {vertical.lead.name}
-                </div>
-                <div className="text-xs text-stone-500">{vertical.lead.role}</div>
-              </div>
-            </div>
-            {vertical.lead.github && (
-              <div className="mt-4 pt-3 border-t border-stone-100 font-mono text-xs flex items-center justify-between">
-                <span className="text-stone-400">GitHub:</span>
-                <a
-                  href={`https://github.com/${vertical.lead.github}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-bold text-stone-900 hover:text-[#F43F5E] transition"
-                >
-                  @{vertical.lead.github} ↗
-                </a>
-              </div>
+            {leaders.length === 0 ? (
+              <p className="mt-3 text-sm text-stone-500">Head to be announced.</p>
+            ) : (
+              <ul className="mt-3 space-y-3">
+                {leaders.map((l) => (
+                  <li key={l.role + l.login} className="flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`https://github.com/${l.login}.png?size=96`} alt="" width={40} height={40} className="h-10 w-10 rounded-full border border-stone-200 bg-stone-100" loading="lazy" />
+                    <div className="min-w-0">
+                      <a href={`https://github.com/${l.login}`} target="_blank" rel="noopener noreferrer" className="block truncate font-bold text-stone-900 text-sm hover:text-[#F43F5E] transition">
+                        @{l.login}
+                      </a>
+                      <div className="text-xs text-stone-500">{l.role}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </div>

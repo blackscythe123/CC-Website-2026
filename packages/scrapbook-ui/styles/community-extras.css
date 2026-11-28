@@ -262,3 +262,5 @@
 /* The medal supplies rank; the stand gives the member's name prominence. */
 .coding-league .podium-block{justify-content:center;padding:12px 6px}.coding-league .podium-block>span{font:600 clamp(17px,2vw,25px)/1.15 'Playfair Display',Georgia,serif;overflow-wrap:anywhere;width:94%;padding:9px 4px;color:#3b302b;text-shadow:0 1px #fff8}
 @media(max-width:700px){.coding-league .podium-block>span{font-size:clamp(15px,4vw,20px);padding:7px 2px}}
+.extra-empty{display:grid;place-items:center;min-height:220px;margin:28px auto 0;max-width:620px;padding:34px 26px;border:2px dashed #b6a68b;border-radius:14px;background:#fff6e7aa;text-align:center}.extra-empty p{margin:0;font-size:clamp(20px,2.4vw,28px);line-height:1.35}
+.section-empty-panel{min-height:auto}

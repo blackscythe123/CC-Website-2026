@@ -5,40 +5,53 @@ import dynamic from 'next/dynamic';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'),{ssr:false});
 import ClubBroadcast,{type BroadcastItem} from './ClubBroadcast';
-import {CodingLeaderboard,HallOfFame,ResourceRoom} from './CommunityExtras';
-import {verticalTabs} from '../community-features';
+import {CodingLeaderboard,HallOfFame,ResourceRoom,EmptyShelf} from './CommunityExtras';
 import useSectionEntrances from './useSectionEntrances';
 import ProjectsIsolated from './ProjectsIsolated';
 import EventsBooks from './EventsBooks';
 import BlogsIsolated from './BlogsIsolated';
-import {getVerticalContent,type VerticalSlug} from '../vertical-content';
+import LiveLeaderboard from './LiveLeaderboard';
+import {verticalCategories,type VerticalSlug} from '../vertical-content';
+import {portalTabs,toEvents,toProjects,toAchievements,EMPTY_SECTIONS,type PortalSectionsData} from '../sections-view';
 import type {Blog} from '../blog';
-export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],preview=false}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];preview?:boolean}){
+/**
+ * A vertical portal home. Blogs are always shown; every other section appears only when the vertical switched it
+ * on in the CMS (content/verticals/<v>/sections.json), with the real items from its files.
+ * liveLeaderboardUrl: same-origin route that serves the latest leaderboard.json (refreshes without a redeploy).
+ */
+export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean}){
+ const category=verticalCategories[slug];
+ const tabs=portalTabs(slug,data.sections);
+ const first='section-'+tabs[0];
  const reload=useRef<boolean|null>(null);
  const [arrived]=useState(()=>!preview&&isStickyArrival(slug));
  const [motionReady,setMotionReady]=useState(!arrived);
  useSectionEntrances(!preview&&motionReady);
- useEffect(()=>{if(!arrived||motionReady)return;const enable=()=>{if((document.getElementById('section-projects')?.getBoundingClientRect().bottom??Infinity)<innerHeight*.6)setMotionReady(true)};window.addEventListener('scroll',enable,{passive:true});window.addEventListener('ssn:section-change',enable);return()=>{window.removeEventListener('scroll',enable);window.removeEventListener('ssn:section-change',enable)}},[arrived,motionReady]);
+ useEffect(()=>{if(!arrived||motionReady)return;const enable=()=>{if((document.getElementById(first)?.getBoundingClientRect().bottom??Infinity)<innerHeight*.6)setMotionReady(true)};window.addEventListener('scroll',enable,{passive:true});window.addEventListener('ssn:section-change',enable);return()=>{window.removeEventListener('scroll',enable);window.removeEventListener('ssn:section-change',enable)}},[arrived,motionReady]);
 
- useEffect(()=>{if(preview)return;return rememberVisibleSection(verticalTabs(slug).map(tab=>'section-'+tab),'.vertical-nav')},[preview,slug]);
- const content=getVerticalContent(slug);
- useLayoutEffect(()=>{if(preview)return;const reloaded=reload.current??(reload.current=consumeInitialReload());const sectionIds=verticalTabs(slug).map(tab=>'section-'+tab);const requested=reloaded?reloadSection(sectionIds,'section-projects'):location.hash.slice(1);const id=sectionIds.includes(requested)?requested:'section-projects';if(reloaded){history.scrollRestoration='manual';replaceNavigationUrl(location.pathname+location.search+'#'+id)}
+ useEffect(()=>{if(preview)return;return rememberVisibleSection(tabs.map(tab=>'section-'+tab),'.vertical-nav')},[preview,tabs.join()]);
+ useLayoutEffect(()=>{if(preview)return;const reloaded=reload.current??(reload.current=consumeInitialReload());const sectionIds=tabs.map(tab=>'section-'+tab);const requested=reloaded?reloadSection(sectionIds,first):location.hash.slice(1);const id=sectionIds.includes(requested)?requested:first;if(reloaded){history.scrollRestoration='manual';replaceNavigationUrl(location.pathname+location.search+'#'+id)}
   let stopped=false;const align=()=>{if(stopped)return;const section=document.getElementById(id);if(section)window.scrollTo({top:scrollY+section.getBoundingClientRect().top-(document.querySelector<HTMLElement>('.vertical-nav')?.offsetHeight||64),behavior:'instant'})};
   align();let replayFrame=0;const frame=requestAnimationFrame(()=>{align();if(reloaded)replayFrame=requestAnimationFrame(()=>{finishSectionRestore();window.dispatchEvent(new CustomEvent('ssn:section-change',{detail:{id:id.replace('section-','')}}))})});const observer=new ResizeObserver(align);observer.observe(document.body);const nav=document.querySelector('.vertical-nav');if(nav)observer.observe(nav);const finish=window.setTimeout(()=>{stopped=true;observer.disconnect()},2500);
   const stop=()=>{stopped=true};window.addEventListener('wheel',stop,{passive:true,once:true});window.addEventListener('pointerdown',stop,{once:true});window.addEventListener('touchstart',stop,{passive:true,once:true});
   return()=>{clearTimeout(finish);observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(replayFrame);window.removeEventListener('wheel',stop);window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop)};
- },[preview,slug]);
- if(preview)return <div className="ssn-scroll-site vertical-portal"><section id="preview-projects" className="ssn-scroll-panel" aria-label={`${content.category} projects preview`}><ProjectsIsolated projects={content.projects} settled/></section></div>;
+ },[preview,slug,tabs.join()]);
+ const title=(type:string)=>data.sections.find(s=>s.type===type)?.title;
+ const projects=toProjects(data.projects,category,slug);
+ const empty=(id:string,label:string,text:string)=><section id={'section-'+id} className="community-extra section-empty-panel" aria-label={`${category} ${label}`}><header className="extra-heading"><h2><em>//</em> {(title(id)||label).toUpperCase()}</h2></header><EmptyShelf text={text}/></section>;
+ if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;
+ const blocks:Record<string,()=>React.ReactNode>={
+  projects:()=>projects.length?<section key="projects" id="section-projects" className="ssn-scroll-panel" aria-label={`${category} projects`}><div className="vertical-project-surface"><ProjectsIsolated projects={projects} heading={title('projects')?.toUpperCase()} settled={arrived}/></div></section>:<div key="projects">{empty('projects','projects','Projects from this vertical will appear here soon.')}</div>,
+  events:()=>data.events.length?<section key="events" id="section-events" className="ssn-scroll-panel" aria-label={`${category} events`}><EventsBooks events={toEvents(data.events,category,slug)} heading={title('events')?.toUpperCase()}/></section>:<div key="events">{empty('events','events','No events scheduled yet. Check back soon.')}</div>,
+  leaderboard:()=>liveLeaderboardUrl?<LiveLeaderboard key="leaderboard" url={liveLeaderboardUrl} initial={data.leaderboard} title={title('leaderboard')} label={category}/>:<CodingLeaderboard key="leaderboard" title={title('leaderboard')} label={category} boards={data.leaderboard?.boards||[]}/>,
+  'hall-of-fame':()=><HallOfFame key="hall-of-fame" title={title('hall-of-fame')} label={category} entries={toAchievements(data.hallOfFame)}/>,
+  resources:()=><ResourceRoom key="resources" title={title('resources')} vertical={category} blogs={blogs} links={data.resources}/>,
+  roadmap:()=>data.roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label={`${category} learning roadmap`}><RoadmapJourney vertical={category} roadmap={data.roadmap} command={slug+'-roadmap_'}/></section>:<div key="roadmap">{empty('roadmap','roadmap','The learning roadmap is being written.')}</div>,
+ };
  return <div className="ssn-scroll-site vertical-portal" data-vertical={slug}>
   <VerticalArrival slug={slug}/>
-  <section id="section-projects" className="ssn-scroll-panel" aria-label={`${content.category} projects`}><div className="vertical-project-surface"><ProjectsIsolated projects={content.projects} settled={arrived}/></div></section>
-  <section id="section-events" className="ssn-scroll-panel" aria-label={`${content.category} events`}><EventsBooks events={content.events}/></section>
-  <section id="section-blogs" className="ssn-scroll-panel" aria-label={`${content.category} blogs`}><BlogsIsolated items={blogs}/>
-  </section>
+  <section id="section-blogs" className="ssn-scroll-panel" aria-label={`${category} blogs`}><BlogsIsolated items={blogs}/></section>
   {(slug==='ai-ml'||slug==='cybersecurity')&&<ClubBroadcast items={broadcastItems}/>}
-  {(slug==='competitive-programming'||slug==='cybersecurity')&&<CodingLeaderboard vertical={slug==='cybersecurity'?'Cybersecurity':'CP'}/>}
-  {slug==='ssnhacks'&&<HallOfFame/>}
-  {(slug==='competitive-programming'||slug==='ai-ml'||slug==='cybersecurity')&&<ResourceRoom vertical={slug==='ai-ml'?'AI / ML':slug==='cybersecurity'?'Cybersecurity':'CP'} blogs={blogs}/>}
-  {(slug==='competitive-programming'||slug==='ai-ml')&&<section id="section-roadmap" className="vertical-roadmap-section" aria-label={`${content.category} learning roadmap`}><RoadmapJourney vertical={slug==='ai-ml'?'AI / ML':'CP'}/></section>}
+  {data.sections.map(s=>blocks[s.type]?.())}
  </div>;
 }

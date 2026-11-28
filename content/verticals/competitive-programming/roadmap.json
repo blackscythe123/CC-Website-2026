@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "mode": "road",
+  "name": "Competitive Programming",
+  "stops": [
+    {
+      "title": "Programming foundations",
+      "summary": "Start with C++ or Python, input/output, loops, functions, and a routine for solving small problems.",
+      "practice": "Read two integers and print their sum. Then solve a small loop-based problem.",
+      "prerequisites": "No prior contest experience needed."
+    },
+    {
+      "title": "Arrays, strings & complexity",
+      "summary": "Work with sequences and frequency maps. Learn to estimate time and memory before submitting.",
+      "practice": "Count character frequencies in a string and explain the time complexity.",
+      "prerequisites": "Comfort with loops and functions."
+    },
+    {
+      "title": "Searching & sorting",
+      "summary": "Build intuition for binary search, sorting, two pointers, and prefix sums.",
+      "practice": "Find the first valid answer using binary search on a sorted array.",
+      "prerequisites": "Arrays and basic complexity analysis."
+    },
+    {
+      "title": "Graphs & greedy thinking",
+      "summary": "Model relationships with graphs. Explore BFS, DFS, and when a locally best choice works.",
+      "practice": "Find the shortest path in an unweighted graph using BFS.",
+      "prerequisites": "Searching, sorting, and basic data structures."
+    },
+    {
+      "title": "Dynamic programming",
+      "summary": "Identify states and transitions. Turn repeated subproblems into a clear, efficient solution.",
+      "practice": "Solve climbing stairs with recursion, memoisation, and tabulation.",
+      "prerequisites": "Recursion and careful complexity analysis."
+    }
+  ]
+}

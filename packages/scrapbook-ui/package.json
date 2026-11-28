@@ -4,8 +4,6 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./data/projects": "./src/data/projects.ts",
-    "./data/events": "./src/data/events.ts",
     "./blog": "./src/blog.ts",
     "./portals": "./src/portals.ts",
     "./vertical-content": "./src/vertical-content.ts",
@@ -25,7 +23,9 @@
     "./RoadmapLab": "./src/components/RoadmapLab.tsx",
     "./VerticalArrival": "./src/components/VerticalArrival.tsx",
     "./VerticalArrivalBootstrap": "./src/components/VerticalArrivalBootstrap.tsx",
-    "./navigation-lifecycle": "./src/components/navigation-lifecycle.ts"
+    "./navigation-lifecycle": "./src/components/navigation-lifecycle.ts",
+    "./sections-view": "./src/sections-view.ts",
+    "./types": "./src/types.ts"
   },
   "peerDependencies": {
     "next": "^16.4.4",
@@ -35,7 +35,8 @@
   "dependencies": {
     "gsap": "^3.14.0",
     "lucide-react": "^0.468.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "@coding-club/content-schema": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19",

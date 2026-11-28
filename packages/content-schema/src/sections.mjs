@@ -139,9 +139,30 @@ const LeaderboardSchema = z
   })
   .strict();
 
+export const ROADMAP_STOPS = 5;
+const RoadmapSchema = z
+  .object({
+    version: z.literal(1),
+    mode: z.enum(["road", "sea", "rail"]),
+    name: text(60),
+    stops: z
+      .array(
+        z
+          .object({
+            title: text(60),
+            summary: text(300),
+            practice: text(300),
+            prerequisites: text(160),
+          })
+          .strict()
+      )
+      .length(ROADMAP_STOPS, `needs exactly ${ROADMAP_STOPS} stops`),
+  })
+  .strict();
+
 /**
  * The registry. `kind: "items"` = one markdown file per item in `dir` (frontmatter = schema, body = longer
- * text); `kind: "json"` = one file; `kind: "builtin"` = content that lives elsewhere (roadmap editorial copy).
+ * text); `kind: "json"` = one file; (no other kinds).
  * `scopes`: where the type may be used ("vertical" folders, "club" folder).
  */
 export const SECTION_TYPES = {
@@ -150,7 +171,7 @@ export const SECTION_TYPES = {
   "hall-of-fame": { kind: "items", dir: "hall-of-fame", label: "Hall of Fame", scopes: ["vertical"], schema: HallOfFameSchema, body: "detail" },
   resources: { kind: "items", dir: "resources", label: "Resources", scopes: ["vertical"], schema: ResourceSchema, body: null },
   leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical"], schema: LeaderboardSchema, live: true },
-  roadmap: { kind: "builtin", label: "Roadmap", scopes: ["vertical"] },
+  roadmap: { kind: "json", file: "roadmap.json", label: "Roadmap", scopes: ["vertical", "club"], schema: RoadmapSchema },
   people: { kind: "items", dir: "people", label: "People", scopes: ["club"], schema: PersonSchema, body: null, teamDirs: true },
 };
 /** Section types a vertical can switch on in sections.json (people is a club section). */
@@ -222,6 +243,25 @@ export function validateLeaderboard(json, ctx = {}) {
   return errors.length ? { ok: false, errors, leaderboard: null } : { ok: true, errors: [], leaderboard: r.data };
 }
 
+/** Validate content/verticals/<v>/roadmap.json. */
+export function validateRoadmap(json) {
+  const r = RoadmapSchema.safeParse(json);
+  return r.success ? { ok: true, errors: [], roadmap: r.data } : { ok: false, errors: issues(r.error), roadmap: null };
+}
+
+/** Validate any JSON section file by type. */
+export function validateJsonSection(type, json, ctx = {}) {
+  if (type === "leaderboard") {
+    const r = validateLeaderboard(json, ctx);
+    return { ok: r.ok, errors: r.errors, data: r.leaderboard };
+  }
+  if (type === "roadmap") {
+    const r = validateRoadmap(json);
+    return { ok: r.ok, errors: r.errors, data: r.roadmap };
+  }
+  return { ok: false, errors: [`"${type}" is not a JSON section.`], data: null };
+}
+
 /** Competition ranking (1, 2, 2, 4) by score descending, ties by name. */
 export function rankEntries(entries) {
   const sorted = [...entries].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
@@ -256,8 +296,9 @@ export function sectionPath(scope, type, team) {
 export function parseSectionPath(path) {
   let m = /^content\/verticals\/([a-z0-9-]+)\/(events|projects|hall-of-fame|resources)\/([a-z0-9-]+)\.md$/.exec(path);
   if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2], slug: m[3] };
-  m = /^content\/verticals\/([a-z0-9-]+)\/leaderboard\.json$/.exec(path);
-  if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: "leaderboard" };
+  m = /^content\/verticals\/([a-z0-9-]+)\/(leaderboard|roadmap)\.json$/.exec(path);
+  if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2] };
+  if (path === "content/club/roadmap.json") return { scope: "club", type: "roadmap" };
   m = /^content\/club\/events\/([a-z0-9-]+)\.md$/.exec(path);
   if (m) return { scope: "club", type: "events", slug: m[1] };
   m = /^content\/club\/people\/([a-z0-9-]+)\/([a-z0-9-]+)\.md$/.exec(path);

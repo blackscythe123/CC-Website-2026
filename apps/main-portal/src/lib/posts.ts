@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
+import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import { remark } from "remark";
 import html from "remark-html";
 import sanitizeHtml from "sanitize-html";
@@ -86,7 +86,7 @@ export function getAllPosts(portalId: string = "main-portal"): PostSummary[] {
           if (file.endsWith(".md")) {
             const filePath = path.join(postsDir, file);
             const content = fs.readFileSync(filePath, "utf8");
-            const { data, content: body } = matter(content);
+            const { data, content: body } = safeMatter(content);
             const slug = file.replace(/\.md$/, "");
 
             if (!isPostVisibleOnPortal(data.targetPortals, portalId)) {
@@ -121,7 +121,7 @@ export function getAllPosts(portalId: string = "main-portal"): PostSummary[] {
       if (file.endsWith(".md")) {
         const filePath = path.join(clubPostsDir, file);
         const content = fs.readFileSync(filePath, "utf8");
-        const { data, content: body } = matter(content);
+        const { data, content: body } = safeMatter(content);
         const slug = file.replace(/\.md$/, "");
 
         if (!isPostVisibleOnPortal(data.targetPortals, portalId)) {
@@ -174,7 +174,7 @@ export async function getPost(
   }
 
   const fileContents = fs.readFileSync(filePath, "utf8");
-  const { data, content } = matter(fileContents);
+  const { data, content } = safeMatter(fileContents);
 
   if (!isPostVisibleOnPortal(data.targetPortals, portalId)) {
     return null;

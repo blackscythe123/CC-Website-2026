@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import matter from "gray-matter";
+import { safeMatter } from "../packages/content-schema/src/frontmatter.mjs";
 
 // ============================================================================
 // SSN CODING CLUB - CONTENT REPURPOSING & SYNDICATION ENGINE
@@ -246,7 +246,7 @@ export function repurposePost(filePath, options = {}) {
   }
 
   const raw = fs.readFileSync(absolutePath, "utf-8");
-  const parsed = matter(raw);
+  const parsed = safeMatter(raw);
   const frontmatter = parsed.data;
   const content = parsed.content;
 

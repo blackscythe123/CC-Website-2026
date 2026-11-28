@@ -6,7 +6,8 @@
 // the editor's live permission, every contributor's permission, the content schema at the exact commit,
 // "nothing newer on main" and green CI. The merge then uses the publish token (GitHub never counts an
 // approval from the PR's opener) and records `Section-edited-by` on main.
-import matter from "gray-matter";
+import crypto from "node:crypto";
+import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import type { Octokit } from "@octokit/rest";
 import {
   ITEM_SLUG_MAX,
@@ -73,6 +74,7 @@ export function classifySectionFiles(files: PRFile[]): SectionChangeCheck {
   if (!where) return { ok: false, error: `${main.filename} is not a section file the CMS manages.` };
   if (uploads.length) {
     if (main.status === "removed") return { ok: false, error: "A removal can't include images." };
+    if (where.type !== "events" && where.type !== "people") return { ok: false, error: "Only events and people can include uploaded images." };
     if (uploads.some((u) => SECTION_UPLOAD_RE.exec(u.filename)![1] !== where.scope)) {
       return { ok: false, error: "Images must be added to this section's own upload folder." };
     }
@@ -108,6 +110,24 @@ async function readAt(octokit: Octokit, path: string, ref: string): Promise<{ te
   }
 }
 
+async function readBase64At(octokit: Octokit, path: string, ref: string): Promise<string | null> {
+  try {
+    const { data } = await octokit.repos.getContent({ owner: OWNER, repo: REPO, path, ref });
+    const c = !Array.isArray(data) && "content" in data ? (data as { content?: string }).content : undefined;
+    return typeof c === "string" ? c.replace(/\s/g, "") : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseOnMain(text: string, name: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw fail(`The published ${name} can't be read. Ask a Superadmin to fix it on GitHub.`, 409);
+  }
+}
+
 /** Validate a section file's text exactly as CI and the portals will read it. */
 export function sectionFileProblems(path: string, text: string): string[] {
   const cfg = CONFIG_PATH_RE.exec(path);
@@ -117,11 +137,30 @@ export function sectionFileProblems(path: string, text: string): string[] {
     if (!where) return ["Not a section file."];
     const def = SECTION_TYPES[where.type];
     if (def.kind === "json") return validateJsonSection(where.type, JSON.parse(text), { bytes: Buffer.byteLength(text) }).errors;
-    const parsed = matter(text);
+    const parsed = safeMatter(text);
     return validateItem(where.type, where.slug!, parsed.data, parsed.content, { bytes: Buffer.byteLength(text) }).errors;
   } catch (e) {
     return [`The file can't be read: ${(e as Error).message}`];
   }
+}
+
+function sealKey(): Buffer {
+  const secret = process.env.SESSION_SECRET || process.env.OAUTH_GITHUB_CLIENT_SECRET;
+  if (!secret) throw fail("Publishing isn't set up on this server (missing session secret).", 503);
+  return crypto.createHash("sha256").update(`cms-section-seal:${secret}`).digest();
+}
+/** HMAC over the branch and the exact commit the Studio created. */
+export function studioSeal(branch: string, sha: string): string {
+  return crypto.createHmac("sha256", sealKey()).update(`${branch}
+${sha}`).digest("hex");
+}
+const SEAL_RE = /<!-- cms-section-seal:([0-9a-f]{64}) -->/;
+export function hasValidSeal(body: string | null | undefined, branch: string, sha: string): boolean {
+  const m = SEAL_RE.exec(body || "");
+  if (!m) return false;
+  const expected = Buffer.from(studioSeal(branch, sha), "hex");
+  const given = Buffer.from(m[1], "hex");
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
 const fail = (message: string, status: number) => Object.assign(new Error(message), { status });
@@ -198,8 +237,12 @@ export async function submitSectionChange(p: {
   } else if (change.mode === "save") {
     if (change.create && onMain) throw fail(`An item called "${change.slug}" already exists. Pick another short name, or edit it.`, 409);
     if (!change.create && !onMain) throw fail(`"${change.slug}" isn't published, so it can't be edited.`, 404);
+    if (!change.frontmatter || typeof change.frontmatter !== "object" || Array.isArray(change.frontmatter)) throw fail("Missing the item's fields.", 400);
+    if (change.body !== undefined && typeof change.body !== "string") throw fail("The text must be plain text.", 400);
+    for (const k of Object.keys(change.frontmatter)) if (!/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k)) throw fail("Unknown field in this item.", 400);
     const fm = { ...change.frontmatter };
     if (p.images?.length) {
+      if (new Set(p.images.map((i) => i.field)).size !== p.images.length) throw fail("Only one image per field.", 400);
       assertSafePendingImages(p.images.map((i) => ({ filename: i.filename, base64: i.base64, placeholderUrl: "" })));
       const allowedField = change.target.type === "events" ? "poster" : change.target.type === "people" ? "photo" : null;
       for (const [i, img] of p.images.entries()) {
@@ -257,7 +300,9 @@ export async function submitSectionChange(p: {
     head: branch,
     base: MAIN,
     title: `${change.mode === "delete" ? "chore" : "feat"}(${scopeTag}): ${what}`,
-    body: `Section change from CMS Studio by @${p.login} (${role}).\n\nIt is published from the Studio's Sections screen once the site checks pass. Editing this branch on GitHub blocks publishing unless the editor is also allowed to edit this section.`,
+    body: `Section change from CMS Studio by @${p.login} (${role}).\n\nIt is published from the Studio's Sections screen once the site checks pass. Changing this branch on GitHub blocks publishing; withdraw it and make the change in the Studio instead.
+
+<!-- cms-section-seal:${studioSeal(branch, commit.sha)} -->`,
   });
   const written = classifySectionFiles(
     files.map((f, i) => ({ filename: f.path, status: i === 0 ? (change.mode === "delete" ? "removed" : onMain ? "modified" : "added") : "added" }))
@@ -351,17 +396,15 @@ export async function publishSectionRequest(p: {
   const roles = p.roles ?? (await getLiveClubRoles(true, { token: p.token }));
   const role = roleFor(roles, p.login, check);
   if (!role) return { status: 403, message: "You don't have access to publish this section." };
-  const prAuthor = pr.user?.login || "";
-  const contributors = new Set<string>([prAuthor.toLowerCase()]);
-  for (const c of commits) {
-    if (c.author?.login) contributors.add(c.author.login.toLowerCase());
-    else return { status: 403, message: "A change in this request isn't linked to a GitHub account, so it can't be published." };
-    if (c.committer?.login && c.committer.login !== "web-flow") contributors.add(c.committer.login.toLowerCase());
+  // The version must be exactly the one the Studio made: one commit, signed with a server-only key in the PR
+  // body. Commit author names can be forged by anyone who can push, so they are never trusted; any push
+  // after the Studio's commit changes the head and voids the seal.
+  if (commits.length !== 1 || !hasValidSeal(pr.body, pr.head.ref, headSha)) {
+    return { status: 403, message: "This request was changed outside the Studio, so it can't be published. Withdraw it and make the change again." };
   }
-  for (const who of contributors) {
-    if (!roleFor(roles, who, check)) {
-      return { status: 403, message: `@${who} changed this request but isn't allowed to edit this section, so it can't be published.` };
-    }
+  const prAuthor = pr.user?.login || "";
+  if (!prAuthor || !roleFor(roles, prAuthor, check)) {
+    return { status: 403, message: `@${prAuthor || "unknown"} made this request but isn't allowed to edit this section now, so it can't be published.` };
   }
 
   // The exact content being published must be valid (CI also checks, but this runs on trusted code).
@@ -370,10 +413,22 @@ export async function publishSectionRequest(p: {
     if (!file) return { status: 409, message: "Couldn't read this request's file." };
     const problems = sectionFileProblems(check.path, file.text);
     if (problems.length) return { status: 409, message: `This change isn't valid: ${problems.slice(0, 3).join(" · ")}` };
+    // New images: real pictures within the size limit, and each one actually used by this item.
+    for (const up of check.uploads) {
+      const b64 = await readBase64At(octokit, up, headSha);
+      try {
+        assertSafePendingImages([{ filename: up, base64: b64 ?? "", placeholderUrl: "" }]);
+      } catch {
+        return { status: 409, message: `${up.split("/").pop()} isn't a valid image (JPG, PNG, WebP or GIF up to 3 MB).` };
+      }
+      if (!file.text.includes(up.replace("apps/main-portal/public", ""))) {
+        return { status: 409, message: `${up.split("/").pop()} is added but not used by this item.` };
+      }
+    }
   }
   const stale = await changedOnMainSinceBranching(octokit, check.path, headSha);
   if (stale) return { status: 409, message: stale };
-  const ci = await ciProblem(octokit, headSha);
+  const ci = await ciProblem(octokit, headSha, { requireSuccess: true });
   if (ci) return { status: 409, message: ci };
 
   const publishToken = process.env.CMS_PUBLISH_TOKEN || process.env.GITHUB_ADMIN_TOKEN;
@@ -444,14 +499,14 @@ export async function readSectionFromMain(token: string, target: SectionTarget |
   const octokit = getOctokit(token);
   if (target.type === "sections") {
     const f = await readAt(octokit, `content/verticals/${target.scope}/sections.json`, MAIN);
-    return f ? JSON.parse(f.text) : { version: 1, sections: [] };
+    return f ? parseOnMain(f.text, "sections.json") : { version: 1, sections: [] };
   }
   const t = target as SectionTarget;
   const base = sectionPath(t.scope, t.type, t.team);
   if (!base) throw fail("Unknown section.", 400);
   if (SECTION_TYPES[t.type].kind === "json") {
     const f = await readAt(octokit, base, MAIN);
-    return f ? JSON.parse(f.text) : null;
+    return f ? parseOnMain(f.text, SECTION_TYPES[t.type].file || "file") : null;
   }
   let listing: unknown = [];
   try {
@@ -464,7 +519,7 @@ export async function readSectionFromMain(token: string, target: SectionTarget |
     names.map(async (f: { name: string; path: string }) => {
       const file = await readAt(octokit, f.path, MAIN);
       if (!file) return null;
-      const parsed = matter(file.text);
+      const parsed = safeMatter(file.text);
       const data = Object.fromEntries(Object.entries(parsed.data).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v]));
       return { slug: f.name.slice(0, -3), frontmatter: data, body: parsed.content.trim() };
     })

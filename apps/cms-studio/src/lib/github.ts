@@ -1,5 +1,6 @@
 import { Octokit } from "@octokit/rest";
 import matter from "gray-matter";
+import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import { parsePlacement, placementErrors, placementLabel, trackEditProblems, validateTrack, TRACK_SLUG_RE, TRACK_VERTICALS, type Placement, type Track } from "@coding-club/content-schema/tracks";
 
 const REPO_OWNER = "blackscythe123";
@@ -217,7 +218,7 @@ export async function createDraftAndPullRequest(params: CreateDraftParams): Prom
         ref: existingBranch,
       });
       if (!Array.isArray(existing) && "content" in existing && typeof existing.content === "string") {
-        const fm = matter(Buffer.from(existing.content, "base64").toString("utf-8")).data;
+        const fm = safeMatter(Buffer.from(existing.content, "base64").toString("utf-8")).data;
         preservedAuthor = { author: fm.author, authorUsername: fm.authorUsername, authorAvatar: fm.authorAvatar, date: fm.date };
         preservedPlacement = fm.placement;
       }
@@ -231,7 +232,7 @@ export async function createDraftAndPullRequest(params: CreateDraftParams): Prom
     try {
       const { data: live } = await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path: filePath, ref: MAIN_BRANCH });
       if (Array.isArray(live) || !("content" in live) || typeof live.content !== "string") throw Object.assign(new Error("not a file"), { status: 404 });
-      const fm = matter(Buffer.from(live.content, "base64").toString("utf-8")).data;
+      const fm = safeMatter(Buffer.from(live.content, "base64").toString("utf-8")).data;
       preservedAuthor = { author: fm.author, authorUsername: fm.authorUsername, authorAvatar: fm.authorAvatar, date: fm.date };
       preservedPlacement = fm.placement;
     } catch (err) {
@@ -800,7 +801,7 @@ export async function getPRArticleContent(token: string, pullNumber: number) {
 
   if ("content" in fileRes && typeof fileRes.content === "string") {
     const raw = Buffer.from(fileRes.content, "base64").toString("utf-8");
-    const parsed = matter(raw);
+    const parsed = safeMatter(raw);
     const fmVertical = typeof parsed.data.vertical === "string" ? parsed.data.vertical.toLowerCase() : "";
     if (fmVertical && fmVertical !== check.vertical) {
       throw new Error(`Frontmatter vertical '${fmVertical}' does not match file location '${check.vertical}'.`);
@@ -949,7 +950,7 @@ async function checkReviewPreconditions(octokit: Octokit, o: ReviewOptions, inte
       const raw = !Array.isArray(baseFile) && "content" in baseFile && typeof baseFile.content === "string"
         ? Buffer.from(baseFile.content, "base64").toString("utf-8")
         : "";
-      const baseAuthor = String(matter(raw).data.authorUsername || "").toLowerCase();
+      const baseAuthor = String(safeMatter(raw).data.authorUsername || "").toLowerCase();
       const baseRole = baseAuthor ? o.roleOf(baseAuthor) : "superadmin";
       if (editorialRank(baseRole) > editorialRank(effectiveAuthorRole)) effectiveAuthorRole = baseRole;
     } catch {
@@ -1290,7 +1291,7 @@ export async function listAllPublishedPostsFromGitHub(
           });
 
           const rawContent = Buffer.from(blob.content, "base64").toString("utf-8");
-          const { data } = matter(rawContent);
+          const { data } = safeMatter(rawContent);
 
           return {
             slug,
@@ -1600,7 +1601,7 @@ export async function getPersonalDraftBranch(token: string, branchName: string) 
     });
 
     const rawContent = Buffer.from(blob.content, "base64").toString("utf-8");
-    const { data: frontmatter, content: markdownBody } = matter(rawContent);
+    const { data: frontmatter, content: markdownBody } = safeMatter(rawContent);
 
     return {
       title: frontmatter.title || "",
@@ -1628,7 +1629,7 @@ export async function getPersonalDraftBranch(token: string, branchName: string) 
 export async function placementProblemAtMerge(octokit: Octokit, articlePath: string, headSha: string): Promise<string | null> {
   const { data: file } = await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path: articlePath, ref: headSha });
   if (Array.isArray(file) || !("content" in file) || typeof file.content !== "string") return null;
-  const raw = matter(Buffer.from(file.content, "base64").toString("utf-8")).data.placement;
+  const raw = safeMatter(Buffer.from(file.content, "base64").toString("utf-8")).data.placement;
   if (raw === undefined || raw === null) return null; // a blank `placement:` means none
   const vertical = articlePath.match(/^content\/verticals\/([^/]+)\/posts\//)?.[1];
   if (!vertical) return "Only vertical blogs can be placed in a learning track. Remove the placement.";
@@ -1957,7 +1958,7 @@ export async function placedCountsOnMain(octokit: Octokit, vertical: string, tra
   const counts: Record<string, number> = {};
   for (const post of posts.slice(0, 300)) {
     const { data: blob } = await octokit.git.getBlob({ owner: REPO_OWNER, repo: REPO_NAME, file_sha: post.sha! });
-    const placement = parsePlacement(matter(Buffer.from(blob.content, "base64").toString("utf-8")).data.placement);
+    const placement = parsePlacement(safeMatter(Buffer.from(blob.content, "base64").toString("utf-8")).data.placement);
     if (!placement || placement.track !== trackSlug) continue;
     const key = placement.subtopic ? `${placement.topic}/${placement.subtopic}` : placement.topic;
     counts[key] = (counts[key] || 0) + 1;
@@ -2064,7 +2065,7 @@ export async function listRecentlyUnpublished(token: string, limit = 200): Promi
     try {
       const { data } = await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path, ref: c.parents[0].sha });
       if (!Array.isArray(data) && "content" in data && typeof data.content === "string") {
-        title = String(matter(Buffer.from(data.content, "base64").toString("utf-8")).data.title || slug);
+        title = String(safeMatter(Buffer.from(data.content, "base64").toString("utf-8")).data.title || slug);
       }
     } catch {
       continue;
@@ -2161,7 +2162,7 @@ async function requestTrackDeletion(octokit: Octokit, p: TrackSubmitParams, path
 export const REQUIRED_CHECK = "Validate Content & Build Apps";
 
 /** Why a commit can't be published yet because of CI, or null when its required check passed. */
-export async function ciProblem(octokit: Octokit, sha: string): Promise<string | null> {
+export async function ciProblem(octokit: Octokit, sha: string, opts: { requireSuccess?: boolean } = {}): Promise<string | null> {
   const { data } = await octokit.checks.listForRef({ owner: REPO_OWNER, repo: REPO_NAME, ref: sha, check_name: REQUIRED_CHECK, per_page: 20 });
   const runs = data.check_runs || [];
   if (runs.length === 0) return "The site checks haven't started for this version yet. Try again in a minute.";
@@ -2169,7 +2170,8 @@ export async function ciProblem(octokit: Octokit, sha: string): Promise<string |
   if (runs.every((r) => r.conclusion === "cancelled")) {
     return "The site checks were cancelled for this version (usually because a newer change started them again). Re-run them on GitHub, then try again.";
   }
-  if (runs.some((r) => r.conclusion !== "success" && r.conclusion !== "skipped" && r.conclusion !== "neutral")) {
+  const passed = (c: string | null) => c === "success" || (!opts.requireSuccess && (c === "skipped" || c === "neutral"));
+  if (runs.some((r) => !passed(r.conclusion))) {
     return "The site checks failed for this version, so it can't be published. Open it on GitHub to see what failed, fix it, then try again.";
   }
   return null;

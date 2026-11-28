@@ -6,10 +6,11 @@ import type { ClubRoles } from "./roles";
 export type SectionEditorRole = "superadmin" | "vertical_head" | "pr_head" | "editor";
 export type SectionTarget = { scope: string; type: SectionType; team?: string };
 
-const has = (list: string[] | undefined, login: string) => (list || []).some((u) => u.toLowerCase() === login.toLowerCase());
+const has = (list: unknown, login: string) => Array.isArray(list) && list.some((u) => typeof u === "string" && u.toLowerCase() === login.toLowerCase());
+const own = (o: object | undefined, k: string) => !!o && Object.hasOwn(o, k);
 const isSuper = (r: ClubRoles, l: string) => has(r.superadmins, l);
-const isHead = (r: ClubRoles, l: string, v: string) => has(r.vertical_heads?.[v], l);
-const inVertical = (r: ClubRoles, l: string, v: string) => has(r.deputies?.[v], l) || has(r.members?.[v], l);
+const isHead = (r: ClubRoles, l: string, v: string) => own(r.vertical_heads, v) && has(r.vertical_heads[v], l);
+const inVertical = (r: ClubRoles, l: string, v: string) => (own(r.deputies, v) && has(r.deputies[v], l)) || (own(r.members, v) && has(r.members[v], l));
 
 /**
  * The role under which `login` may edit this section, or null.
@@ -25,7 +26,7 @@ export function sectionEditorRole(roles: ClubRoles, login: string, t: SectionTar
   if (t.scope === "club") {
     if (!def.scopes.includes("club")) return null;
     if (t.type === "people" && (!t.team || !PEOPLE_TEAMS.includes(t.team))) return null;
-  } else if (!def.scopes.includes("vertical") || !roles.vertical_heads || !(t.scope in roles.vertical_heads)) {
+  } else if (!def.scopes.includes("vertical") || !own(roles.vertical_heads, t.scope)) {
     return null;
   }
   if (isSuper(roles, login)) return "superadmin";
@@ -37,7 +38,8 @@ export function sectionEditorRole(roles: ClubRoles, login: string, t: SectionTar
   }
   if (!def.scopes.includes("vertical") || !roles.vertical_heads || !(t.scope in roles.vertical_heads)) return null;
   if (isHead(roles, login, t.scope)) return "vertical_head";
-  if (inVertical(roles, login, t.scope) && has(roles.section_editors?.[t.scope]?.[t.type], login)) return "editor";
+  const grants = own(roles.section_editors, t.scope) ? roles.section_editors![t.scope] : undefined;
+  if (inVertical(roles, login, t.scope) && own(grants, t.type) && has(grants![t.type], login)) return "editor";
   return null;
 }
 

@@ -103,6 +103,25 @@ describe("sections: Head and Superadmin", () => {
     expect((await publish("h1", r.json.pullNumber)).status).toBe(200);
   });
 
+  it("a skipped site check is not enough to publish a section (EGM finding)", async () => {
+    const r = await save("h1");
+    w.fake.ciStatus.set(r.json.headSha, "skipped");
+    expect((await publish("h1", r.json.pullNumber)).status).toBe(409);
+  });
+
+  it("odd input is refused with a 400, never written (EGM findings)", async () => {
+    const send = (change: Record<string, unknown>, images?: unknown) => w.call("h1", "POST", "/api/sections", { change: { target: target("events"), mode: "save", slug: "orientation", create: true, ...change }, images });
+    expect((await send({ frontmatter: { ...event(), "x\nsecret": "y" } })).status).toBe(400);
+    expect((await send({ frontmatter: event(), body: 42 })).status).toBe(400);
+    expect((await send({ frontmatter: ["nope"] })).status).toBe(400);
+    const two = [{ field: "poster", filename: "a.png", base64: PNG_B64 }, { field: "poster", filename: "b.png", base64: PNG_B64 }];
+    expect((await send({ frontmatter: event() }, two)).status).toBe(400);
+    expect((await w.call("h1", "POST", "/api/sections", { change: { target: { scope: "constructor", type: "events" }, mode: "save", slug: "x", frontmatter: event(), create: true } })).status).toBe(400);
+    expect((await w.call("h1", "POST", "/api/sections", { change: { target: { scope: "ai-ml", type: "__proto__" }, mode: "json", data: {} } })).status).toBe(400);
+    expect((await w.call("sa1", "POST", "/api/sections/editors", { vertical: "constructor", type: "events", login: "m1", action: "grant" })).status).toBe(400);
+    expect(w.fake.branches("section/")).toEqual([]);
+  });
+
   it("the second of two requests editing the same item is refused once the first is published", async () => {
     const first = await save("h1");
     await publish("h1", first.json.pullNumber);
@@ -197,12 +216,28 @@ describe("sections: granted editors", () => {
     expect(w.fake.readText("main", EVENT_PATH)).toBeNull();
   });
 
-  it("content pushed outside the Studio is re-validated at publish", async () => {
+  it("anything pushed after the Studio's commit blocks publishing, even by the Head and even with a forged author", async () => {
     const r = await save("h1");
     w.fake.push(r.json.branch, { [EVENT_PATH]: "---\ntitle: \"Only a title\"\n---\n" }, { author: "h1" });
     const p = await publish("h1", r.json.pullNumber);
-    expect(p.status).toBe(409);
-    expect(p.json.error).toMatch(/isn't valid/);
+    expect(p.status).toBe(403);
+    expect(p.json.error).toMatch(/changed outside the Studio/);
+    // EGM finding: commit authors come from an email anyone can set, so they are never trusted.
+    await grant("h1", "m1");
+    const q = await save("m1", { slug: "second" });
+    w.fake.push(q.json.branch, { "content/verticals/ai-ml/events/second.md": "---\ntitle: \"x\"\n---\n" }, { author: "m1" });
+    expect((await publish("h1", q.json.pullNumber)).status).toBe(403);
+    expect(w.fake.readText("main", "content/verticals/ai-ml/events/second.md")).toBeNull();
+  });
+
+  it("a seal copied into another request's description doesn't make it publishable", async () => {
+    const a = await save("h1");
+    const b = await save("h1", { slug: "other" });
+    const pullB = w.fake.pull(b.json.pullNumber) as unknown as { body: string };
+    pullB.body = (w.fake.pull(a.json.pullNumber) as unknown as { body: string }).body;
+    expect((await publish("h1", b.json.pullNumber)).status).toBe(403);
+    (w.fake.pull(a.json.pullNumber) as unknown as { body: string }).body = "no seal";
+    expect((await publish("h1", a.json.pullNumber)).status).toBe(403);
   });
 
   it("the author or a section editor can withdraw; others can't", async () => {

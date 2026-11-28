@@ -165,7 +165,7 @@ const RoadmapSchema = z
  * text); `kind: "json"` = one file; (no other kinds).
  * `scopes`: where the type may be used ("vertical" folders, "club" folder).
  */
-export const SECTION_TYPES = {
+export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
   events: { kind: "items", dir: "events", label: "Events", scopes: ["vertical", "club"], schema: EventSchema, body: "story" },
   projects: { kind: "items", dir: "projects", label: "Projects", scopes: ["vertical"], schema: ProjectSchema, body: "details" },
   "hall-of-fame": { kind: "items", dir: "hall-of-fame", label: "Hall of Fame", scopes: ["vertical"], schema: HallOfFameSchema, body: "detail" },
@@ -173,7 +173,7 @@ export const SECTION_TYPES = {
   leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical"], schema: LeaderboardSchema, live: true },
   roadmap: { kind: "json", file: "roadmap.json", label: "Roadmap", scopes: ["vertical", "club"], schema: RoadmapSchema },
   people: { kind: "items", dir: "people", label: "People", scopes: ["club"], schema: PersonSchema, body: null, teamDirs: true },
-};
+}));
 /** Section types a vertical can switch on in sections.json (people is a club section). */
 export const VERTICAL_SECTION_TYPES = Object.keys(SECTION_TYPES).filter((t) => SECTION_TYPES[t].scopes.includes("vertical"));
 

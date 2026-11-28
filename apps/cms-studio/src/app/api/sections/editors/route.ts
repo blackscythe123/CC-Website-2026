@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  ALL_VERTICAL_SLUGS,
   GITHUB_USERNAME_REGEX,
   RolesConflictError,
   cloneRoles,
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
       message = `chore(governance): ${action === "grant" ? "appoint" : "remove"} @${login} as pr head by @${user.login}`;
     } else {
       const { vertical, type, login } = body || {};
-      if (typeof vertical !== "string" || typeof type !== "string" || typeof login !== "string" || !GITHUB_USERNAME_REGEX.test(login)) {
+      if (typeof vertical !== "string" || !ALL_VERTICAL_SLUGS.includes(vertical) || typeof type !== "string" || typeof login !== "string" || !GITHUB_USERNAME_REGEX.test(login)) {
         return NextResponse.json({ error: "Bad request." }, { status: 400 });
       }
       if (!canManageSections(roles, user.login, vertical)) {

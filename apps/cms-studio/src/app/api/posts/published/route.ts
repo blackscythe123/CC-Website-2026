@@ -8,7 +8,7 @@ async function whoAmI(token: string): Promise<{ login: string; name: string } | 
   const u = await res.json();
   return { login: String(u.login), name: String(u.name || u.login) };
 }
-import matter from "gray-matter";
+import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import { parsePlacement } from "@coding-club/content-schema/tracks";
 import { getOctokit } from "@/lib/github";
 
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   try {
     const { data } = await getOctokit(token).repos.getContent({ owner: "blackscythe123", repo: "CC-Website-2026", path: filePath, ref: "main" });
     if (Array.isArray(data) || !("content" in data) || typeof data.content !== "string") throw Object.assign(new Error("Not found"), { status: 404 });
-    const parsed = matter(Buffer.from(data.content, "base64").toString("utf-8"));
+    const parsed = safeMatter(Buffer.from(data.content, "base64").toString("utf-8"));
     const fm = parsed.data;
     return NextResponse.json({
       article: {

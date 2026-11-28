@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
+import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import { remark } from "remark";
 import html from "remark-html";
 import { extractEmbeds, injectEmbeds } from "@coding-club/content-render";
@@ -84,7 +84,7 @@ export function getPortalPosts(): PortalPostSummary[] {
     if (file.endsWith(".md")) {
       const filePath = path.join(postsDir, file);
       const raw = fs.readFileSync(filePath, "utf8");
-      const { data, content } = matter(raw);
+      const { data, content } = safeMatter(raw);
       const slug = file.replace(/\.md$/, "");
 
       if (isVisibleOnThisPortal(data.targetPortals)) {
@@ -121,7 +121,7 @@ export async function getPortalPost(slug: string): Promise<PortalPostDetail | nu
   }
 
   const raw = fs.readFileSync(filePath, "utf8");
-  const { data, content } = matter(raw);
+  const { data, content } = safeMatter(raw);
 
   if (!isVisibleOnThisPortal(data.targetPortals)) {
     return null;

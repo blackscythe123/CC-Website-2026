@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
+import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import { getUserRoleInfo, canDeletePost, getLiveClubRoles } from "@/lib/roles";
 import {
   deletePublishedPost,
@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
       for (const file of files) {
         try {
           const raw = fs.readFileSync(path.join(clubPostsDir, file), "utf-8");
-          const { data } = matter(raw);
+          const { data } = safeMatter(raw);
           const slug = file.replace(/\.md$/, "");
           posts.push({
             slug,
@@ -127,7 +127,7 @@ export async function GET(request: NextRequest) {
         for (const file of files) {
           try {
             const raw = fs.readFileSync(path.join(vertPostsDir, file), "utf-8");
-            const { data } = matter(raw);
+            const { data } = safeMatter(raw);
             const slug = file.replace(/\.md$/, "");
             posts.push({
               slug,

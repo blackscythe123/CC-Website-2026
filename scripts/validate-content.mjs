@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import matter from "gray-matter";
+import { safeMatter } from "../packages/content-schema/src/frontmatter.mjs";
 import { z } from "zod";
 import { validateTrack, parsePlacement, placementErrors } from "../packages/content-schema/src/tracks.mjs";
 import { parseCommentsConfig } from "../packages/content-schema/src/comments.mjs";
@@ -187,7 +187,7 @@ for (const filePath of allPostFiles) {
     let item;
     try {
       const raw = fs.readFileSync(filePath, "utf-8");
-      item = { raw, ...matter(raw) };
+      item = { raw, ...safeMatter(raw) };
     } catch (err) {
       hasErrors = true;
       errors.push({ file: relativePath, issue: `Failed to parse frontmatter: ${err.message}` });
@@ -206,7 +206,7 @@ for (const filePath of allPostFiles) {
   let parsed;
   try {
     rawContent = fs.readFileSync(filePath, "utf-8");
-    parsed = matter(rawContent);
+    parsed = safeMatter(rawContent);
   } catch (err) {
     hasErrors = true;
     errors.push({
@@ -400,7 +400,7 @@ for (const filePath of allPostFiles) {
   const rel = path.relative(ROOT_DIR, filePath).split(path.sep).join("/");
   let data;
   try {
-    ({ data } = matter(fs.readFileSync(filePath, "utf8")));
+    ({ data } = safeMatter(fs.readFileSync(filePath, "utf8")));
   } catch {
     continue; // already reported by the post checks above
   }

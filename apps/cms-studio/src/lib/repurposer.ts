@@ -1,4 +1,4 @@
-import matter from "gray-matter";
+import { safeMatter } from "@coding-club/content-schema/frontmatter";
 
 // Banned vocabulary from anti-ai-slop-writing
 export const BANNED_AI_WORDS = [
@@ -133,7 +133,7 @@ export function generateRepurposePack(
   slug: string,
   verticalOverride?: string
 ): RepurposeResult {
-  const parsed = matter(markdownContent);
+  const parsed = safeMatter(markdownContent);
   const data = parsed.data;
   const content = parsed.content;
 

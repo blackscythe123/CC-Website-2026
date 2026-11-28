@@ -108,6 +108,23 @@ function uniqueLogins(list: unknown): string[] {
   return out;
 }
 
+/**
+ * Section access only means something for a current Member or Deputy of that vertical. Run on every roles
+ * write, so removing someone (or moving them to another vertical) also removes their section access and it
+ * can't silently come back if they rejoin.
+ */
+export function pruneSectionEditors(roles: ClubRoles): ClubRoles {
+  const keep: Record<string, Record<string, string[]>> = {};
+  for (const [v, types] of Object.entries(roles.section_editors || {})) {
+    const inV = new Set([...(roles.deputies?.[v] || []), ...(roles.members?.[v] || [])].map((u) => u.toLowerCase()));
+    for (const [t, logins] of Object.entries(types)) {
+      const list = logins.filter((l) => inV.has(l.toLowerCase()));
+      if (list.length) (keep[v] ??= {})[t] = list;
+    }
+  }
+  return { ...roles, section_editors: keep };
+}
+
 /** Only known verticals and section types survive; empty lists are dropped. */
 export function normalizeSectionEditors(raw: unknown): Record<string, Record<string, string[]>> {
   const out: Record<string, Record<string, string[]>> = {};
@@ -575,6 +592,7 @@ export async function writeRolesAndSyncCodeowners(
   /** Blob sha of roles.json the change was computed from; the write is refused if main moved on. */
   expectedRolesSha?: string
 ): Promise<void> {
+  roles = pruneSectionEditors(roles);
   const rolesJsonContent = JSON.stringify(roles, null, 2);
 
   // Generate .github/CODEOWNERS (include all superadmins)

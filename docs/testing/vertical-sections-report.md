@@ -12,8 +12,8 @@ Evidence levels:
 
 | Suite | Result |
 |---|---|
-| CMS vitest (unit + integration) | 426 / 426 |
-| Script tests (`node --test scripts/__tests__/*.test.mjs`) | 44 / 44 |
+| CMS vitest (unit + integration) | 432 / 432 |
+| Script tests (`node --test scripts/__tests__/*.test.mjs`) | 46 / 46 |
 | Shared UI tests (`packages/scrapbook-ui`, now also run in CI) | 9 / 9 |
 | Content validation (`pnpm run test:content`) | pass |
 | Build of all 11 apps (each app built separately; see note) | pass |
@@ -61,6 +61,20 @@ Guards were mutation-checked. Disabling each of these makes a test fail:
 | Publish merges with `Section-edited-by` after all checks | Automated (integration). Not clicked live: it would change the live site, and CI can't pass on `main` until this merges. |
 | Grants: only the Head or a Superadmin, only to that vertical's Members/Deputies; revoking blocks open requests; PR Heads edit all People | Automated (integration). Not done in the browser to avoid changing the live `roles.json`. |
 | Extra files, outsiders' commits, stale versions, red CI and invalid pushed content all block publishing | Automated (integration, mutation-checked) |
+
+## EGM code review (before push) and fixes
+
+| Finding | Fix | Guard |
+|---|---|---|
+| **Blocker, older than this branch.** A file starting `---js` made the frontmatter parser run JavaScript. That happened in the CMS server (which holds the publish tokens) and in every portal build, for articles as well as sections. | Every parse goes through `safeMatter` (`packages/content-schema/src/frontmatter.mjs`), which accepts only plain `---` YAML. | `scripts/__tests__/frontmatter.test.mjs`: the never-executes test, plus a lint that fails if any source file calls gray-matter directly |
+| Publishing trusted commit authors, which anyone with push access can forge. On real GitHub they may also not resolve, which would have refused every publish. | The Studio signs the exact branch and commit it creates (an HMAC with a server-only key, kept in the PR description). Publish requires exactly one commit and a valid signature, and checks the requester's current permission. | integration: `anything pushed after the Studio's commit blocks publishing…`, `a seal copied into another request's description…` (mutation-checked) |
+| Section access survived removal from a vertical and came back on rejoining | Every roles write removes access for anyone no longer a Member or Deputy of that vertical | unit: `section access is pruned when someone leaves the vertical…` |
+| A skipped site check counted as passed | Section publishes need a real success | integration: `a skipped site check is not enough…` |
+| Odd input caused 500s: field names with newlines, a non-text body, prototype names like `constructor`, two images for one field | Refused with a 400; the registry has no prototype | integration: `odd input is refused with a 400…`; unit: `prototype names are never sections…` |
+| Uploads with leaderboards or resources, or images that aren't real or aren't used | Uploads are allowed only with events and people; at publish each must be a real image of at most 3 MB that the item uses | unit: `uploads are only allowed with events and people` |
+| A broken JSON file on `main` gave a 500 in the editor | Returns a clear 409 | (code only) |
+
+Not changed: the editor loads at most 200 items per section, which is ample for a club.
 
 ## Pending after the merge
 

@@ -119,7 +119,7 @@ export class FakeGitHub {
   users = new Map<string, { login: string; name: string }>(); // token -> user
   collaborators = new Set<string>([OWNER]);
   /** CI result per commit sha for GET /commits/:sha/check-runs; unset = a completed, successful run. */
-  ciStatus = new Map<string, "success" | "failure" | "in_progress" | "none">();
+  ciStatus = new Map<string, "success" | "failure" | "skipped" | "in_progress" | "none">();
   /** Last permission requested per user via PUT /collaborators/:user (invite or update). */
   collaboratorPermission = new Map<string, string>();
   invitations = new Set<string>();

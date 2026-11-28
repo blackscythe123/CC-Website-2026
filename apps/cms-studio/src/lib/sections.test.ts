@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeClubRoles } from "./roles";
+import { normalizeClubRoles, pruneSectionEditors } from "./roles";
 import { canManageSections, editableTargets, grantProblem, sectionEditorRole } from "./sections-auth";
 import { classifySectionFiles, itemFileText, sectionFileProblems } from "./sections-pipeline";
 
@@ -84,5 +84,32 @@ describe("section permissions", () => {
     expect(grantProblem(roles, "ai-ml", "people", "m")).not.toBeNull();
     expect(grantProblem(roles, "ai-ml", "events", "d")).toBeNull();
     expect(editableTargets(roles, "m", ["ai-ml", "full-stack"])).toEqual([{ scope: "ai-ml", types: ["events"], manage: false }]);
+  });
+});
+
+describe("EGM findings", () => {
+  it("prototype names are never sections, verticals or teams", () => {
+    const roles = normalizeClubRoles({ superadmins: ["sa"], vertical_heads: { "ai-ml": ["h"] } });
+    for (const scope of ["constructor", "__proto__", "toString"]) {
+      expect(sectionEditorRole(roles, "sa", { scope, type: "events" })).toBeNull();
+      expect(canManageSections(roles, "h", scope)).toBe(false);
+    }
+    expect(sectionEditorRole(roles, "sa", { scope: "ai-ml", type: "constructor" as never })).toBeNull();
+    expect(sectionEditorRole(roles, "sa", { scope: "club", type: "people", team: "constructor" })).toBeNull();
+  });
+
+  it("section access is pruned when someone leaves the vertical, so it can't come back on rejoining", () => {
+    const roles = normalizeClubRoles({
+      superadmins: ["sa"],
+      members: { "ai-ml": ["m"] },
+      deputies: { "ai-ml": [] },
+      section_editors: { "ai-ml": { events: ["m", "left"], leaderboard: ["left"] } },
+    });
+    expect(pruneSectionEditors(roles).section_editors).toEqual({ "ai-ml": { events: ["m"] } });
+  });
+
+  it("uploads are only allowed with events and people", () => {
+    expect(classifySectionFiles([{ filename: "content/verticals/ai-ml/leaderboard.json", status: "modified" }, { filename: IMG, status: "added" }]).ok).toBe(false);
+    expect(classifySectionFiles([{ filename: "content/verticals/ai-ml/resources/a.md", status: "added" }, { filename: IMG, status: "added" }]).ok).toBe(false);
   });
 });

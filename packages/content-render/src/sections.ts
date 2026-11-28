@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
+import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import {
   ITEM_SLUG_RE,
   SECTION_TYPES,
@@ -57,7 +58,7 @@ export function loadItems<T = Record<string, unknown>>(contentRoot: string, scop
     const raw = fs.readFileSync(/* turbopackIgnore: true */ path.join(dir, f), "utf8");
     let parsed: matter.GrayMatterFile<string>;
     try {
-      parsed = matter(raw);
+      parsed = safeMatter(raw);
     } catch {
       console.warn(`[sections] ${scope}/${def.dir}/${f} has broken frontmatter; skipped.`);
       continue;

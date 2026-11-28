@@ -5,20 +5,26 @@ import { RefreshCw, RotateCcw, Search } from "lucide-react";
 import { useStudio } from "@/components/shell/StudioContext";
 import { useToast } from "@/components/toast/ToastProvider";
 import { ALL_VERTICALS, CLUB_VERTICAL } from "@/lib/verticals";
-import { Button, ConfirmDialog, EmptyState, Input, Select, Skeleton } from "@/components/ui";
+import { Badge, Button, ConfirmDialog, EmptyState, Input, Select, Skeleton } from "@/components/ui";
 import { NoArticles } from "@/components/illustrations";
+import { readApiJson } from "@/lib/hooks/apiClient";
+import { useQueryState } from "@/lib/hooks/useStudioState";
+import { pendingRequests, postKey, requestSentMessage, restoreKey, type PendingRequests } from "@/components/articles/articleState";
 import ArticleRow, { type PublishedPost } from "@/components/articles/ArticleRow";
 import RepurposeDrawer, { type RepurposePack } from "@/components/articles/RepurposeDrawer";
 
 export default function ArticlesPage() {
-  const { user } = useStudio();
+  const { user, queue } = useStudio();
   const toast = useToast();
 
   const [posts, setPosts] = useState<PublishedPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [query, setQuery] = useState("");
-  const [vertical, setVertical] = useState("all");
+  const [query, setQuery] = useQueryState("q", "");
+  const [vertical, setVertical] = useQueryState("vertical", "all", ["all", CLUB_VERTICAL.slug, ...ALL_VERTICALS.map((v) => v.slug)]);
+  // Requests sent from this screen (GitHub's reads lag, so they are remembered here as well as read from the open requests).
+  const [sentHere, setSentHere] = useState<PendingRequests>({ unpublish: new Set(), restore: new Set() });
+  const pending = useMemo(() => pendingRequests(queue.prs, sentHere), [queue.prs, sentHere]);
 
   const [unpublishing, setUnpublishing] = useState<PublishedPost | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -34,14 +40,14 @@ export default function ArticlesPage() {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/posts/manage");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Couldn't load articles");
+      const { ok, data } = await readApiJson(res);
+      if (!ok) throw new Error(data.error || "Couldn't load articles");
       setPosts(data.posts || []);
       // Heads/Superadmins also see recently unpublished articles they can restore (others get an empty list).
       if ((data.posts || []).some((p: PublishedPost) => p.canDelete)) {
         const r = await fetch("/api/posts/restore");
-        const u = await r.json().catch(() => ({}));
-        setUnpublished(r.ok && Array.isArray(u.posts) ? u.posts : []);
+        const { ok: restoreOk, data: u } = await readApiJson(r);
+        setUnpublished(restoreOk && Array.isArray(u.posts) ? u.posts : []);
       } else {
         setUnpublished([]);
       }
@@ -77,9 +83,9 @@ export default function ArticlesPage() {
     setPackLoading(true);
     try {
       const res = await fetch(`/api/posts/repurpose?vertical=${encodeURIComponent(post.vertical)}&slug=${encodeURIComponent(post.slug)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Couldn't generate posts for this article");
-      setPack(data);
+      const { ok, data } = await readApiJson(res);
+      if (!ok) throw new Error(data.error || "Couldn't generate posts for this article");
+      setPack(data as unknown as RepurposePack);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't generate posts for this article");
     } finally {
@@ -96,12 +102,11 @@ export default function ArticlesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vertical: unpublishing.vertical, slug: unpublishing.slug }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Couldn't unpublish the article");
-      const prLink = typeof data.prUrl === "string" && data.prUrl ? ` ${data.prUrl}` : "";
-      toast.success(
-        `${data.message || `Unpublish request opened for “${unpublishing.title}”`}${data.pullNumber ? ` (PR #${data.pullNumber})` : ""}${prLink}`
-      );
+      const { ok, data } = await readApiJson(res);
+      if (!ok) throw new Error(data.error || "Couldn't unpublish the article");
+      toast.success(requestSentMessage("unpublish", unpublishing.title, typeof data.pullNumber === "number" ? data.pullNumber : undefined));
+      const sent = postKey(unpublishing.vertical, unpublishing.slug);
+      setSentHere((p) => ({ ...p, unpublish: new Set(p.unpublish).add(sent) }));
       setUnpublishing(null);
       await load();
     } catch (err) {
@@ -120,9 +125,11 @@ export default function ArticlesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vertical: restoring.vertical, slug: restoring.slug }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Couldn't restore the article");
-      toast.success(`Restore request opened (PR #${data.pullNumber}). It goes live once approved.`);
+      const { ok, data } = await readApiJson(res);
+      if (!ok) throw new Error(data.error || "Couldn't restore the article");
+      toast.success(requestSentMessage("restore", restoring.title, typeof data.pullNumber === "number" ? data.pullNumber : undefined));
+      const sent = restoreKey(restoring.vertical, restoring.title);
+      setSentHere((p) => ({ ...p, restore: new Set(p.restore).add(sent) }));
       setRestoring(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't restore the article");
@@ -144,6 +151,12 @@ export default function ArticlesPage() {
           Refresh
         </Button>
       </header>
+
+      {unpublishing || restoring ? (
+        <p role="status" className="mt-3 text-[13px] font-medium text-muted">
+          Confirm in the dialog to send the request.
+        </p>
+      ) : null}
 
       <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
@@ -197,7 +210,7 @@ export default function ArticlesPage() {
           />
         ) : (
           filtered.map((post) => (
-            <ArticleRow key={`${post.vertical}-${post.slug}`} post={post} onRepurpose={() => openRepurpose(post)} onUnpublish={() => setUnpublishing(post)} />
+            <ArticleRow key={`${post.vertical}-${post.slug}`} post={post} pending={pending.unpublish.has(postKey(post.vertical, post.slug)) ? "unpublish" : null} onRepurpose={() => openRepurpose(post)} onUnpublish={() => setUnpublishing(post)} />
           ))
         )}
       </div>
@@ -216,9 +229,13 @@ export default function ArticlesPage() {
                   {p.removedAt ? ` · unpublished ${new Date(p.removedAt).toLocaleDateString()}` : ""}
                 </p>
               </div>
-              <Button size="sm" icon={RotateCcw} onClick={() => setRestoring(p)}>
-                Restore
-              </Button>
+              {pending.restore.has(restoreKey(p.vertical, p.title)) ? (
+                <Badge tone="warning">Restore requested</Badge>
+              ) : (
+                <Button size="sm" icon={RotateCcw} onClick={() => setRestoring(p)}>
+                  Restore
+                </Button>
+              )}
             </div>
           ))}
         </section>
@@ -229,7 +246,7 @@ export default function ArticlesPage() {
         title="Restore this article?"
         tone="primary"
         loading={restoreBusy}
-        confirmLabel="Open restore request"
+        confirmLabel="Send restore request"
         onConfirm={restore}
         onCancel={() => setRestoring(null)}
         message={
@@ -245,7 +262,7 @@ export default function ArticlesPage() {
         open={Boolean(unpublishing)}
         title="Request to unpublish this article?"
         loading={deleting}
-        confirmLabel="Open unpublish request"
+        confirmLabel="Send unpublish request"
         onConfirm={unpublish}
         onCancel={() => setUnpublishing(null)}
         message={
@@ -255,7 +272,7 @@ export default function ArticlesPage() {
                 <strong className="text-text">“{unpublishing.title}”</strong> will be requested for removal from {unpublishing.vertical === "club" ? "club announcements" : unpublishing.vertical}.
               </p>
               <p className="rounded-lg bg-warning-bg p-3 text-warning">
-                This opens an unpublish pull request under your GitHub account (@{user.login}) that needs approval before the article is removed. It stays live until that request is merged.
+                This sends an unpublish request under your GitHub account (@{user.login}). It needs approval before the article is removed and stays live until then.
               </p>
             </>
           ) : null

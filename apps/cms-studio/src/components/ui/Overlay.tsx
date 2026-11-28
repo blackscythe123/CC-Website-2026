@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
+import { createOverlayStack } from "@/lib/hooks/overlayStack";
 import IconButton from "./IconButton";
 
 function usePortalReady() {
@@ -12,23 +13,34 @@ function usePortalReady() {
   return ready;
 }
 
+// One stack for the whole page: a ConfirmDialog over a Drawer closes first on Escape, and the page scroll
+// stays locked until the last overlay closes.
+const overlays = createOverlayStack(() => {
+  const prev = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  return () => {
+    document.body.style.overflow = prev;
+  };
+});
+
 function useModalBehaviour(open: boolean, onClose: () => void) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
+    const id = overlays.open();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && overlays.isTop(id)) {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
+      overlays.close(id);
     };
-  }, [open, onClose]);
+  }, [open]);
 }
 
 const DIALOG_SIZES = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl" };
@@ -39,6 +51,7 @@ export function Dialog({
   title,
   description,
   size = "md",
+  role = "dialog",
   footer,
   children,
 }: {
@@ -47,6 +60,8 @@ export function Dialog({
   title: ReactNode;
   description?: ReactNode;
   size?: keyof typeof DIALOG_SIZES;
+  /** "alertdialog" for confirmations: assistive tech announces it and reads its message at once. */
+  role?: "dialog" | "alertdialog";
   footer?: ReactNode;
   children?: ReactNode;
 }) {
@@ -55,7 +70,8 @@ export function Dialog({
   const titleId = useId();
   const descId = useId();
   useModalBehaviour(open, onClose);
-  useFocusTrap(panelRef, open);
+  // Wait for the portal: a dialog that is open on its first render has no panel yet, so focus would never move into it.
+  useFocusTrap(panelRef, open && ready);
   if (!open || !ready) return null;
 
   return createPortal(
@@ -63,7 +79,7 @@ export function Dialog({
       <div className="absolute inset-0 bg-scrim" onClick={onClose} aria-hidden />
       <div
         ref={panelRef}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
@@ -114,7 +130,8 @@ export function Drawer({
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useModalBehaviour(open, onClose);
-  useFocusTrap(panelRef, open);
+  // Wait for the portal: a dialog that is open on its first render has no panel yet, so focus would never move into it.
+  useFocusTrap(panelRef, open && ready);
   if (!open || !ready) return null;
 
   return createPortal(

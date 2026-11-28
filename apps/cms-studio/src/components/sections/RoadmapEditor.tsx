@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ROADMAP_STOPS, validateJsonSection, type Roadmap, type RoadmapStop } from "@coding-club/content-schema/sections";
+import { fingerprint } from "@/lib/hooks/useStudioState";
 import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
+import { useReportDirty } from "./useReportDirty";
 
 const MODES = [
   { value: "road", label: "Road" },
@@ -17,11 +19,13 @@ export default function RoadmapEditor({
   submitting,
   onSubmit,
   onCancel,
+  onDirtyChange,
 }: {
   initial: Roadmap | null;
   submitting: boolean;
   onSubmit: (data: unknown) => void;
   onCancel: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [mode, setMode] = useState<Roadmap["mode"]>(initial?.mode ?? "road");
   const [name, setName] = useState(initial?.name ?? "");
@@ -39,6 +43,11 @@ export default function RoadmapEditor({
     };
     return { data: d, errors: validateJsonSection("roadmap", d).errors };
   }, [mode, name, stops]);
+
+  const baseline = useRef<string | null>(null);
+  if (baseline.current === null) baseline.current = fingerprint(data);
+  const dirty = fingerprint(data) !== baseline.current;
+  useReportDirty(dirty, onDirtyChange);
 
   const setStop = (i: number, patch: Partial<RoadmapStop>) => setStops((ss) => ss.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const errFor = (path: string) => (showErrors ? errors.find((e) => e.startsWith(`${path} `)) ?? null : null);
@@ -93,9 +102,11 @@ export default function RoadmapEditor({
         <Button onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
+        {dirty ? <span className="self-center text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
         <Button
           variant="primary"
           loading={submitting}
+          disabled={!dirty}
           onClick={() => {
             setShowErrors(true);
             if (!errors.length) onSubmit(data);

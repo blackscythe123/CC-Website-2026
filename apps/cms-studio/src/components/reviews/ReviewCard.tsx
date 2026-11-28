@@ -81,9 +81,22 @@ export default function ReviewCard({ pr, progress, isMine, canReview, hasApprove
         </div>
       ) : null}
 
-      <Button size="sm" block icon={Eye} loading={previewing} onClick={onPreview} className="mt-4 sm:hidden">
-        {canReview ? "Open review" : "Open"}
-      </Button>
+      <div className="mt-4 flex flex-col gap-2 sm:hidden">
+        <Button size="sm" block icon={Eye} loading={previewing} onClick={onPreview}>
+          {canReview ? "Open review" : "Open"}
+        </Button>
+        {isMine && pr.changesRequested ? (
+          <Link href={pr.kind === "track" ? `/admin/tracks?revise=${pr.number}` : `/admin?revise=${pr.number}`} className={buttonClasses({ size: "sm", variant: "primary", block: true })}>
+            <GitPullRequestArrow className="h-4 w-4" aria-hidden />
+            Load &amp; revise
+          </Link>
+        ) : null}
+        {onWithdraw ? (
+          <Button size="sm" variant="ghost" block icon={Undo2} onClick={onWithdraw}>
+            Withdraw
+          </Button>
+        ) : null}
+      </div>
 
       <div className="mt-4 hidden flex-wrap items-center justify-between gap-2 sm:flex">
         <div className="flex gap-2">

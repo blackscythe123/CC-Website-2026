@@ -333,3 +333,67 @@ describe("preview access", () => {
     expect((await w.call("d3", "GET", path)).status).toBe(403); // deputy of full-stack, member of ai-ml
   });
 });
+
+describe("an edit or revision that changes nothing is refused", () => {
+  it("nothing_changed_is_refused_for_a_revision_and_the_branch_gets_no_new_commit", async () => {
+    const first = await w.submit("m1", { cover: false });
+    expect(first.status).toBe(200);
+    const commitsBefore = w.fake.history(first.branch).length;
+    const again = await w.submit("m1", { cover: false, pullNumber: first.pull, existingBranch: first.branch });
+    expect(again.status).toBe(400);
+    expect(again.json.error).toBe("Nothing changed.");
+    expect(w.fake.history(first.branch)).toHaveLength(commitsBefore);
+    // a real change still goes through
+    const changed = await w.submit("m1", { cover: false, body: "Changed body.", pullNumber: first.pull, existingBranch: first.branch });
+    expect(changed.status).toBe(200);
+  });
+
+  it("an_unchanged_revision_is_allowed_to_ask_for_review_again_after_changes_were_requested", async () => {
+    const first = await w.submit("m1", { cover: false });
+    expect(first.status).toBe(200);
+    // not yet reviewed: still refused
+    const early = await w.submit("m1", { cover: false, pullNumber: first.pull, existingBranch: first.branch });
+    expect(early.status).toBe(400);
+    expect(early.json.error).toBe("Nothing changed.");
+    const rej = await w.review("d1", first.pull, "reject", { reason: "please look again" });
+    expect(rej.status).toBe(200);
+    expect((await w.listEntry("d1", first.pull)).changesRequested).toBe(true);
+    const commitsBefore = w.fake.history(first.branch).length;
+    const again = await w.submit("m1", { cover: false, pullNumber: first.pull, existingBranch: first.branch });
+    expect(again.status).toBe(200);
+    expect(w.fake.history(first.branch).length).toBe(commitsBefore + 1);
+    expect((await w.listEntry("d1", first.pull)).changesRequested).toBe(false);
+  });
+
+  it("nothing_changed_is_refused_for_an_edit_identical_to_the_published_article", async () => {
+    const same = await w.call("m1", "POST", "/api/posts/draft", {
+      vertical: "ai-ml",
+      slug: "existing-ai-post",
+      editPublished: true,
+      title: "Existing AI Post",
+      summary: "",
+      tags: ["x"],
+      coverImage: "",
+      markdownBody: "Body text.",
+      pendingImages: [],
+    });
+    expect(same.status).toBe(400);
+    expect(same.json.error).toBe("Nothing changed.");
+    expect(w.fake.mutations()).toHaveLength(0);
+  });
+
+  it("an_identical_cloud_sync_adds_no_commit_and_says_unchanged", async () => {
+    const body = { vertical: "ai-ml", title: "Wip Post", markdownBody: "Some text.", summary: "", tags: [] };
+    const a = await w.call("m1", "POST", "/api/posts/drafts/remote", body);
+    expect(a.status).toBe(200);
+    expect(a.json.unchanged).toBe(false);
+    const commits = w.fake.history(a.json.branch).length;
+    const b = await w.call("m1", "POST", "/api/posts/drafts/remote", body);
+    expect(b.status).toBe(200);
+    expect(b.json.unchanged).toBe(true);
+    expect(w.fake.history(a.json.branch)).toHaveLength(commits);
+    const c = await w.call("m1", "POST", "/api/posts/drafts/remote", { ...body, markdownBody: "More text." });
+    expect(c.json.unchanged).toBe(false);
+    expect(w.fake.history(a.json.branch)).toHaveLength(commits + 1);
+  });
+});

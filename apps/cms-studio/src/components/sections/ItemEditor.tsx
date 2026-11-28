@@ -4,7 +4,10 @@ import { useMemo, useRef, useState } from "react";
 import { ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { ITEM_SLUG_MAX, ITEM_SLUG_RE, validateItem, type SectionType } from "@coding-club/content-schema/sections";
 import { Button, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
-import { imagesTooLarge, TOO_LARGE_MESSAGE } from "@/lib/hooks/apiClient";
+import { imagesTooLarge } from "@/lib/hooks/apiClient";
+import { fingerprint } from "@/lib/hooks/useStudioState";
+import { imageProblem, sentence } from "./sectionsState";
+import { useReportDirty } from "./useReportDirty";
 import { buildFrontmatter, formFromItem, slugify, TYPE_FORMS, type FieldDef, type FormState } from "./sectionForms";
 
 export interface ItemSubmit {
@@ -13,8 +16,6 @@ export interface ItemSubmit {
   body: string;
   images: { field: "poster" | "photo"; filename: string; base64: string }[];
 }
-
-const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
 function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -34,6 +35,7 @@ export default function ItemEditor({
   submitting,
   onSubmit,
   onCancel,
+  onDirtyChange,
 }: {
   type: SectionType;
   scope: string;
@@ -42,6 +44,8 @@ export default function ItemEditor({
   submitting: boolean;
   onSubmit: (s: ItemSubmit) => void;
   onCancel: () => void;
+  /** Tells the screen whether there is unsaved work (so it can ask before throwing it away). */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const def = TYPE_FORMS[type]!;
   const [form, setForm] = useState<FormState>(() => (initial ? formFromItem(type, initial.frontmatter, initial.body) : formFromItem(type, {}, "")));
@@ -51,6 +55,12 @@ export default function ItemEditor({
   const [imageError, setImageError] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  // Everything the person can change, as one comparable value: what was loaded vs what is on screen now.
+  const snapshot = () => fingerprint({ slug: mode === "create" ? slug : "", form, pictures: Object.entries(pending).map(([k, v]) => [k, v.filename]) });
+  const baseline = useRef<string | null>(null);
+  if (baseline.current === null) baseline.current = snapshot();
+  const dirty = snapshot() !== baseline.current;
+  useReportDirty(dirty, onDirtyChange);
 
   const setValue = (key: string, value: string) => {
     setForm((f) => {
@@ -66,7 +76,7 @@ export default function ItemEditor({
     for (const k of Object.keys(pending)) toValidate[k] = `/uploads/sections/${scope}/pending.png`;
     const errs: string[] = [];
     if (mode === "create" && (!ITEM_SLUG_RE.test(slug) || slug.length > ITEM_SLUG_MAX)) {
-      errs.push(`short name: use lowercase words joined by dashes, at most ${ITEM_SLUG_MAX} characters.`);
+      errs.push(`Short name: use lowercase words joined by dashes, at most ${ITEM_SLUG_MAX} characters.`);
     }
     const r = validateItem(type, mode === "create" ? slug || "x" : slug, toValidate, form.body);
     if (!r.ok) errs.push(...r.errors.filter((e) => !e.startsWith("File name")));
@@ -76,22 +86,22 @@ export default function ItemEditor({
   const fieldError = (key: string) => (showErrors ? errors.find((e) => e.startsWith(`${key} `)) ?? null : null);
   const knownKeys = def.fields.map((f) => f.key);
   const otherErrors = showErrors
-    ? errors.filter((e) => !knownKeys.some((k) => e.startsWith(`${k} `)) && !e.startsWith("short name") && !(def.people && e.startsWith("people")))
+    ? errors.filter((e) => !knownKeys.some((k) => e.startsWith(`${k} `)) && !e.startsWith("Short name") && !(def.people && e.startsWith("people")))
     : [];
   const peopleError = showErrors ? errors.find((e) => e.startsWith("people")) ?? null : null;
-  const slugError = showErrors ? errors.find((e) => e.startsWith("short name")) ?? null : null;
+  const slugError = showErrors ? errors.find((e) => e.startsWith("Short name")) ?? null : null;
 
   const pickFile = async (field: FieldDef, file: File | undefined) => {
     if (!file || !field.upload) return;
     setImageError(null);
-    if (!/\.(png|jpe?g|webp|gif)$/i.test(file.name)) return setImageError("Pick a .jpg, .png, .webp or .gif picture.");
-    if (file.size > MAX_IMAGE_BYTES) return setImageError("That picture is bigger than 3 MB. Pick a smaller one.");
+    const problem = imageProblem(file.name, file.size);
+    if (problem) return setImageError(problem);
     try {
       const base64 = await readBase64(file);
       setPending((p) => ({ ...p, [field.key]: { filename: file.name, base64 } }));
       setForm((f) => ({ ...f, values: { ...f.values, [field.key]: "" } }));
     } catch (err) {
-      setImageError(err instanceof Error ? err.message : "Couldn't read that file");
+      setImageError("Couldn't read that picture. Try another one.");
     }
   };
 
@@ -99,7 +109,8 @@ export default function ItemEditor({
     setShowErrors(true);
     if (errors.length) return;
     const images = Object.entries(pending).map(([field, v]) => ({ field: field as "poster" | "photo", filename: v.filename, base64: v.base64 }));
-    if (imagesTooLarge(images)) return setImageError(TOO_LARGE_MESSAGE);
+    if (imagesTooLarge(images)) return setImageError("These pictures are too big to send together (about 4 MB in total). Remove one or pick smaller ones.");
+    setImageError(null);
     onSubmit({ slug, frontmatter, body: form.body, images });
   };
 
@@ -135,7 +146,10 @@ export default function ItemEditor({
               <IconButton
                 icon={X}
                 label="Remove picture"
-                onClick={() => setPending((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== f.key)))}
+                onClick={() => {
+                  setImageError(null);
+                  setPending((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== f.key)));
+                }}
               />
             </div>
           ) : (
@@ -261,7 +275,7 @@ export default function ItemEditor({
       {otherErrors.length ? (
         <ul className="list-disc space-y-0.5 rounded-lg bg-danger-bg p-3 pl-7 text-sm text-danger" role="alert">
           {otherErrors.map((e) => (
-            <li key={e}>{e}</li>
+            <li key={e}>{sentence(e)}</li>
           ))}
         </ul>
       ) : null}
@@ -271,7 +285,8 @@ export default function ItemEditor({
         <Button onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
-        <Button variant="primary" loading={submitting} onClick={submit}>
+        {dirty ? <span className="self-center text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
+        <Button variant="primary" loading={submitting} disabled={!dirty} onClick={submit}>
           Save as a request
         </Button>
       </div>

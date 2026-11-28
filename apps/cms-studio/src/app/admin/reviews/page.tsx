@@ -1,20 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useStudio } from "@/components/shell/StudioContext";
 import { useToast } from "@/components/toast/ToastProvider";
 import { approvalTarget } from "@/lib/governance";
 import { authorRoleIn, reviewProgress } from "@/lib/reviewProgress";
 import { isStaleReviewResponse, readApiJson } from "@/lib/hooks/apiClient";
+import { shouldOpenFromAddress, useQueryState } from "@/lib/hooks/useStudioState";
+import { REVIEW_TABS, afterApproval, afterChangesRequested, afterWithdraw, effectiveTab, type ReviewTab } from "@/components/reviews/reviewState";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
 import { Button, ConfirmDialog, EmptyState, Skeleton, TabPanel, Tabs } from "@/components/ui";
 import { AllCaughtUp, NoDrafts } from "@/components/illustrations";
 import ReviewCard from "@/components/reviews/ReviewCard";
 import ReviewPreviewDrawer, { type PreviewArticle } from "@/components/reviews/ReviewPreviewDrawer";
 import RequestChangesDialog from "@/components/reviews/RequestChangesDialog";
-
-type TabId = "needs" | "changes" | "mine";
 
 const STALE_MESSAGE = "This article changed since you opened it — reopen the preview to review the latest version";
 
@@ -34,10 +34,11 @@ export default function ReviewsPage() {
     return { needs: queue.needsMyReview, changes, mine: queue.mine };
   }, [queue.prs, queue.mine, queue.needsMyReview, login]);
 
-  const [tab, setTab] = useState<TabId>("needs");
-  useEffect(() => {
-    if (!isReviewer) setTab("mine");
-  }, [isReviewer]);
+  // The tab and the open request live in the address, so a refresh or a shared link keeps them.
+  const [requestedTab, setTab] = useQueryState("tab", "needs", REVIEW_TABS);
+  const tab: ReviewTab = effectiveTab(requestedTab, isReviewer);
+  const [prParam, setPrParam] = useQueryState("pr", "");
+  const openedFromAddress = useRef<string | null>(null);
 
   const [refreshing, setRefreshing] = useState(false);
   const [approving, setApproving] = useState<number | null>(null);
@@ -62,10 +63,12 @@ export default function ReviewsPage() {
         })
       );
       if (!ok) throw new Error(data.error || "Couldn't withdraw this request");
-      toast.success(data.message || `PR #${withdrawing.number} withdrawn`);
+      toast.success(data.message || `Request #${withdrawing.number} withdrawn`);
+      const closed = withdrawing.number;
       setWithdrawing(null);
       setPreview(null);
-      await queue.refresh();
+      setPrParam("");
+      queue.patch((prs) => afterWithdraw(prs, closed));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't withdraw this request");
     } finally {
@@ -94,6 +97,7 @@ export default function ReviewsPage() {
   const handleStale = async () => {
     toast.error(STALE_MESSAGE);
     setPreview(null);
+    setPrParam("");
     setChangesFor(null);
     await queue.refresh();
   };
@@ -114,9 +118,10 @@ export default function ReviewsPage() {
       const { ok, status, data } = await readApiJson(res);
       if (isStaleReviewResponse(status, data)) return await handleStale();
       if (!ok) throw new Error(data.error || "Couldn't approve this post");
-      toast.success(data.message || `Approval recorded for PR #${pr.number}`);
+      toast.success(data.message || `Approval recorded for request #${pr.number}`);
       setPreview(null);
-      await queue.refresh();
+      setPrParam("");
+      queue.patch((prs) => afterApproval(prs, pr.number, user.login, data.merged === true));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't approve this post");
     } finally {
@@ -125,18 +130,33 @@ export default function ReviewsPage() {
   };
 
   const openPreview = async (pr: ReviewPr) => {
+    // Setting ?pr= below must not make the address effect open (and fetch) the same request a second time.
+    openedFromAddress.current = String(pr.number);
     setPreviewing(pr.number);
     try {
       const res = await fetch(`/api/posts/reviews?previewPullNumber=${pr.number}`);
       const { ok, data } = await readApiJson(res);
       if (!ok || !data.article) throw new Error(data.error || "Couldn't load the article");
       setPreview(data.article);
+      setPrParam(String(pr.number));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't load the article");
     } finally {
       setPreviewing(null);
     }
   };
+
+  // /admin/reviews?pr=N (an inbox link or a shared address) opens that request's preview once the queue is read.
+  useEffect(() => {
+    if (!prParam) openedFromAddress.current = null;
+    if (!shouldOpenFromAddress(openedFromAddress.current, prParam, queue.loading)) return;
+    openedFromAddress.current = prParam;
+    const n = Number(prParam);
+    const pr = queue.prs.find((p) => p.number === n);
+    if (pr) void openPreview(pr);
+    else toast.info(`Request #${prParam} isn't open any more.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue.loading, queue.prs, prParam]);
 
   const sendChanges = async (reason: string) => {
     if (!changesFor) return;
@@ -155,10 +175,12 @@ export default function ReviewsPage() {
       const { ok, status, data } = await readApiJson(res);
       if (isStaleReviewResponse(status, data)) return await handleStale();
       if (!ok) throw new Error(data.error || "Couldn't send the feedback");
-      toast.success(data.message || `Changes requested on PR #${changesFor.number}`);
+      toast.success(data.message || `Changes requested on request #${changesFor.number}`);
+      const asked = changesFor.number;
       setChangesFor(null);
       setPreview(null);
-      await queue.refresh();
+      setPrParam("");
+      queue.patch((prs) => afterChangesRequested(prs, asked, reason));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't send the feedback");
     } finally {
@@ -202,12 +224,19 @@ export default function ReviewsPage() {
       </header>
 
       <div className="mt-5">
-        {isReviewer ? <Tabs ariaLabel="Review lists" idPrefix="reviews" value={tab} onChange={(id) => setTab(id as TabId)} tabs={tabs} /> : null}
+        {isReviewer ? <Tabs ariaLabel="Review lists" idPrefix="reviews" value={tab} onChange={(id) => setTab(id)} tabs={tabs} /> : null}
         <TabPanel id={tab} idPrefix="reviews">
           {queue.loading ? (
             <div className="space-y-3">
               <Skeleton className="h-36 w-full" />
               <Skeleton className="h-36 w-full" />
+            </div>
+          ) : queue.error && queue.prs.length === 0 ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-danger-bg p-4 text-sm text-danger">
+              <span className="min-w-0 flex-1">{queue.error}</span>
+              <Button size="sm" loading={refreshing} onClick={refresh}>
+                Retry
+              </Button>
             </div>
           ) : current.length === 0 ? (
             empty
@@ -242,21 +271,25 @@ export default function ReviewsPage() {
         hasApproved={previewPr ? previewPr.approvers.some((a) => a.toLowerCase() === login) : false}
         stale={previewStale}
         approving={previewPr ? approving === previewPr.number : false}
-        onClose={() => setPreview(null)}
+        onClose={() => {
+          setPreview(null);
+          setPrParam("");
+        }}
+        onWithdraw={previewPr && canWithdraw(previewPr) ? () => setWithdrawing(previewPr) : undefined}
         onApprove={() => previewPr && approve(previewPr)}
         onRequestChanges={() => previewPr && setChangesFor(previewPr)}
       />
       <RequestChangesDialog pr={changesFor} submitting={sendingChanges} onCancel={() => setChangesFor(null)} onSubmit={sendChanges} />
       <ConfirmDialog
         open={withdrawing !== null}
-        title={`Withdraw PR #${withdrawing?.number ?? ""}?`}
+        title={`Withdraw request #${withdrawing?.number ?? ""}?`}
         confirmLabel="Withdraw"
         loading={withdrawBusy}
         onCancel={() => setWithdrawing(null)}
         onConfirm={withdraw}
         message={
           <p>
-            “{withdrawing?.title}” is closed without being published and its draft branch is deleted. Nothing on the website changes. Copy anything you want to keep first.
+            “{withdrawing?.title}” is closed without being published and the draft is deleted. Nothing on the website changes. Copy anything you want to keep first.
           </p>
         }
       />

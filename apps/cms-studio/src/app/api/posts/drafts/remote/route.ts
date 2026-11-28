@@ -241,7 +241,7 @@ export async function POST(request: NextRequest) {
       placement: parsePlacement(placement),
     });
 
-    return NextResponse.json({ success: true, branch: result.branch });
+    return NextResponse.json({ success: true, branch: result.branch, unchanged: result.unchanged === true });
   } catch (err: any) {
     console.error("Error saving remote personal draft:", err);
     return NextResponse.json({ error: err.message || "Failed to save remote draft" }, { status: 500 });

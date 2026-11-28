@@ -26,3 +26,38 @@ export function currentAssignment(roles: ClubRoles | null, login: string): strin
   for (const [v, list] of Object.entries(roles.members)) if (has(list)) return `Member of ${verticalLabel(v)}`;
   return null;
 }
+
+/** True when the person already holds exactly this role (Save role is disabled: it would change nothing). */
+export function alreadyHasRole(roles: ClubRoles | null, login: string, role: UserRoleType, vertical: string | undefined): boolean {
+  if (!roles || !login) return false;
+  const l = login.toLowerCase();
+  const has = (list: string[] | undefined) => (list || []).some((u) => u.toLowerCase() === l);
+  if (role === "superadmin") return has(roles.superadmins);
+  if (!vertical) return false;
+  const list = role === "vertical_head" ? roles.vertical_heads?.[vertical] : role === "deputy" ? roles.deputies?.[vertical] : roles.members?.[vertical];
+  return has(list);
+}
+
+/** The new state of the applications list right after a review, before GitHub's reads catch up. */
+export function applyReviewLocally<T extends { id: string; status: string; reviewedBy?: string }>(
+  requests: T[],
+  id: string,
+  action: "approve" | "reject",
+  reviewer: string
+): T[] {
+  return requests.map((r) => (r.id === id ? { ...r, status: action === "approve" ? "approved" : "rejected", reviewedBy: reviewer } : r));
+}
+
+/**
+ * GitHub reads lag a few seconds behind a write. While they still say "pending" for an application the
+ * reviewer already approved or rejected, keep showing the reviewer's decision (it goes away once the read agrees).
+ */
+export function mergeConfirmedReviews<T extends { id: string; status: string; reviewedBy?: string }>(
+  fromServer: T[],
+  confirmed: Record<string, { status: string; reviewedBy: string }>
+): T[] {
+  return fromServer.map((r) => {
+    const c = confirmed[r.id];
+    return c && r.status === "pending" ? { ...r, status: c.status, reviewedBy: c.reviewedBy } : r;
+  });
+}

@@ -1,12 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, GitPullRequest, ListTree, Pencil, Plus, RefreshCw, Undo2 } from "lucide-react";
 import type { Track } from "@coding-club/content-schema/tracks";
 import { useStudio } from "@/components/shell/StudioContext";
 import { useToast } from "@/components/toast/ToastProvider";
 import { ALL_VERTICALS, getVertical } from "@/lib/verticals";
 import { readApiJson } from "@/lib/hooks/apiClient";
+import { createLatestGuard, useQueryState } from "@/lib/hooks/useStudioState";
+import {
+  newTrackRequest,
+  parseEditParam,
+  reconcileTrackRequests,
+  reviewsLink,
+  savedMessage,
+  verticalFromSearch,
+  type PendingTrackRequests,
+} from "@/components/tracks/trackState";
 import { emptyTrack, toEditable } from "@/lib/trackEditor";
 import { Badge, Button, buttonClasses, Card, ConfirmDialog, EmptyState, Select, Skeleton } from "@/components/ui";
 import { NoArticles } from "@/components/illustrations";
@@ -20,7 +30,7 @@ interface TrackOutline {
 
 /**
  * Learning tracks: Vertical Heads (and Superadmins) create and edit their vertical's topic trees.
- * Every save opens or updates a pull request; the vertical's Head or a Superadmin publishes it (their own included).
+ * Every save opens or updates a request; the vertical's Head or a Superadmin publishes it (their own included).
  */
 export default function TracksPage() {
   const { user, roleInfo, queue } = useStudio();
@@ -33,10 +43,13 @@ export default function TracksPage() {
         : ALL_VERTICALS.filter((v) => roleInfo?.rolesByVertical?.[v.slug] === "vertical_head"),
     [roleInfo]
   );
-  const [vertical, setVertical] = useState("");
-  useEffect(() => {
-    if (!vertical && manageable[0]) setVertical(manageable[0].slug);
-  }, [manageable, vertical]);
+  // The chosen vertical, the open editor and an open revision live in the address, so a refresh keeps your place.
+  const [verticalParam, setVertical, verticalRead] = useQueryState("vertical", "");
+  const [, setEditParam] = useQueryState("edit", "");
+  const [, setReviseParam] = useQueryState("revise", "");
+  // Nothing is loaded until the address has been read, or the first vertical would be fetched and then replaced.
+  const vertical = !verticalRead ? "" : manageable.some((v) => v.slug === verticalParam) ? verticalParam : manageable[0]?.slug ?? "";
+  const latestLoad = useRef(createLatestGuard());
 
   const [tracks, setTracks] = useState<TrackOutline[] | null>(null);
   const [editor, setEditor] = useState<TrackEditorTarget | null>(null);
@@ -45,6 +58,16 @@ export default function TracksPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [withdrawing, setWithdrawing] = useState<{ number: number; title: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  // Requests this screen opened or closed, shown over GitHub's list until it catches up (it lags a few seconds).
+  const [pending, setPending] = useState<PendingTrackRequests>({ added: [], closed: [] });
+  const lateRead = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const closeEditor = () => {
+    setEditor(null);
+    setEditParam("");
+    setReviseParam("");
+  };
 
   const requestDelete = async () => {
     if (!editor?.slug) return;
@@ -58,10 +81,17 @@ export default function TracksPage() {
         })
       );
       if (!ok) throw new Error(data.error || "Couldn't request deleting the track");
-      toast.success(`Deletion request opened (PR #${data.pullNumber}). Publish it from Reviews; the track stays live until then.`);
+      toast.success("Deletion request saved. Publish it from Reviews; the track stays live until then.");
+      setPending((p) => ({
+        ...p,
+        added: [
+          ...p.added,
+          newTrackRequest({ pullNumber: data.pullNumber, prUrl: data.prUrl || "", branch: data.branch || `track/${editor.vertical}/remove-${editor.slug}`, vertical: editor.vertical, title: `Delete track “${editor.slug}”`, author: user.login }),
+        ],
+      }));
       setConfirmDelete(false);
-      setEditor(null);
-      queue.refresh();
+      closeEditor();
+      refreshAll();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't request deleting the track");
     } finally {
@@ -80,47 +110,84 @@ export default function TracksPage() {
           body: JSON.stringify({ pullNumber: withdrawing.number }),
         })
       );
-      if (!ok) throw new Error(data.error || "Couldn't withdraw this proposal");
-      toast.success(data.message || `PR #${withdrawing.number} withdrawn`);
+      if (!ok) throw new Error(data.error || "Couldn't withdraw this request");
+      toast.success("Request withdrawn.");
+      const closed = withdrawing.number;
+      setPending((p) => ({ ...p, closed: [...p.closed, closed] }));
       setWithdrawing(null);
-      queue.refresh();
+      refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't withdraw this proposal");
+      toast.error(err instanceof Error ? err.message : "Couldn't withdraw this request");
     } finally {
       setBusy(false);
     }
   };
 
-  const load = useCallback(async () => {
+  const load = useCallback(
+    async (quiet = false) => {
     if (!vertical) return;
-    setTracks(null);
+    const id = latestLoad.current.begin();
+    if (!quiet) setTracks(null);
     try {
       const { ok, data } = await readApiJson(await fetch(`/api/tracks?vertical=${encodeURIComponent(vertical)}`));
+      if (!latestLoad.current.isLatest(id)) return;
       if (!ok) throw new Error(data.error || "Couldn't load the tracks");
       setTracks(Array.isArray(data.tracks) ? data.tracks : []);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't load the tracks");
-      setTracks([]);
+      if (!latestLoad.current.isLatest(id)) return;
+      if (!quiet) toast.error(err instanceof Error ? err.message : "Couldn't load the tracks");
+      if (!quiet) setTracks([]);
     }
-  }, [vertical, toast]);
+    },
+    [vertical, toast]
+  );
   useEffect(() => {
     void load();
   }, [load]);
 
+  /** Re-read now, and once more shortly after: GitHub's lists can lag a few seconds behind a change. */
+  function refreshAll() {
+    void queue.refresh();
+    void load(true);
+    if (lateRead.current) clearTimeout(lateRead.current);
+    lateRead.current = setTimeout(() => {
+      void queue.refresh();
+      void load(true);
+    }, 4000);
+  }
+  useEffect(
+    () => () => {
+      if (lateRead.current) clearTimeout(lateRead.current);
+    },
+    []
+  );
+  const manualRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([Promise.resolve(queue.refresh()), load(true)]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const verticalName = getVertical(vertical)?.name || vertical;
-  const openPrs = queue.prs.filter((p) => p.kind === "track" && p.vertical === vertical);
+  const openPrs = reconcileTrackRequests(queue.prs, pending).filter((p) => p.kind === "track" && p.vertical === vertical);
 
-  const startNew = () =>
-    setEditor({ vertical, verticalName, mode: "create", slug: null, initial: emptyTrack(), placedCounts: {} });
+  const startNew = (v = vertical) => {
+    setEditor({ vertical: v, verticalName: getVertical(v)?.name || v, mode: "create", slug: null, initial: emptyTrack(), placedCounts: {} });
+    setEditParam("new");
+  };
 
-  const startEdit = async (slug: string) => {
+  const startEdit = async (slug: string, v = vertical) => {
     setOpening(slug);
     try {
-      const { ok, data } = await readApiJson(await fetch(`/api/tracks?vertical=${encodeURIComponent(vertical)}&slug=${encodeURIComponent(slug)}`));
+      const { ok, data } = await readApiJson(await fetch(`/api/tracks?vertical=${encodeURIComponent(v)}&slug=${encodeURIComponent(slug)}`));
       if (!ok) throw new Error(data.error || "Couldn't open that track");
-      setEditor({ vertical, verticalName, mode: "edit", slug, initial: toEditable(data.track as Track), placedCounts: data.placedCounts || {} });
+      setEditor({ vertical: v, verticalName: getVertical(v)?.name || v, mode: "edit", slug, initial: toEditable(data.track as Track), placedCounts: data.placedCounts || {} });
+      setEditParam(slug);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't open that track");
+      setEditParam("");
     } finally {
       setOpening(null);
     }
@@ -132,15 +199,17 @@ export default function TracksPage() {
       try {
         const { ok, data } = await readApiJson(await fetch(`/api/posts/reviews?previewPullNumber=${prNumber}`));
         const a = data.article;
-        if (!ok || !a) throw new Error(data.error || `Couldn't load PR #${prNumber}`);
-        if (a.kind !== "track") throw new Error(`PR #${prNumber} is an article, not a track. Open it from Write instead.`);
+        if (!ok || !a) throw new Error(data.error || `Couldn't load that request`);
+        if (a.kind !== "track") throw new Error("That request is an article, not a track. Open it from Write instead.");
         if (!a.track) {
-          throw new Error(`PR #${prNumber}'s track file is invalid (it was changed outside the Studio). Close it and start a new proposal.`);
+          throw new Error("That request's track file is invalid (it was changed outside the Studio). Withdraw it and start a new one.");
         }
         let placedCounts: Record<string, number> = {};
         const published = await readApiJson(await fetch(`/api/tracks?vertical=${encodeURIComponent(a.vertical)}&slug=${encodeURIComponent(a.slug)}`));
         if (published.ok) placedCounts = published.data.placedCounts || {};
         setVertical(a.vertical);
+        setReviseParam(String(prNumber));
+        setEditParam("");
         setEditor({
           vertical: a.vertical,
           verticalName: getVertical(a.vertical)?.name || a.vertical,
@@ -152,22 +221,34 @@ export default function TracksPage() {
           headSha: a.headSha,
         });
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : `Couldn't load PR #${prNumber}`);
+        toast.error(err instanceof Error ? err.message : `Couldn't load that request`);
+        setReviseParam("");
       } finally {
         setOpening(null);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [toast]
   );
 
-  // /admin/tracks?revise=<PR> opens a track proposal for revision (from Reviews).
+  // On first load, reopen what the address says: ?revise=<request> (also used by Reviews), ?edit=new or ?edit=<track>.
+  // The revise number is dropped from the address when that editor closes, so a refresh afterwards doesn't reopen it.
+  const restored = useRef(false);
   useEffect(() => {
-    const n = Number(new URLSearchParams(window.location.search).get("revise"));
-    if (n > 0) void startRevise(n);
-  }, [startRevise]);
+    if (restored.current || manageable.length === 0) return;
+    restored.current = true;
+    const search = window.location.search;
+    const n = Number(new URLSearchParams(search).get("revise"));
+    if (n > 0) return void startRevise(n);
+    const v = verticalFromSearch(search, manageable.map((m) => m.slug));
+    const e = parseEditParam(new URLSearchParams(search).get("edit"));
+    if (e.kind === "new") startNew(v);
+    else if (e.kind === "slug") void startEdit(e.slug, v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manageable]);
 
-  const submit = async (slug: string, track: Track) => {
-    if (!editor) return;
+  const submit = async (slug: string, track: Track): Promise<boolean> => {
+    if (!editor) return false;
     setSubmitting(true);
     try {
       const res = await fetch("/api/tracks", {
@@ -184,16 +265,17 @@ export default function TracksPage() {
       });
       const { ok, data } = await readApiJson(res);
       if (!ok) throw new Error(data.error || "Couldn't submit the track");
-      toast.success(
-        editor.pullNumber
-          ? `PR #${data.pullNumber} updated. It's back in review.`
-          : `Pull request #${data.pullNumber} opened. Publish it from Reviews (Heads and Superadmins can publish their own).`
-      );
-      setEditor(null);
-      queue.refresh();
-      await load();
+      toast.success(savedMessage(Boolean(editor.pullNumber)));
+      if (!editor.pullNumber) {
+        const opened = newTrackRequest({ pullNumber: data.pullNumber, prUrl: data.prUrl || "", branch: data.branch || "", vertical: editor.vertical, title: `feat(${editor.vertical}): track ${track.title}`, author: user.login });
+        setPending((p) => ({ ...p, added: [...p.added, opened] }));
+      }
+      closeEditor();
+      refreshAll();
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't submit the track");
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -222,10 +304,10 @@ export default function TracksPage() {
         </div>
         {!editor ? (
           <div className="flex gap-2">
-            <Button size="sm" icon={RefreshCw} onClick={() => void load()}>
+            <Button size="sm" icon={RefreshCw} loading={refreshing} onClick={() => void manualRefresh()}>
               Refresh
             </Button>
-            <Button size="sm" variant="primary" icon={Plus} onClick={startNew} disabled={!vertical}>
+            <Button size="sm" variant="primary" icon={Plus} onClick={() => startNew()} disabled={!vertical}>
               New track
             </Button>
           </div>
@@ -235,7 +317,7 @@ export default function TracksPage() {
       {editor ? (
         <div className="mt-5">
           <h2 className="mb-3 text-lg font-bold">
-            {editor.pullNumber ? `Revising PR #${editor.pullNumber}` : editor.mode === "edit" ? "Edit track" : "New track"} · {editor.verticalName}
+            {editor.pullNumber ? `Revising a request` : editor.mode === "edit" ? "Edit track" : "New track"} · {editor.verticalName}
           </h2>
           <TrackEditor
             key={`${editor.vertical}/${editor.slug ?? "new"}/${editor.pullNumber ?? ""}`}
@@ -243,7 +325,7 @@ export default function TracksPage() {
             login={user.login}
             submitting={submitting}
             onSubmit={submit}
-            onCancel={() => setEditor(null)}
+            onCancel={closeEditor}
             onDelete={editor.mode === "edit" && !editor.pullNumber ? () => setConfirmDelete(true) : undefined}
           />
         </div>
@@ -254,7 +336,10 @@ export default function TracksPage() {
               <label htmlFor="tracks-vertical" className="sr-only">
                 Vertical
               </label>
-              <Select id="tracks-vertical" value={vertical} onChange={(e) => setVertical(e.target.value)} className="sm:w-64">
+              <Select id="tracks-vertical" value={vertical} onChange={(e) => {
+                  setVertical(e.target.value);
+                  setEditParam("");
+                }} className="sm:w-64">
                 {manageable.map((v) => (
                   <option key={v.slug} value={v.slug}>
                     {v.name}
@@ -267,7 +352,7 @@ export default function TracksPage() {
           {openPrs.length ? (
             <section className="mt-5 space-y-2" aria-labelledby="open-track-prs">
               <h2 id="open-track-prs" className="text-[13px] font-bold uppercase tracking-wide text-muted">
-                Waiting for review
+                Requests waiting to be published
               </h2>
               {openPrs.map((pr) => (
                 <Card key={pr.number} className="flex flex-wrap items-center gap-3">
@@ -275,7 +360,10 @@ export default function TracksPage() {
                   <span className="min-w-0 flex-1 truncate font-semibold">{pr.title}</span>
                   {pr.changesRequested ? <Badge tone="warning">Changes requested</Badge> : <Badge>In review</Badge>}
                   <a href={pr.htmlUrl} target="_blank" rel="noopener noreferrer" className={buttonClasses({ size: "sm", variant: "ghost" })}>
-                    GitHub <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                    View on GitHub <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                  </a>
+                  <a href={reviewsLink(pr.number)} className={buttonClasses({ size: "sm", variant: "primary" })}>
+                    Publish
                   </a>
                   {pr.author.toLowerCase() === user.login.toLowerCase() || roleInfo?.role === "superadmin" || roleInfo?.rolesByVertical?.[vertical] === "vertical_head" ? (
                     <>
@@ -309,7 +397,7 @@ export default function TracksPage() {
                 title="No tracks yet"
                 body="Create a track like “DSA Sheet” or “Internship Prep”: topics, subtopics, links and videos, with blogs added by their authors."
                 action={
-                  <Button size="sm" variant="primary" icon={Plus} onClick={startNew}>
+                  <Button size="sm" variant="primary" icon={Plus} onClick={() => startNew()}>
                     New track
                   </Button>
                 }
@@ -365,12 +453,12 @@ export default function TracksPage() {
       />
       <ConfirmDialog
         open={withdrawing !== null}
-        title={`Withdraw PR #${withdrawing?.number ?? ""}?`}
+        title="Withdraw this request?"
         confirmLabel="Withdraw"
         loading={busy}
         onCancel={() => setWithdrawing(null)}
         onConfirm={withdraw}
-        message={<p>“{withdrawing?.title}” is closed without changing the website, and its branch is deleted.</p>}
+        message={<p>“{withdrawing?.title}” is closed without changing the website and nothing is published.</p>}
       />
     </div>
   );

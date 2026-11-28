@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, Send } from "lucide-react";
 import type { RoleRequest, UserRoleInfo, UserRoleType } from "@/lib/roles";
 import { ALL_VERTICALS, verticalLabel } from "@/lib/verticals";
@@ -75,6 +75,7 @@ export function ApplicationsList({
                     <Select
                       id={`assign-${req.id}`}
                       value={chosen}
+                      disabled={saving}
                       onChange={(e) => setAssigned((m) => ({ ...m, [req.id]: e.target.value as RequestRole }))}
                       className="h-8 w-auto text-[13px]"
                     >
@@ -103,11 +104,14 @@ export function ApplicationsList({
 
 export function ApplyDialog({
   open,
+  resetKey = 0,
   submitting,
   onClose,
   onSubmit,
 }: {
   open: boolean;
+  /** Changes after each successful send: the form goes back to its defaults. */
+  resetKey?: number;
   submitting: boolean;
   onClose: () => void;
   onSubmit: (input: { vertical: string; requestedRole: RequestRole; note: string }) => void;
@@ -115,6 +119,12 @@ export function ApplyDialog({
   const [vertical, setVertical] = useState("ai-ml");
   const [role, setRole] = useState<RequestRole>("member");
   const [note, setNote] = useState("");
+  useEffect(() => {
+    if (resetKey === 0) return;
+    setVertical("ai-ml");
+    setRole("member");
+    setNote("");
+  }, [resetKey]);
 
   return (
     <Dialog

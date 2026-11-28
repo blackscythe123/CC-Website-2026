@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ClipboardPaste, Plus, Trash2 } from "lucide-react";
 import { rankEntries, validateJsonSection, type Leaderboard } from "@coding-club/content-schema/sections";
 import { Badge, Button, Card, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
+import { fingerprint } from "@/lib/hooks/useStudioState";
 import { slugify } from "./sectionForms";
+import { useReportDirty } from "./useReportDirty";
 
 interface EntryDraft {
   id: string;
@@ -13,7 +15,7 @@ interface EntryDraft {
   github: string;
   note: string;
 }
-interface BoardDraft {
+export interface BoardDraft {
   id: string;
   title: string;
   period: string;
@@ -28,7 +30,7 @@ interface BoardDraft {
 const emptyBoard = (): BoardDraft => ({ id: "", title: "", period: "", unit: "points", status: "active", entries: [], csv: "", csvOpen: false, csvMessage: null });
 const emptyEntry = (): EntryDraft => ({ id: "", name: "", scoreText: "0", github: "", note: "" });
 
-function fromData(data: Leaderboard | null): BoardDraft[] {
+export function fromData(data: Leaderboard | null): BoardDraft[] {
   return (data?.boards ?? []).map((b) => ({
     id: b.id,
     title: b.title,
@@ -73,6 +75,31 @@ export function toLeaderboard(boards: BoardDraft[]): unknown {
         })),
       };
     }),
+  };
+}
+
+/** The comparable content of a set of boards (ignores the open/closed state of the CSV box). */
+export function boardsSnapshot(boards: BoardDraft[]): string {
+  return fingerprint(toLeaderboard(boards));
+}
+
+/** The boards without board number `i` (the caller keeps the old list so the removal can be undone). */
+export function withoutBoard(boards: BoardDraft[], i: number): BoardDraft[] {
+  return boards.filter((_, j) => j !== i);
+}
+
+/** Replace a board's rows with what was pasted. Returns null when nothing usable was found. */
+export function withCsvRows(board: BoardDraft): { board: BoardDraft } | null {
+  const { entries, skipped } = parseCsv(board.csv);
+  if (!entries.length) return null;
+  return {
+    board: {
+      ...board,
+      entries,
+      csv: "",
+      csvOpen: false,
+      csvMessage: `Filled ${entries.length} row${entries.length === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} line${skipped === 1 ? "" : "s"} that didn't have a name and a number score` : ""}.`,
+    },
   };
 }
 
@@ -123,14 +150,22 @@ export default function LeaderboardEditor({
   submitting,
   onSubmit,
   onCancel,
+  onDirtyChange,
 }: {
   initial: Leaderboard | null;
   submitting: boolean;
   onSubmit: (data: unknown) => void;
   onCancel: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [boards, setBoards] = useState<BoardDraft[]>(() => fromData(initial));
   const [showErrors, setShowErrors] = useState(false);
+  // The last change that replaced or removed data, so it can be taken back.
+  const [undo, setUndo] = useState<{ label: string; before: BoardDraft[] } | null>(null);
+  const baseline = useRef<string | null>(null);
+  if (baseline.current === null) baseline.current = boardsSnapshot(boards);
+  const dirty = boardsSnapshot(boards) !== baseline.current;
+  useReportDirty(dirty, onDirtyChange);
 
   const result = useMemo(() => {
     const data = toLeaderboard(boards);
@@ -145,14 +180,10 @@ export default function LeaderboardEditor({
     setBoards((bs) => bs.map((b, i) => (i === bi ? { ...b, entries: b.entries.map((e, j) => (j === ei ? { ...e, ...patch } : e)) } : b)));
 
   const fillFromCsv = (bi: number) => {
-    const { entries, skipped } = parseCsv(boards[bi].csv);
-    if (!entries.length) return update(bi, { csvMessage: "Couldn't find any rows. Use one row per line: name,score,github,note (github and note are optional)." });
-    update(bi, {
-      entries,
-      csv: "",
-      csvOpen: false,
-      csvMessage: `Filled ${entries.length} row${entries.length === 1 ? "" : "s"}${skipped ? `; skipped ${skipped} line${skipped === 1 ? "" : "s"} that didn't have a name and a number score` : ""}.`,
-    });
+    const filled = withCsvRows(boards[bi]);
+    if (!filled) return update(bi, { csvMessage: "Couldn't find any rows. Use one row per line: name,score,github,note (github and note are optional)." });
+    if (boards[bi].entries.length) setUndo({ label: "Pasted rows replaced the old ones.", before: boards });
+    setBoards((bs) => bs.map((b, i) => (i === bi ? filled.board : b)));
   };
 
   return (
@@ -237,7 +268,10 @@ export default function LeaderboardEditor({
                 <Button size="sm" icon={Plus} onClick={() => update(bi, { entries: [...b.entries, emptyEntry()] })}>
                   Add a row
                 </Button>
-                <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setBoards((bs) => bs.filter((_, i) => i !== bi))}>
+                <Button size="sm" variant="ghost" icon={Trash2} onClick={() => {
+                    setUndo({ label: `Removed the board “${b.title.trim() || "Untitled"}”.`, before: boards });
+                    setBoards((bs) => withoutBoard(bs, bi));
+                  }}>
                   Remove this board
                 </Button>
               </div>
@@ -251,6 +285,20 @@ export default function LeaderboardEditor({
         </Button>
       ) : null}
 
+      {undo ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" role="status">
+          <span className="min-w-0 flex-1">{undo.label}</span>
+          <Button
+            size="sm"
+            onClick={() => {
+              setBoards(undo.before);
+              setUndo(null);
+            }}
+          >
+            Undo
+          </Button>
+        </div>
+      ) : null}
       {showErrors && result.errors.length ? (
         <ul className="list-disc space-y-0.5 rounded-lg bg-danger-bg p-3 pl-7 text-sm text-danger" role="alert">
           {result.errors.map((e) => (
@@ -262,9 +310,11 @@ export default function LeaderboardEditor({
         <Button onClick={onCancel} disabled={submitting}>
           Cancel
         </Button>
+        {dirty ? <span className="self-center text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
         <Button
           variant="primary"
           loading={submitting}
+          disabled={!dirty}
           onClick={() => {
             setShowErrors(true);
             if (!result.errors.length) onSubmit(result.data);

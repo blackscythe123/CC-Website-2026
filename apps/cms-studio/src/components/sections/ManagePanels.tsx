@@ -3,10 +3,14 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType } from "@coding-club/content-schema/sections";
-import { Badge, Button, Card, ConfirmDialog, Field, IconButton, Input, Select } from "@/components/ui";
+import { Badge, Button, Card, Field, IconButton, Input, Select } from "@/components/ui";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
+import { useConfirmed, useUnsavedGuard } from "@/lib/hooks/useStudioState";
 import { scopeName } from "./sectionForms";
+import { useReportDirty } from "./useReportDirty";
+import { accessChanged, configSaveState, nextDraft, prHeadsChanged, stageLogin } from "./sectionsState";
+export { accessChanged };
 
 export interface ManagedVertical {
   vertical: string;
@@ -28,22 +32,48 @@ function rowsFrom(data: { sections?: { type: ConfigType; title?: string }[] } | 
   return [...on, ...off];
 }
 
+type ConfigData = { sections?: { type: ConfigType; title?: string }[] } | null;
+
+/** Whether the edited list shows something different from what is saved (no file = nothing switched on). */
+export function configChanged(saved: ConfigData, next: { version?: number; sections: { type: string; title?: string }[] }): boolean {
+  const key = (list: { type: string; title?: string }[]) => JSON.stringify(list.map((s) => [s.type, s.title?.trim() || ""]));
+  return key(saved?.sections ?? []) !== key(next.sections);
+}
+
 /** Which sections the vertical's portal shows, in what order, under what name. */
 export function ConfigPanel({
   scope,
   data,
   submitting,
+  requestOpen,
+  settling,
   onSubmit,
+  onDirtyChange,
 }: {
   scope: string;
   data: { sections?: { type: ConfigType; title?: string }[] } | null;
   submitting: boolean;
+  /** A request that changes this list is already waiting to be published. */
+  requestOpen: boolean;
+  /** Just published: the saved list is being re-read, so don't offer another save yet. */
+  settling: boolean;
   onSubmit: (data: unknown) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(data));
+  const [seenData, setSeenData] = useState(data);
   const [showErrors, setShowErrors] = useState(false);
   const payload = { version: 1, sections: rows.filter((r) => r.on).map((r) => ({ type: r.type, ...(r.title.trim() ? { title: r.title.trim() } : {}) })) };
   const errors = validateSectionsConfig(payload).errors;
+  const changed = configChanged(data, payload);
+  // Fresh data from GitHub replaces the rows only when nothing was edited (never wipe unsaved rows).
+  if (JSON.stringify(seenData?.sections ?? []) !== JSON.stringify(data?.sections ?? [])) {
+    setSeenData(data);
+    if (!configChanged(seenData, payload)) setRows(rowsFrom(data));
+  }
+  const save = configSaveState({ changed, requestOpen, settling });
+  useUnsavedGuard(save.dirty);
+  useReportDirty(save.dirty, onDirtyChange);
   const move = (i: number, d: -1 | 1) =>
     setRows((rs) => {
       const j = i + d;
@@ -90,10 +120,12 @@ export function ConfigPanel({
           ))}
         </ul>
       ) : null}
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-3">
+        {save.hint ? <span className={`text-[13px] font-semibold ${save.dirty ? "text-warning" : "text-muted"}`}>{save.hint}</span> : null}
         <Button
           variant="primary"
           loading={submitting}
+          disabled={save.disabled}
           onClick={() => {
             setShowErrors(true);
             if (!errors.length) onSubmit(payload);
@@ -106,44 +138,55 @@ export function ConfigPanel({
   );
 }
 
-type Pending = { kind: "editor"; vertical: string; type: string; login: string; action: "grant" | "revoke" } | { kind: "prHead"; login: string; action: "grant" | "revoke" };
-
 async function postEditors(body: Record<string, unknown>) {
   const { ok, data } = await readApiJson(
     await fetch("/api/sections/editors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   );
   if (!ok) throw new Error(data.error || "Couldn't save access");
+  return data as { message?: string; sectionEditors?: Record<string, Record<string, string[]>> };
 }
 
-/** Who may edit which section of a vertical, and (for Superadmins) the PR Heads. */
+/**
+ * Who may edit which section of a vertical, and (for Superadmins) the PR Heads.
+ * Owner request (2026-11-29): no popups. Add and remove change the list on screen; "Save access" stores it on GitHub.
+ */
 export function AccessPanel({
   managed,
-  prHeads,
   onChanged,
+  onDirtyChange,
 }: {
-  managed: ManagedVertical | null;
-  prHeads?: string[];
+  managed: ManagedVertical;
   onChanged: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const toast = useToast();
-  const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [picks, setPicks] = useState<Record<string, string>>({});
-  const [newHead, setNewHead] = useState("");
+  // What the last save returned; shown until the (possibly lagging) re-read from GitHub catches up.
+  const fromServer = managed.editors || {};
+  const [saved, setConfirmed] = useConfirmed(fromServer, managed.vertical, (a, b) => !accessChanged(a, b));
+  const savedKey = `${managed.vertical}|${JSON.stringify(saved)}`;
+  const [draft, setDraft] = useState<Record<string, string[]>>(saved);
+  const [seen, setSeen] = useState({ key: savedKey, vertical: managed.vertical, saved });
+  // Fresh data (another vertical, or a re-read after a save): follow it, but never wipe unsaved edits.
+  if (savedKey !== seen.key) {
+    setSeen({ key: savedKey, vertical: managed.vertical, saved });
+    setDraft(nextDraft({ draft, previousSaved: seen.saved, saved, sameVertical: seen.vertical === managed.vertical }));
+  }
+  const dirty = accessChanged(saved, draft);
+  useUnsavedGuard(dirty);
+  useReportDirty(dirty, onDirtyChange);
 
-  const run = async () => {
-    if (!pending) return;
+  const saveAccess = async () => {
     setBusy(true);
     try {
-      await postEditors(
-        pending.kind === "prHead"
-          ? { prHead: pending.login, action: pending.action }
-          : { vertical: pending.vertical, type: pending.type, login: pending.login, action: pending.action }
-      );
-      toast.success("Access saved.");
-      setPending(null);
-      setNewHead("");
-      onChanged();
+      const data = await postEditors({ vertical: managed.vertical, action: "set", editors: draft });
+      setConfirmed(data.sectionEditors?.[managed.vertical] ?? {});
+      if (data.message === "No change.") toast.info("Nothing to save.");
+      else {
+        toast.success("Access saved.");
+        onChanged();
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't save access");
     } finally {
@@ -151,23 +194,17 @@ export function AccessPanel({
     }
   };
 
-  const confirmText = pending
-    ? pending.kind === "prHead"
-      ? `${pending.action === "grant" ? "Make" : "Remove"} @${pending.login} ${pending.action === "grant" ? "a PR Head? They will be able to edit every People entry." : "as a PR Head?"}`
-      : `${pending.action === "grant" ? "Give" : "Take away"} @${pending.login} ${pending.action === "grant" ? "access to edit" : "access to"} ${SECTION_TYPES[pending.type as SectionType]?.label ?? pending.type}?`
-    : "";
-
   return (
-    <>
-      {managed ? (
         <Card className="space-y-3">
           <div>
             <h3 className="text-base font-bold">Who can edit what</h3>
-            <p className="mt-0.5 text-sm text-muted">Give Members and Deputies of {scopeName(managed.vertical)} access to a section. Changes apply right away.</p>
+            <p className="mt-0.5 text-sm text-muted">
+              Give Members and Deputies of {scopeName(managed.vertical)} access to a section, then press Save access.
+            </p>
           </div>
           <ul className="space-y-3">
             {VERTICAL_SECTION_TYPES.map((t) => {
-              const granted = managed.editors[t] || [];
+              const granted = draft[t] || [];
               const options = managed.people.filter((p) => !granted.some((g) => g.toLowerCase() === p.login.toLowerCase()));
               const pick = picks[t] || "";
               return (
@@ -182,7 +219,7 @@ export function AccessPanel({
                           type="button"
                           aria-label={`Remove @${g} from ${SECTION_TYPES[t].label}`}
                           className="ml-0.5 rounded-full hover:text-danger"
-                          onClick={() => setPending({ kind: "editor", vertical: managed.vertical, type: t, login: g, action: "revoke" })}
+                          onClick={() => setDraft((d) => ({ ...d, [t]: (d[t] || []).filter((x) => x !== g) }))}
                         >
                           <X className="h-3 w-3" aria-hidden />
                         </button>
@@ -207,7 +244,10 @@ export function AccessPanel({
                       size="sm"
                       icon={Plus}
                       disabled={!pick}
-                      onClick={() => setPending({ kind: "editor", vertical: managed.vertical, type: t, login: pick, action: "grant" })}
+                      onClick={() => {
+                        setDraft((d) => ({ ...d, [t]: [...(d[t] || []), pick] }));
+                        setPicks((p) => ({ ...p, [t]: "" }));
+                      }}
                     >
                       Add
                     </Button>
@@ -216,52 +256,131 @@ export function AccessPanel({
               );
             })}
           </ul>
-        </Card>
-      ) : null}
-
-      {prHeads ? (
-        <Card className="space-y-3">
-          <div>
-            <h3 className="text-base font-bold">PR Heads</h3>
-            <p className="mt-0.5 text-sm text-muted">PR Heads can edit every entry on the club&apos;s People page.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {prHeads.length === 0 ? <span className="text-[13px] text-muted">No PR Heads yet.</span> : null}
-            {prHeads.map((h) => (
-              <Badge key={h} tone="accent">
-                @{h}
-                <button
-                  type="button"
-                  aria-label={`Remove @${h} as PR Head`}
-                  className="ml-0.5 rounded-full hover:text-danger"
-                  onClick={() => setPending({ kind: "prHead", login: h, action: "revoke" })}
-                >
-                  <X className="h-3 w-3" aria-hidden />
-                </button>
-              </Badge>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label="GitHub username" htmlFor="pr-head-add" className="w-56">
-              <Input id="pr-head-add" value={newHead} placeholder="username" onChange={(e) => setNewHead(e.target.value.replace(/^@/, "").trim())} />
-            </Field>
-            <Button size="sm" icon={Plus} disabled={!newHead} onClick={() => setPending({ kind: "prHead", login: newHead, action: "grant" })}>
-              Add PR Head
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-3">
+            {dirty ? <span className="text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
+            {dirty ? (
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDraft(saved)}>
+                Undo
+              </Button>
+            ) : null}
+            <Button variant="primary" disabled={!dirty} loading={busy} onClick={() => void saveAccess()}>
+              Save access
             </Button>
           </div>
         </Card>
-      ) : null}
+  );
+}
 
-      <ConfirmDialog
-        open={pending !== null}
-        title={pending?.action === "grant" ? "Give access?" : "Remove access?"}
-        confirmLabel={pending?.action === "grant" ? "Give access" : "Remove access"}
-        tone={pending?.action === "grant" ? "primary" : "danger"}
-        loading={busy}
-        onCancel={() => setPending(null)}
-        onConfirm={run}
-        message={<p>{confirmText}</p>}
-      />
-    </>
+/**
+ * The PR Heads (Superadmin only). Same staged pattern as access: Add and the cross stage a change on screen,
+ * "Save PR Heads" stores the whole list in one commit, Undo goes back to what is stored.
+ */
+export function PrHeadsPanel({
+  prHeads,
+  onChanged,
+  onDirtyChange,
+}: {
+  prHeads: string[];
+  onChanged: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [newHead, setNewHead] = useState("");
+  const [saved, setConfirmed] = useConfirmed(prHeads);
+  const savedKey = JSON.stringify(saved);
+  const [draft, setDraft] = useState<string[]>(saved);
+  const [seen, setSeen] = useState({ key: savedKey, saved });
+  if (savedKey !== seen.key) {
+    setSeen({ key: savedKey, saved });
+    const next = nextDraft({ draft: { heads: draft }, previousSaved: { heads: seen.saved }, saved: { heads: saved }, sameVertical: true });
+    setDraft(next.heads ?? []);
+  }
+  const dirty = prHeadsChanged(saved, draft);
+  useUnsavedGuard(dirty);
+  useReportDirty(dirty, onDirtyChange);
+
+  const stage = () => {
+    const r = stageLogin(draft, newHead);
+    if (r.problem) return toast.info(r.problem);
+    setDraft(r.list);
+    setNewHead("");
+  };
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { ok, data } = await readApiJson(
+        await fetch("/api/sections/editors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set", prHeads: draft }) })
+      );
+      if (!ok) throw new Error(data.error || "Couldn't save PR Heads");
+      const stored = Array.isArray(data.prHeads) ? (data.prHeads as string[]) : draft;
+      setConfirmed(stored);
+      if (data.message === "No change.") toast.info("Nothing to save.");
+      else {
+        toast.success("PR Heads saved.");
+        onChanged();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save PR Heads");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="space-y-3">
+      <div>
+        <h3 className="text-base font-bold">PR Heads</h3>
+        <p className="mt-0.5 text-sm text-muted">PR Heads can edit every entry on the club&apos;s People page. Add or remove people, then press Save PR Heads.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {draft.length === 0 ? <span className="text-[13px] text-muted">No PR Heads yet.</span> : null}
+        {draft.map((h) => (
+          <Badge key={h} tone="accent">
+            @{h}
+            <button
+              type="button"
+              aria-label={`Remove @${h} as PR Head`}
+              className="ml-0.5 rounded-full hover:text-danger"
+              disabled={busy}
+              onClick={() => setDraft((d) => d.filter((x) => x !== h))}
+            >
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          </Badge>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="GitHub username" htmlFor="pr-head-add" className="w-56">
+          <Input
+            id="pr-head-add"
+            value={newHead}
+            placeholder="username"
+            onChange={(e) => setNewHead(e.target.value.replace(/^@/, "").trim())}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                stage();
+              }
+            }}
+          />
+        </Field>
+        <Button size="sm" icon={Plus} disabled={!newHead || busy} onClick={stage}>
+          Add
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-3">
+        {dirty ? <span className="text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
+        {dirty ? (
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDraft(saved)}>
+            Undo
+          </Button>
+        ) : null}
+        <Button variant="primary" disabled={!dirty} loading={busy} onClick={() => void save()}>
+          Save PR Heads
+        </Button>
+      </div>
+    </Card>
   );
 }

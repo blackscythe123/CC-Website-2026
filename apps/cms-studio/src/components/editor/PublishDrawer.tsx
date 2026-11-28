@@ -51,6 +51,8 @@ interface PublishDrawerProps {
   /** The signed-in user can create tracks in the selected vertical (its Head, or a Superadmin). */
   canManageTracks?: boolean;
   submitting: boolean;
+  /** Editing a published article / revising a request, and nothing has changed since it was loaded. */
+  unchangedSinceLoad?: boolean;
   serverError: string | null;
   onSubmit: () => void;
 }
@@ -78,13 +80,14 @@ export default function PublishDrawer(props: PublishDrawerProps) {
   const footer = (
     <div className="space-y-2">
       {!checklist.canSubmit ? <p className="text-center text-[13px] font-medium text-danger">{checklist.blockingReason}</p> : null}
+      {checklist.canSubmit && props.unchangedSinceLoad ? <p className="text-center text-[13px] font-medium text-muted">No changes yet. Edit the article first, then send it.</p> : null}
       <Button
         variant="primary"
         size="lg"
         block
         icon={revision ? GitPullRequest : Send}
         loading={submitting}
-        disabled={!checklist.canSubmit}
+        disabled={!checklist.canSubmit || Boolean(props.unchangedSinceLoad)}
         onClick={props.onSubmit}
       >
         {submitting
@@ -92,7 +95,7 @@ export default function PublishDrawer(props: PublishDrawerProps) {
             ? "Pushing revisions…"
             : "Submitting…"
           : revision
-          ? `Push revisions to PR #${revision.number}`
+          ? `Push revisions to request #${revision.number}`
           : props.editing
           ? "Submit edit for review"
           : "Submit for review"}
@@ -104,7 +107,7 @@ export default function PublishDrawer(props: PublishDrawerProps) {
   );
 
   return (
-    <Drawer open={open} onClose={onClose} title={revision ? `Update PR #${revision.number}` : props.editing ? "Submit edit for review" : "Submit for review"} footer={footer}>
+    <Drawer open={open} onClose={onClose} title={revision ? `Update request #${revision.number}` : props.editing ? "Submit edit for review" : "Submit for review"} footer={footer}>
       <div className="space-y-5 px-5 py-5">
         {props.serverError ? (
           <div role="alert" className="flex items-start gap-2 rounded-lg bg-danger-bg p-3 text-sm text-danger">
@@ -212,7 +215,7 @@ export default function PublishDrawer(props: PublishDrawerProps) {
 
         <p className="flex items-start gap-2 text-[13px] leading-relaxed text-muted">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          Submitting opens a pull request on a draft branch. It goes live once approved: Member work by 2 deputies or the head; Deputy work by the head or a superadmin. Heads (in their vertical) and superadmins can publish their own work from Reviews.
+          Submitting sends a request for review. It goes live once approved: Member work by 2 deputies or the head; Deputy work by the head or a superadmin. Heads (in their vertical) and superadmins can publish their own work from Reviews.
         </p>
       </div>
     </Drawer>

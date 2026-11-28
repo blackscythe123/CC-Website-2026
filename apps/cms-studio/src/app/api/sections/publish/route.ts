@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   }
   try {
     const r = await publishSectionRequest({ token: user.token, login: user.login, pullNumber, expectedHeadSha: body.expectedHeadSha });
-    return NextResponse.json(r.status === 200 ? { message: r.message } : { error: r.message }, { status: r.status });
+    return NextResponse.json(r.status === 200 ? { message: r.message } : { error: r.message, ...(r.code ? { code: r.code } : {}) }, { status: r.status });
   } catch (e) {
     console.error("Section publish error:", e);
     return NextResponse.json({ error: "Couldn't publish this change. Try again." }, { status: 502 });

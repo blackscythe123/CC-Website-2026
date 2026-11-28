@@ -26,6 +26,8 @@ interface EditorToolbarProps {
   onVerticalChange: (slug: string) => void;
   saveState: SaveState;
   syncing: boolean;
+  /** The copy on GitHub already matches the editor. */
+  synced?: boolean;
   onSync: () => void;
   revisionPrNumber: number | null;
   onOpenPublish: () => void;
@@ -44,6 +46,7 @@ export default function EditorToolbar(props: EditorToolbarProps) {
     onVerticalChange,
     saveState,
     syncing,
+    synced = false,
     onSync,
     revisionPrNumber,
     onOpenPublish,
@@ -126,16 +129,18 @@ export default function EditorToolbar(props: EditorToolbarProps) {
             size="sm"
             icon={CloudUpload}
             loading={syncing}
-            disabled={isUnassignedMember}
+            disabled={isUnassignedMember || synced}
             onClick={onSync}
             aria-label="Sync to GitHub"
             title={
               isUnassignedMember
                 ? "You need a vertical role before syncing to GitHub"
-                : "Save this draft to your personal GitHub branch to continue on another device (Ctrl+S)"
+                : synced
+                ? "Already saved to GitHub. Edit the post to sync again"
+                : "Save this draft to GitHub to continue on another device (Ctrl+S)"
             }
           >
-            <span className="hidden sm:inline">{syncing ? "Syncing…" : "Sync to GitHub"}</span>
+            <span className="hidden sm:inline">{syncing ? "Syncing…" : synced ? "Synced" : "Sync to GitHub"}</span>
           </Button>
 
           {isUnassignedMember ? (
@@ -146,7 +151,7 @@ export default function EditorToolbar(props: EditorToolbarProps) {
             </Link>
           ) : (
             <Button size="sm" variant="primary" icon={revisionPrNumber ? GitPullRequest : Send} onClick={onOpenPublish} title="Open the publish panel (Ctrl+Enter)">
-              {revisionPrNumber ? `Update PR #${revisionPrNumber}` : "Submit"}
+              {revisionPrNumber ? `Update request #${revisionPrNumber}` : "Submit"}
             </Button>
           )}
         </div>

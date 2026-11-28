@@ -140,6 +140,37 @@ export function findUnresolvedLocalImageUrls(
   return [...found];
 }
 
+/**
+ * True when a submit would change nothing: the article already on the request (or live, for an edit) has the same
+ * title, summary, cover, tags, placement and body. Used to refuse empty edits / empty revisions ("Nothing changed.").
+ */
+export function articleUnchanged(
+  existingRaw: string,
+  next: { title: string; summary: string; coverImage: string; tags: string[]; placement: unknown; body: string; vertical: string }
+): boolean {
+  const fm = safeMatter(existingRaw);
+  const norm = (v: {
+    title: unknown;
+    summary: unknown;
+    coverImage: unknown;
+    tags: unknown;
+    placement: unknown;
+    body: string;
+  }) =>
+    JSON.stringify({
+      title: String(v.title ?? "").trim(),
+      summary: String(v.summary ?? "").trim(),
+      coverImage: String(v.coverImage ?? ""),
+      tags: Array.isArray(v.tags) && v.tags.length > 0 ? v.tags.map(String) : [next.vertical],
+      placement: next.vertical === "club" ? null : (v.placement ?? null),
+      body: v.body.replace(/\r\n/g, "\n").trim(),
+    });
+  return (
+    norm({ title: fm.data.title, summary: fm.data.summary, coverImage: fm.data.coverImage, tags: fm.data.tags, placement: parsePlacement(fm.data.placement), body: fm.content }) ===
+    norm({ ...next, body: next.body })
+  );
+}
+
 export async function createDraftAndPullRequest(params: CreateDraftParams): Promise<DraftResult> {
   // Always act as the signed-in author. (A former fallback to a shared PAT silently made the PAT owner
   // the PR opener, which broke anti-self-review and revision ownership.)
@@ -184,6 +215,11 @@ export async function createDraftAndPullRequest(params: CreateDraftParams): Prom
   let preservedAuthor: { author?: unknown; authorUsername?: unknown; authorAvatar?: unknown; date?: unknown } | null = null;
   // A learning-track placement isn't edited by this form yet; carry it over so a revision never drops it.
   let preservedPlacement: unknown = undefined;
+  // The article text already on the request (revision) or live (edit), to refuse a submit that changes nothing.
+  let currentRaw: string | undefined;
+  // True when this request is waiting on the author after "changes requested": re-sending it unchanged then
+  // simply asks for another review, which is allowed.
+  let changesRequestedNow = false;
   if (pullNumber) {
     const prFiles = await octokit.paginate(octokit.pulls.listFiles, {
       owner: REPO_OWNER,
@@ -204,6 +240,7 @@ export async function createDraftAndPullRequest(params: CreateDraftParams): Prom
     if (!check.ok || check.kind !== "publish") {
       throw new Error(check.ok ? "This pull request is not an article submission." : check.error);
     }
+    changesRequestedNow = await hasChangesRequested(octokit, pullNumber, prMeta.head.sha);
     if (check.articlePath !== filePath) {
       throw new Error(
         `This revision would create a new file (${filePath}) instead of updating ${check.articlePath}. Keep the original vertical and slug.`
@@ -217,7 +254,8 @@ export async function createDraftAndPullRequest(params: CreateDraftParams): Prom
         ref: existingBranch,
       });
       if (!Array.isArray(existing) && "content" in existing && typeof existing.content === "string") {
-        const fm = safeMatter(Buffer.from(existing.content, "base64").toString("utf-8")).data;
+        currentRaw = Buffer.from(existing.content, "base64").toString("utf-8");
+        const fm = safeMatter(currentRaw).data;
         preservedAuthor = { author: fm.author, authorUsername: fm.authorUsername, authorAvatar: fm.authorAvatar, date: fm.date };
         preservedPlacement = fm.placement;
       }
@@ -231,7 +269,8 @@ export async function createDraftAndPullRequest(params: CreateDraftParams): Prom
     try {
       const { data: live } = await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path: filePath, ref: MAIN_BRANCH });
       if (Array.isArray(live) || !("content" in live) || typeof live.content !== "string") throw Object.assign(new Error("not a file"), { status: 404 });
-      const fm = safeMatter(Buffer.from(live.content, "base64").toString("utf-8")).data;
+      currentRaw = Buffer.from(live.content, "base64").toString("utf-8");
+      const fm = safeMatter(currentRaw).data;
       preservedAuthor = { author: fm.author, authorUsername: fm.authorUsername, authorAvatar: fm.authorAvatar, date: fm.date };
       preservedPlacement = fm.placement;
     } catch (err) {
@@ -251,6 +290,24 @@ export async function createDraftAndPullRequest(params: CreateDraftParams): Prom
       );
     } catch (err) {
       if ((err as { status?: number }).status !== 404) throw err;
+    }
+  }
+
+  // Nothing to send: same text as what is already on the request / live (new images always count as a change).
+  if (currentRaw !== undefined && !changesRequestedNow && (!pendingImages || pendingImages.length === 0)) {
+    const chosenPlacement = params.placement === undefined ? parsePlacement(preservedPlacement) : params.placement;
+    if (
+      articleUnchanged(currentRaw, {
+        title,
+        summary,
+        coverImage: params.coverImage || "",
+        tags: tags || [],
+        placement: chosenPlacement,
+        body: markdownBody,
+        vertical,
+      })
+    ) {
+      throw Object.assign(new Error("Nothing changed."), { status: 400 });
     }
   }
 
@@ -510,6 +567,22 @@ export function summarizeReviewsForHead(reviews: ReviewLike[], headSha: string) 
     }
   }
   return { approvers, changesRequested, latestFeedback };
+}
+
+/** Does this request currently have changes requested (a review on its head, or feedback posted after it)? */
+export async function hasChangesRequested(octokit: ReturnType<typeof getOctokit>, pullNumber: number, headSha: string): Promise<boolean> {
+  try {
+    const reviews = await octokit.paginate(octokit.pulls.listReviews, { owner: REPO_OWNER, repo: REPO_NAME, pull_number: pullNumber, per_page: 100 });
+    if (summarizeReviewsForHead(reviews, headSha).changesRequested) return true;
+    const [{ data: headCommit }, comments] = await Promise.all([
+      octokit.repos.getCommit({ owner: REPO_OWNER, repo: REPO_NAME, ref: headSha }),
+      octokit.paginate(octokit.issues.listComments, { owner: REPO_OWNER, repo: REPO_NAME, issue_number: pullNumber, per_page: 100 }),
+    ]);
+    const headDate = Date.parse(headCommit.commit.committer?.date || headCommit.commit.author?.date || "") || 0;
+    return comments.some((c) => c.body?.includes("Editorial Feedback & Rejection") && Date.parse(c.created_at) > headDate);
+  } catch {
+    return false;
+  }
 }
 
 export async function listPendingReviewPRs(token: string): Promise<PendingPR[]> {
@@ -1373,7 +1446,7 @@ export interface PersonalDraftInfo {
  * Pushes WIP draft directly to a personal Git draft branch without opening a PR.
  * Branch name format: drafts/{authorUsername}/{slug}
  */
-export async function savePersonalDraftBranch(params: PersonalDraftParams): Promise<{ branch: string; commitSha: string }> {
+export async function savePersonalDraftBranch(params: PersonalDraftParams): Promise<{ branch: string; commitSha: string; unchanged?: boolean }> {
   const octokit = getOctokit(params.token);
   const {
     authorUsername,
@@ -1502,6 +1575,12 @@ export async function savePersonalDraftBranch(params: PersonalDraftParams): Prom
     });
     if ("sha" in fileRes) {
       existingSha = fileRes.sha;
+    }
+    // Same text already saved: don't add an empty commit to the draft's history.
+    if (!Array.isArray(fileRes) && "content" in fileRes && typeof fileRes.content === "string") {
+      if (Buffer.from(fileRes.content, "base64").toString("utf-8") === fileContent) {
+        return { branch: branchName, commitSha: branchSha, unchanged: true };
+      }
     }
   } catch {
     // File doesn't exist yet

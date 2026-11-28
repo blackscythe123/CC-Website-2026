@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "An edit of a published article starts a new request; it can't be combined with pullNumber." }, { status: 400 });
     }
     if (pullNumber && (typeof expectedHeadSha !== "string" || !/^[0-9a-f]{40}$/.test(expectedHeadSha))) {
-      return NextResponse.json({ error: "Reopen the pull request before saving a revision (missing version)." }, { status: 400 });
+      return NextResponse.json({ error: "Reopen the request before saving a revision (missing version)." }, { status: 400 });
     }
 
     // Anti-IDOR: a branch may only be reused through a verified PR; never trust a bare client branch name
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
         // The PR's author, a Superadmin, or the Head of this vertical (full control there) may revise it.
         if (prAuthor !== userData.login.toLowerCase() && roleInfo.role !== "superadmin" && roleInfo.rolesByVertical?.[vertical] !== "vertical_head") {
           return NextResponse.json(
-            { error: "Access Denied: You cannot submit revisions to a Pull Request opened by another author." },
+            { error: "Access Denied: You cannot submit revisions to a request opened by another author." },
             { status: 403 }
           );
         }
@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
           );
         }
         if (prDetails.state !== "open") {
-          return NextResponse.json({ error: `PR #${parsedPull} is not open.` }, { status: 400 });
+          return NextResponse.json({ error: `Request #${parsedPull} is not open.` }, { status: 400 });
         }
         // Revisions may only ever write to a CMS draft branch in this repository, on a PR into main.
         // (A PR's head can be any branch, including `main` itself via a fork, so never trust it blindly.)
@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
           !prDetails.head.ref.startsWith(`draft/${vertical}/`) && !prDetails.head.ref.startsWith(`cms/${vertical}/`)
         ) {
           return NextResponse.json(
-            { error: `PR #${parsedPull} is not a CMS draft for '${vertical}', so it can't be revised here.` },
+            { error: `Request #${parsedPull} is not a CMS draft for '${vertical}', so it can't be revised here.` },
             { status: 400 }
           );
         }
@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
         verifiedBranch = prDetails.head.ref;
       } catch (prErr: unknown) {
         const errorMsg = prErr instanceof Error ? prErr.message : "Failed to verify Pull Request ownership";
-        return NextResponse.json({ error: `Invalid PR #${parsedPull}: ${errorMsg}` }, { status: 404 });
+        return NextResponse.json({ error: `Invalid request #${parsedPull}: ${errorMsg}` }, { status: 404 });
       }
     }
 
@@ -298,8 +298,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: verifiedPullNumber
-        ? `Revisions committed to PR #${verifiedPullNumber} successfully!`
-        : `Post submitted for review! Pull Request #${result.pullNumber} opened.`,
+        ? `Revisions sent to request #${verifiedPullNumber}.`
+        : `Post submitted for review as request #${result.pullNumber}.`,
       ...result,
     });
   } catch (err: unknown) {

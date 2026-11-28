@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { ExternalLink, GitPullRequestArrow, ShieldCheck } from "lucide-react";
+import { ExternalLink, GitPullRequestArrow, ShieldCheck, Undo2 } from "lucide-react";
 import { renderArticlePreview } from "@/lib/renderPreview";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
 import { Button, Drawer, buttonClasses } from "@/components/ui";
@@ -41,6 +41,7 @@ export default function ReviewPreviewDrawer({
   stale = false,
   approving,
   onClose,
+  onWithdraw,
   onApprove,
   onRequestChanges,
 }: {
@@ -49,10 +50,12 @@ export default function ReviewPreviewDrawer({
   canReview: boolean;
   isMine: boolean;
   hasApproved: boolean;
-  /** The PR got new commits after this preview was opened. */
+  /** The request got new commits after this preview was opened. */
   stale?: boolean;
   approving: boolean;
   onClose: () => void;
+  /** Close this request without publishing (author, vertical head or Superadmin). */
+  onWithdraw?: () => void;
   onApprove: () => void;
   onRequestChanges: () => void;
 }) {
@@ -68,6 +71,11 @@ export default function ReviewPreviewDrawer({
           GitHub
           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
         </a>
+      ) : null}
+      {onWithdraw ? (
+        <Button size="sm" variant="ghost" icon={Undo2} onClick={onWithdraw}>
+          Withdraw
+        </Button>
       ) : null}
       {isMine && pr?.changesRequested ? (
         <Link href={article?.kind === "track" ? `/admin/tracks?revise=${pr.number}` : `/admin?revise=${pr.number}`} className={buttonClasses({ size: "sm", variant: "primary" })}>
@@ -97,7 +105,7 @@ export default function ReviewPreviewDrawer({
       open={Boolean(article)}
       onClose={onClose}
       width="xl"
-      title={article ? `PR #${article.pullNumber} · ${article.title}` : ""}
+      title={article ? `Request #${article.pullNumber} · ${article.title}` : ""}
       headerActions={actions}
     >
       {article ? (

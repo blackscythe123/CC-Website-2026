@@ -41,11 +41,11 @@ export function SubmissionSuccessDialog({
           <CircleCheck className="mt-0.5 h-6 w-6 shrink-0 text-success" aria-hidden />
           <div className="space-y-3 text-sm leading-relaxed">
             <p>
-              Your post is on a draft branch and opened as <strong>pull request #{result.pullNumber}</strong>. A reviewer for the vertical
+              Your post was sent for review as <strong>request #{result.pullNumber}</strong>. A reviewer for the vertical
               will approve it or ask for changes — you&apos;ll see it in your inbox.
             </p>
             <a href={result.prUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
-              View PR #{result.pullNumber} on GitHub
+              View request #{result.pullNumber} on GitHub
               <ExternalLink className="h-4 w-4" aria-hidden />
             </a>
           </div>
@@ -77,7 +77,7 @@ export function CloudDraftsDialog({
       title="Open a draft from GitHub"
       description={
         <>
-          Drafts you synced to your personal branches (<code className="font-mono text-xs">drafts/{login}/…</code>). Open one to continue on this device.
+          Drafts you synced to GitHub. Open one to continue on this device.
         </>
       }
     >
@@ -96,7 +96,7 @@ export function CloudDraftsDialog({
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold capitalize">{d.title}</div>
                 <div className="truncate font-mono text-xs text-muted">
-                  {d.branch} · {new Date(d.updatedAt).toLocaleDateString()}
+                  Synced {new Date(d.updatedAt).toLocaleDateString()}
                 </div>
               </div>
               <Button size="sm" onClick={() => onLoad(d.branch)}>

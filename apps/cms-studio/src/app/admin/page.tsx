@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { renderArticlePreview } from "@/lib/renderPreview";
 import { ALL_VERTICALS, CLUB_VERTICAL, getVertical } from "@/lib/verticals";
 import { parseArticlePath, useArticleDraft } from "@/lib/hooks/useArticleDraft";
+import { useQueryState } from "@/lib/hooks/useStudioState";
+import { articleFingerprint, completeSubmission, isSynced, nothingToSubmit } from "@/components/editor/editorState";
 import { imagesTooLarge, readApiJson, TOO_LARGE_MESSAGE } from "@/lib/hooks/apiClient";
 import { base64ToBlobUrl, type PendingDraftImage, type StoredRevision } from "@/lib/draftStorage";
 import { useStudio } from "@/components/shell/StudioContext";
@@ -36,6 +38,7 @@ interface EditingPost {
   title: string;
 }
 
+const VIEW_MODES = ["write", "split", "preview"] as const;
 const SAFE_UPLOAD_FILE = /^[A-Za-z0-9._-]+\.(png|jpe?g|webp|gif)$/;
 
 interface PendingConfirm {
@@ -61,7 +64,12 @@ export default function AdminEditorPage() {
   const { draft, set } = editor;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const [viewMode, setViewMode] = useState<ViewMode>("write");
+  const [viewModeRaw, setViewMode] = useQueryState("view", "write", VIEW_MODES);
+  const viewMode = viewModeRaw as ViewMode;
+  // What the article looked like when it was loaded for editing / revising (to disable "send" until it changes)
+  // and what the cloud copy last held (to disable "Sync" until it changes).
+  const [loadedFp, setLoadedFp] = useState<string | null>(null);
+  const [syncedFp, setSyncedFp] = useState<string | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -140,7 +148,7 @@ export default function AdminEditorPage() {
       try {
         const res = await fetch(`/api/posts/reviews?previewPullNumber=${prNumber}`);
         const { ok, data } = await readApiJson(res);
-        if (!ok || !data.article) throw new Error(data.error || `Couldn't load PR #${prNumber}`);
+        if (!ok || !data.article) throw new Error(data.error || `Couldn't load request #${prNumber}`);
         const a = data.article;
         if (a.kind === "track") {
           // Learning-track proposals are edited in the Tracks screen, not the article editor.
@@ -149,18 +157,18 @@ export default function AdminEditorPage() {
         }
         const filePath = typeof a.filePath === "string" ? a.filePath : null;
         const target = parseArticlePath(filePath);
-        editor.loadFrom(
-          {
-            title: a.title || "",
-            content: a.markdownBody || "",
-            coverImage: a.coverImage || "",
-            selectedVertical: target?.vertical || a.vertical,
-            summary: a.summary || "",
-            tags: a.tags || [],
-            placement: a.placement ?? null,
-          },
-          `PR #${prNumber}`
-        );
+        const loadedFields = {
+          title: a.title || "",
+          content: a.markdownBody || "",
+          coverImage: a.coverImage || "",
+          selectedVertical: target?.vertical || a.vertical,
+          summary: a.summary || "",
+          tags: a.tags || [],
+          placement: a.placement ?? null,
+        };
+        editor.loadFrom(loadedFields, `request #${prNumber}`);
+        setLoadedFp(articleFingerprint(loadedFields));
+        setSyncedFp(null);
         const fromQueue = queue.mine.find((p) => p.number === prNumber);
         setRevision({
           number: prNumber,
@@ -175,7 +183,7 @@ export default function AdminEditorPage() {
         setEditing(null);
         setViewMode("write");
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : `Couldn't load PR #${prNumber}`);
+        toast.error(err instanceof Error ? err.message : `Couldn't load request #${prNumber}`);
       } finally {
         setLoadingRevision(false);
       }
@@ -191,7 +199,7 @@ export default function AdminEditorPage() {
     async (stored: StoredRevision) => {
       const drop = (why: string) => {
         setRevision(null);
-        toast.info(`${why} Submit will open a new pull request instead.`);
+        toast.info(`${why} Submit will send a new request instead.`);
       };
       try {
         const [listRes, previewRes] = await Promise.all([
@@ -201,12 +209,12 @@ export default function AdminEditorPage() {
         const list = await readApiJson(listRes);
         const preview = await readApiJson(previewRes);
         const open = list.ok && Array.isArray(list.data.prs) ? list.data.prs.find((p: { number?: number }) => p.number === stored.number) : undefined;
-        if (!list.ok) return drop(`Couldn't confirm PR #${stored.number} is still open.`);
+        if (!list.ok) return drop(`Couldn't confirm request #${stored.number} is still open.`);
         if (!open || String(open.author || "").toLowerCase() !== user.login.toLowerCase()) {
-          return drop(`PR #${stored.number} is closed or no longer yours.`);
+          return drop(`Request #${stored.number} is closed or no longer yours.`);
         }
         const article = preview.ok ? preview.data.article : null;
-        if (!article || article.branch !== stored.branch) return drop(`PR #${stored.number} changed on GitHub.`);
+        if (!article || article.branch !== stored.branch) return drop(`Request #${stored.number} changed on GitHub.`);
         const target = parseArticlePath(typeof article.filePath === "string" ? article.filePath : null);
         const fromQueue = queue.mine.find((p) => p.number === stored.number);
         setRevision({
@@ -220,9 +228,9 @@ export default function AdminEditorPage() {
           // the restored text was based on this head; if the PR moved on, Submit is refused (409) instead of overwriting
           headSha: stored.headSha ?? (typeof article.headSha === "string" ? article.headSha : null),
         });
-        toast.info(`Still revising PR #${stored.number}`);
+        toast.info(`Still revising request #${stored.number}`);
       } catch {
-        drop(`Couldn't confirm PR #${stored.number} is still open.`);
+        drop(`Couldn't confirm request #${stored.number} is still open.`);
       }
     },
     [queue.mine, toast, user.login]
@@ -235,18 +243,18 @@ export default function AdminEditorPage() {
         const { ok, data } = await readApiJson(res);
         if (!ok || !data.article) throw new Error(data.error || "Couldn't load that article");
         const a = data.article;
-        editor.loadFrom(
-          {
-            title: a.title || "",
-            content: a.markdownBody || "",
-            coverImage: a.coverImage || "",
-            selectedVertical: a.vertical,
-            summary: a.summary || "",
-            tags: a.tags || [],
-            placement: a.placement ?? null,
-          },
-          `published ${a.slug}`
-        );
+        const loadedFields = {
+          title: a.title || "",
+          content: a.markdownBody || "",
+          coverImage: a.coverImage || "",
+          selectedVertical: a.vertical,
+          summary: a.summary || "",
+          tags: a.tags || [],
+          placement: a.placement ?? null,
+        };
+        editor.loadFrom(loadedFields, `published ${a.slug}`);
+        setLoadedFp(articleFingerprint(loadedFields));
+        setSyncedFp(null);
         setRevision(null);
         setEditing({ vertical: a.vertical, slug: a.slug, title: a.title || a.slug });
         setViewMode("write");
@@ -269,7 +277,7 @@ export default function AdminEditorPage() {
   }, [guardReplace, loadPublished]);
 
   const requestRevision = useCallback(
-    (prNumber: number, feedback = "") => guardReplace(`PR #${prNumber}`, () => loadRevision(prNumber, feedback)),
+    (prNumber: number, feedback = "") => guardReplace(`request #${prNumber}`, () => loadRevision(prNumber, feedback)),
     [guardReplace, loadRevision]
   );
 
@@ -293,6 +301,10 @@ export default function AdminEditorPage() {
       toast.info("Write a title or some text before syncing.");
       return;
     }
+    if (isSynced(syncedFp, draft)) {
+      toast.info("Already synced to GitHub");
+      return;
+    }
     // Only images the article still references (same rule as submit), and stay under the request limit.
     const images = editor.activeImages();
     if (imagesTooLarge(images)) {
@@ -304,6 +316,7 @@ export default function AdminEditorPage() {
       await editor.saveNow();
       // Edits typed while the request is in flight are NOT on GitHub; only this snapshot is.
       const sentFingerprint = editor.fingerprint();
+      const sentArticleFp = articleFingerprint(draft);
       const res = await fetch("/api/posts/drafts/remote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -321,13 +334,14 @@ export default function AdminEditorPage() {
       const { ok, data } = await readApiJson(res);
       if (!ok) throw new Error(data.error || "Couldn't sync to GitHub");
       editor.markSynced(sentFingerprint);
-      toast.success(`Synced to GitHub · ${data.branch}`);
+      setSyncedFp(sentArticleFp);
+      toast.success(data.unchanged ? "Already synced to GitHub" : "Synced to GitHub");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't sync to GitHub");
     } finally {
       setSyncing(false);
     }
-  }, [draft, editor, isUnassignedMember, toast]);
+  }, [draft, editor, isUnassignedMember, syncedFp, toast]);
 
   const openDrafts = async () => {
     setDraftsOpen(true);
@@ -370,14 +384,15 @@ export default function AdminEditorPage() {
         if (cover === img.uploadPath) cover = url;
         pendingImages.push({ filename: img.filename, base64: img.base64, mimeType, placeholderUrl: url });
       }
-      editor.loadFrom(
-        { title: d.title || "", content, coverImage: cover, selectedVertical: d.vertical, summary: d.summary || "", tags: d.tags || [], pendingImages, placement: d.placement ?? null },
-        branch
-      );
+      const draftFields = { title: d.title || "", content, coverImage: cover, selectedVertical: d.vertical, summary: d.summary || "", tags: d.tags || [], pendingImages, placement: d.placement ?? null };
+      editor.loadFrom(draftFields, branch);
+      setLoadedFp(null);
+      // What was just opened IS the cloud copy: Sync stays off until it is edited.
+      setSyncedFp(articleFingerprint(draftFields));
       setRevision(null);
       setEditing(null);
       setDraftsOpen(false);
-      toast.info(`Opened ${branch}`);
+      toast.info("Opened your synced draft");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't open that draft");
     } finally {
@@ -389,6 +404,8 @@ export default function AdminEditorPage() {
     await editor.reset();
     setRevision(null);
     setEditing(null);
+    setLoadedFp(null);
+    setSyncedFp(null);
     setViewMode("write");
     toast.info("Started a new post");
   };
@@ -402,7 +419,14 @@ export default function AdminEditorPage() {
     setPublishOpen(true);
   };
 
+  const submitKind = revision ? "revision" : editing ? "edit" : "new";
+  const unchangedSinceLoad = nothingToSubmit(loadedFp, draft, submitKind);
+
   const submit = async () => {
+    if (unchangedSinceLoad) {
+      toast.info("No changes yet. Edit the article first.");
+      return;
+    }
     const images = editor.activeImages();
     if (imagesTooLarge(images)) {
       setSubmitError(TOO_LARGE_MESSAGE);
@@ -434,11 +458,21 @@ export default function AdminEditorPage() {
       });
       const { ok, data } = await readApiJson(res);
       if (!ok) throw new Error(data.error || "Couldn't submit the post");
-      setPublishOpen(false);
-      setSubmissionResult({ pullNumber: data.pullNumber, prUrl: data.prUrl });
-      setRevision(null);
-      setEditing(null);
-      await editor.reset();
+      // The request exists from here on: clearing the editor can never turn this into an error.
+      await completeSubmission(
+        { pullNumber: data.pullNumber, prUrl: data.prUrl },
+        {
+          onCreated: (r) => {
+            setPublishOpen(false);
+            setSubmissionResult(r);
+            setRevision(null);
+            setEditing(null);
+            setLoadedFp(null);
+            setSyncedFp(null);
+          },
+          clearEditor: () => editor.reset(),
+        }
+      );
       queue.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Couldn't submit the post";
@@ -525,6 +559,7 @@ export default function AdminEditorPage() {
         onVerticalChange={changeVertical}
         saveState={editor.saveState}
         syncing={syncing}
+        synced={isSynced(syncedFp, draft)}
         onSync={sync}
         revisionPrNumber={revision?.number ?? null}
         onOpenPublish={openPublish}
@@ -541,7 +576,7 @@ export default function AdminEditorPage() {
         onOpenFromGitHub={openDrafts}
         onStopRevising={() => {
           setRevision(null);
-          toast.info("Stopped revising — Submit will open a new pull request");
+          toast.info("Stopped revising — Submit will send a new request");
         }}
       />
 
@@ -577,6 +612,7 @@ export default function AdminEditorPage() {
         editing={Boolean(editing)}
         canManageTracks={isSuperadmin || roleInfo?.rolesByVertical?.[draft.selectedVertical] === "vertical_head"}
         submitting={submitting}
+        unchangedSinceLoad={unchangedSinceLoad}
         serverError={submitError}
         onSubmit={submit}
       />

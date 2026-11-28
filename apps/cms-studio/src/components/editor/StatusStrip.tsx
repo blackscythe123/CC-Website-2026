@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, CircleAlert, GitPullRequestArrow, RotateCcw, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { Button, buttonClasses } from "@/components/ui";
+import { Button, ConfirmDialog, buttonClasses } from "@/components/ui";
 
 export type StripState =
   | { kind: "recovered"; updatedAt: number; onRestore: () => void; onDiscard: () => void }
@@ -24,6 +24,7 @@ const EDGE: Record<NonNullable<StripState>["kind"], string> = {
 /** One notice above the editor at a time, most important first (spec §2.2). */
 export default function StatusStrip({ state }: { state: StripState }) {
   const [feedbackOpen, setFeedbackOpen] = useState(true);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   if (!state) return null;
 
   return (
@@ -40,10 +41,21 @@ export default function StatusStrip({ state }: { state: StripState }) {
               <Button size="sm" variant="primary" onClick={state.onRestore}>
                 Restore
               </Button>
-              <Button size="sm" variant="ghost" onClick={state.onDiscard}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmDiscard(true)}>
                 Discard
               </Button>
             </div>
+            <ConfirmDialog
+              open={confirmDiscard}
+              title="Discard the unsaved draft?"
+              confirmLabel="Discard draft"
+              onCancel={() => setConfirmDiscard(false)}
+              onConfirm={() => {
+                setConfirmDiscard(false);
+                state.onDiscard();
+              }}
+              message={<p>The copy found on this device is deleted. What you have in the editor now is kept. This can&apos;t be undone.</p>}
+            />
           </div>
         ) : null}
 
@@ -65,7 +77,7 @@ export default function StatusStrip({ state }: { state: StripState }) {
             <div className="flex flex-wrap items-center gap-2">
               <GitPullRequestArrow className="h-4 w-4 shrink-0 text-warning" aria-hidden />
               <p className="min-w-0 flex-1 text-sm">
-                <span className="font-semibold">Revising PR #{state.number}</span>
+                <span className="font-semibold">Revising request #{state.number}</span>
                 <span className="text-muted"> · {state.title}</span>
               </p>
               {state.feedback ? (
@@ -93,7 +105,7 @@ export default function StatusStrip({ state }: { state: StripState }) {
             <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />
             <div className="min-w-0 flex-1 text-sm">
               <p>
-                <span className="font-semibold">Changes requested on PR #{state.number}</span>
+                <span className="font-semibold">Changes requested on request #{state.number}</span>
                 <span className="text-muted"> · {state.title}</span>
               </p>
               <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-muted">{state.feedback}</p>

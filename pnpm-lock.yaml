@@ -408,6 +408,9 @@ importers:
       '@coding-club/content-render':
         specifier: workspace:*
         version: link:../../packages/content-render
+      '@coding-club/content-schema':
+        specifier: workspace:*
+        version: link:../../packages/content-schema
       '@coding-club/scrapbook-ui':
         specifier: workspace:*
         version: link:../../packages/scrapbook-ui
@@ -631,6 +634,9 @@ importers:
       '@coding-club/content-schema':
         specifier: workspace:*
         version: link:../content-schema
+      gray-matter:
+        specifier: ^4.0.3
+        version: 4.0.3
       react:
         specifier: ^19.0.0
         version: 19.3.0
@@ -641,12 +647,18 @@ importers:
 
   packages/content-schema:
     dependencies:
+      gray-matter:
+        specifier: ^4.0.3
+        version: 4.0.3
       zod:
         specifier: ^3.24.1
         version: 3.25.76
 
   packages/scrapbook-ui:
     dependencies:
+      '@coding-club/content-schema':
+        specifier: workspace:*
+        version: link:../content-schema
       gsap:
         specifier: ^3.14.0
         version: 3.15.0

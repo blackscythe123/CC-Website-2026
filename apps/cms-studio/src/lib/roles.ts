@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { Octokit } from "@octokit/rest";
+import { VERTICAL_SECTION_TYPES } from "@coding-club/content-schema/sections";
 
 export interface RoleRequest {
   id: string;
@@ -21,6 +22,10 @@ export interface ClubRoles {
   deputies: Record<string, string[]>;
   members: Record<string, string[]>;
   pending_requests?: RoleRequest[];
+  /** Per-vertical, per-section edit grants given by the Head/Superadmin (docs/designs/vertical-sections.md). */
+  section_editors?: Record<string, Record<string, string[]>>;
+  /** PR Heads: may edit every People entry on the main site. Assigned by Superadmins. */
+  pr_heads?: string[];
 }
 
 export type UserRoleType = "superadmin" | "vertical_head" | "deputy" | "member";
@@ -85,7 +90,54 @@ export function normalizeClubRoles(raw: any): ClubRoles {
     deputies: { ...initVerticalMap(), ...(raw?.deputies || {}) },
     members: { ...initVerticalMap(), ...(raw?.members || {}) },
     pending_requests: Array.isArray(raw?.pending_requests) ? raw.pending_requests : [],
+    section_editors: normalizeSectionEditors(raw?.section_editors),
+    pr_heads: uniqueLogins(raw?.pr_heads),
   };
+}
+
+/** Valid GitHub logins, de-duplicated case-insensitively (first spelling kept). */
+function uniqueLogins(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of list) {
+    if (typeof v !== "string" || !GITHUB_USERNAME_REGEX.test(v) || seen.has(v.toLowerCase())) continue;
+    seen.add(v.toLowerCase());
+    out.push(v);
+  }
+  return out;
+}
+
+/**
+ * Section access only means something for a current Member or Deputy of that vertical. Run on every roles
+ * write, so removing someone (or moving them to another vertical) also removes their section access and it
+ * can't silently come back if they rejoin.
+ */
+export function pruneSectionEditors(roles: ClubRoles): ClubRoles {
+  const keep: Record<string, Record<string, string[]>> = {};
+  for (const [v, types] of Object.entries(roles.section_editors || {})) {
+    const inV = new Set([...(roles.deputies?.[v] || []), ...(roles.members?.[v] || [])].map((u) => u.toLowerCase()));
+    for (const [t, logins] of Object.entries(types)) {
+      const list = logins.filter((l) => inV.has(l.toLowerCase()));
+      if (list.length) (keep[v] ??= {})[t] = list;
+    }
+  }
+  return { ...roles, section_editors: keep };
+}
+
+/** Only known verticals and section types survive; empty lists are dropped. */
+export function normalizeSectionEditors(raw: unknown): Record<string, Record<string, string[]>> {
+  const out: Record<string, Record<string, string[]>> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [v, types] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ALL_VERTICAL_SLUGS.includes(v) || !types || typeof types !== "object") continue;
+    for (const [t, logins] of Object.entries(types as Record<string, unknown>)) {
+      if (!(VERTICAL_SECTION_TYPES as string[]).includes(t)) continue;
+      const list = uniqueLogins(logins);
+      if (list.length) (out[v] ??= {})[t] = list;
+    }
+  }
+  return out;
 }
 
 /** Thrown when the live roles file can't be read and a stale copy must not be used. */
@@ -409,6 +461,10 @@ export function cloneRoles(roles: ClubRoles): ClubRoles {
     deputies: copyMap(roles.deputies),
     members: copyMap(roles.members),
     pending_requests: (roles.pending_requests || []).map((r) => ({ ...r })),
+    section_editors: Object.fromEntries(
+      Object.entries(roles.section_editors || {}).map(([v, t]) => [v, Object.fromEntries(Object.entries(t).map(([k, l]) => [k, [...l]]))])
+    ),
+    pr_heads: [...(roles.pr_heads || [])],
   };
 }
 
@@ -536,6 +592,7 @@ export async function writeRolesAndSyncCodeowners(
   /** Blob sha of roles.json the change was computed from; the write is refused if main moved on. */
   expectedRolesSha?: string
 ): Promise<void> {
+  roles = pruneSectionEditors(roles);
   const rolesJsonContent = JSON.stringify(roles, null, 2);
 
   // Generate .github/CODEOWNERS (include all superadmins)

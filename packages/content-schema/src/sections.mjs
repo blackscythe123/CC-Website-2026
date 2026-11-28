@@ -1,0 +1,307 @@
+// Portal sections (design docs/designs/vertical-sections.md v1.1): the single registry of section types and
+// their schemas, used by CI (scripts/validate-content.mjs), the portals (loaders + renderers) and CMS Studio
+// (forms, publish checks). Plain ESM so Node scripts import it directly.
+//
+// Every portal feature must be manageable from the CMS. To add a section type: add it to SECTION_TYPES
+// (schema + fields), give it a renderer in packages/scrapbook-ui, and register its CMS form. The registry
+// test (scripts/__tests__/sections.test.mjs) fails if any of those is missing.
+import { z } from "zod";
+import { TRACK_VERTICALS } from "./tracks.mjs";
+
+export const ITEM_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const ITEM_SLUG_MAX = 60;
+export const ENTRY_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const MAX_ITEM_FILE_BYTES = 40 * 1024;
+export const MAX_LEADERBOARD_BYTES = 100 * 1024;
+export const CLUB_TEAMS = ["office-bearers", "pr"];
+/** People teams: the two club wings plus every vertical. */
+export const PEOPLE_TEAMS = [...CLUB_TEAMS, ...TRACK_VERTICALS];
+
+function isHttpsUrl(v) {
+  if (typeof v !== "string" || v.length > 500) return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+/** An image: an https URL or a file already in the main portal's public uploads/images. */
+function isImageRef(v) {
+  if (typeof v !== "string") return false;
+  if (/^\/(?:uploads|images)\/[A-Za-z0-9/_.-]+\.(?:png|jpe?g|webp|gif)$/.test(v) && !v.includes("..")) return true;
+  return isHttpsUrl(v) && /\.(?:png|jpe?g|webp|gif)(?:\?.*)?$/i.test(v);
+}
+
+const text = (max, label = "") =>
+  z.string().trim().min(1, `${label}can't be empty`.trim()).max(max, `is longer than ${max} characters`);
+const optText = (max) => z.string().trim().max(max, `is longer than ${max} characters`).optional();
+const https = z.string().refine(isHttpsUrl, "must be an https:// link");
+const image = z.string().refine(isImageRef, "must be an https image link (.png/.jpg/.webp/.gif) or a /uploads/... file");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date like 2026-12-01")
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "isn't a real date");
+const list = (itemMax, count) => z.array(z.string().trim().min(1).max(itemMax)).max(count).default([]);
+
+const EventSchema = z
+  .object({
+    title: text(120),
+    date: isoDate,
+    endDate: isoDate.optional(),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "must be 24-hour time like 17:30").optional(),
+    venue: text(120),
+    kind: z.enum(["workshop", "talk", "design", "hackathon", "competition", "community"]),
+    summary: text(240),
+    registrationUrl: https.optional(),
+    poster: image.optional(),
+  })
+  .strict()
+  .refine((e) => !e.endDate || e.endDate >= e.date, { message: "endDate must be on or after date", path: ["endDate"] });
+
+const ProjectSchema = z
+  .object({
+    title: text(80),
+    tagline: text(90),
+    summary: text(300),
+    features: list(90, 8),
+    stack: list(40, 12),
+    note: optText(60),
+    url: https.optional(),
+    status: z.enum(["active", "completed"]).default("active"),
+  })
+  .strict();
+
+const HallOfFameSchema = z
+  .object({
+    team: text(80),
+    result: text(40),
+    event: text(80),
+    year: z.string().regex(/^\d{4}$/, "must be a year like 2026"),
+    people: z
+      .array(z.object({ name: text(60), photo: image.optional() }).strict())
+      .min(1, "needs at least one person")
+      .max(8),
+    summary: text(300),
+  })
+  .strict();
+
+const ResourceSchema = z
+  .object({
+    title: text(100),
+    url: https,
+    description: text(240),
+    type: z.enum(["article", "video"]).default("article"),
+    level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
+    source: text(60),
+  })
+  .strict();
+
+const PersonSchema = z
+  .object({
+    name: text(60),
+    role: text(60),
+    github: z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/, "must be a GitHub username").optional(),
+    photo: image.optional(),
+    order: z.number().int().min(0).max(999).default(100),
+  })
+  .strict();
+
+const LeaderboardSchema = z
+  .object({
+    version: z.literal(1),
+    boards: z
+      .array(
+        z
+          .object({
+            id: z.string().regex(ENTRY_ID_RE, "must be kebab-case").max(40),
+            title: text(80),
+            period: text(40),
+            unit: z.string().trim().min(1).max(20).default("points"),
+            status: z.enum(["active", "archived"]).default("active"),
+            entries: z
+              .array(
+                z
+                  .object({
+                    id: z.string().regex(ENTRY_ID_RE, "must be kebab-case").max(40),
+                    name: text(60),
+                    score: z.number().finite().min(-1e9).max(1e9),
+                    github: z.string().regex(/^[A-Za-z0-9-]{1,39}$/, "must be a GitHub username").optional(),
+                    note: optText(120),
+                  })
+                  .strict()
+              )
+              .max(200),
+          })
+          .strict()
+      )
+      .max(12),
+  })
+  .strict();
+
+export const ROADMAP_STOPS = 5;
+const RoadmapSchema = z
+  .object({
+    version: z.literal(1),
+    mode: z.enum(["road", "sea", "rail"]),
+    name: text(60),
+    stops: z
+      .array(
+        z
+          .object({
+            title: text(60),
+            summary: text(300),
+            practice: text(300),
+            prerequisites: text(160),
+          })
+          .strict()
+      )
+      .length(ROADMAP_STOPS, `needs exactly ${ROADMAP_STOPS} stops`),
+  })
+  .strict();
+
+/**
+ * The registry. `kind: "items"` = one markdown file per item in `dir` (frontmatter = schema, body = longer
+ * text); `kind: "json"` = one file; (no other kinds).
+ * `scopes`: where the type may be used ("vertical" folders, "club" folder).
+ */
+export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
+  events: { kind: "items", dir: "events", label: "Events", scopes: ["vertical", "club"], schema: EventSchema, body: "story" },
+  projects: { kind: "items", dir: "projects", label: "Projects", scopes: ["vertical"], schema: ProjectSchema, body: "details" },
+  "hall-of-fame": { kind: "items", dir: "hall-of-fame", label: "Hall of Fame", scopes: ["vertical"], schema: HallOfFameSchema, body: "detail" },
+  resources: { kind: "items", dir: "resources", label: "Resources", scopes: ["vertical"], schema: ResourceSchema, body: null },
+  leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical"], schema: LeaderboardSchema, live: true },
+  roadmap: { kind: "json", file: "roadmap.json", label: "Roadmap", scopes: ["vertical", "club"], schema: RoadmapSchema },
+  people: { kind: "items", dir: "people", label: "People", scopes: ["club"], schema: PersonSchema, body: null, teamDirs: true },
+}));
+/** Section types a vertical can switch on in sections.json (people is a club section). */
+export const VERTICAL_SECTION_TYPES = Object.keys(SECTION_TYPES).filter((t) => SECTION_TYPES[t].scopes.includes("vertical"));
+
+const SectionsConfigSchema = z
+  .object({
+    version: z.literal(1),
+    sections: z
+      .array(
+        z
+          .object({
+            type: z.enum(VERTICAL_SECTION_TYPES),
+            title: optText(40),
+          })
+          .strict()
+      )
+      .max(VERTICAL_SECTION_TYPES.length),
+  })
+  .strict()
+  .refine((c) => new Set(c.sections.map((s) => s.type)).size === c.sections.length, "a section type can only be listed once");
+
+function issues(err) {
+  return err.issues.map((i) => `${i.path.length ? i.path.join(".") + " " : ""}${i.message}`);
+}
+
+/** Validate content/verticals/<v>/sections.json. */
+export function validateSectionsConfig(json) {
+  const r = SectionsConfigSchema.safeParse(json);
+  return r.success ? { ok: true, errors: [], config: r.data } : { ok: false, errors: issues(r.error), config: null };
+}
+
+/**
+ * Validate one item file's parsed frontmatter (+ body) for a type. `slug` is the file name without .md.
+ * Returns the normalised item: { slug, ...frontmatter, body }.
+ */
+export function validateItem(type, slug, frontmatter, body = "", ctx = {}) {
+  const def = SECTION_TYPES[type];
+  const errors = [];
+  if (!def || def.kind !== "items") return { ok: false, errors: [`Unknown item section type "${type}".`], item: null };
+  if (!ITEM_SLUG_RE.test(slug) || slug.length > ITEM_SLUG_MAX) errors.push(`File name "${slug}" must be kebab-case, at most ${ITEM_SLUG_MAX} characters.`);
+  if (ctx.bytes !== undefined && ctx.bytes > MAX_ITEM_FILE_BYTES) errors.push(`File is larger than ${MAX_ITEM_FILE_BYTES / 1024} KB.`);
+  // YAML turns unquoted dates into Date objects; accept them as YYYY-MM-DD.
+  const fm = {};
+  for (const [k, v] of Object.entries(frontmatter || {})) fm[k] = v instanceof Date ? v.toISOString().slice(0, 10) : v;
+  const r = def.schema.safeParse(fm);
+  if (!r.success) errors.push(...issues(r.error));
+  if (typeof body !== "string" || body.length > 20000) errors.push("The text below the fields is too long.");
+  if (errors.length) return { ok: false, errors, item: null };
+  return { ok: true, errors: [], item: { slug, ...r.data, body: (body || "").trim() } };
+}
+
+/** Validate content/verticals/<v>/leaderboard.json. */
+export function validateLeaderboard(json, ctx = {}) {
+  const errors = [];
+  if (ctx.bytes !== undefined && ctx.bytes > MAX_LEADERBOARD_BYTES) errors.push(`Leaderboard file is larger than ${MAX_LEADERBOARD_BYTES / 1024} KB.`);
+  const r = LeaderboardSchema.safeParse(json);
+  if (!r.success) return { ok: false, errors: [...errors, ...issues(r.error)], leaderboard: null };
+  const boardIds = new Set();
+  for (const b of r.data.boards) {
+    if (boardIds.has(b.id)) errors.push(`Board id "${b.id}" is used twice.`);
+    boardIds.add(b.id);
+    const ids = new Set();
+    for (const e of b.entries) {
+      if (ids.has(e.id)) errors.push(`Entry id "${e.id}" is used twice in board "${b.id}".`);
+      ids.add(e.id);
+    }
+  }
+  return errors.length ? { ok: false, errors, leaderboard: null } : { ok: true, errors: [], leaderboard: r.data };
+}
+
+/** Validate content/verticals/<v>/roadmap.json. */
+export function validateRoadmap(json) {
+  const r = RoadmapSchema.safeParse(json);
+  return r.success ? { ok: true, errors: [], roadmap: r.data } : { ok: false, errors: issues(r.error), roadmap: null };
+}
+
+/** Validate any JSON section file by type. */
+export function validateJsonSection(type, json, ctx = {}) {
+  if (type === "leaderboard") {
+    const r = validateLeaderboard(json, ctx);
+    return { ok: r.ok, errors: r.errors, data: r.leaderboard };
+  }
+  if (type === "roadmap") {
+    const r = validateRoadmap(json);
+    return { ok: r.ok, errors: r.errors, data: r.roadmap };
+  }
+  return { ok: false, errors: [`"${type}" is not a JSON section.`], data: null };
+}
+
+/** Competition ranking (1, 2, 2, 4) by score descending, ties by name. */
+export function rankEntries(entries) {
+  const sorted = [...entries].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  let rank = 0;
+  return sorted.map((e, i) => {
+    if (i === 0 || e.score !== sorted[i - 1].score) rank = i + 1;
+    return { ...e, rank };
+  });
+}
+
+/**
+ * Where a section's files live. scope = a vertical slug or "club"; for people, `team` picks the sub-folder.
+ * Returns a repo-relative path prefix (items) or file (json), or null if the type can't be used there.
+ */
+export function sectionPath(scope, type, team) {
+  const def = SECTION_TYPES[type];
+  if (!def) return null;
+  const isClub = scope === "club";
+  if (!def.scopes.includes(isClub ? "club" : "vertical")) return null;
+  if (!isClub && !TRACK_VERTICALS.includes(scope)) return null;
+  const base = isClub ? "content/club" : `content/verticals/${scope}`;
+  if (def.kind === "json") return `${base}/${def.file}`;
+  if (def.kind !== "items") return null;
+  if (def.teamDirs) {
+    if (!team || !PEOPLE_TEAMS.includes(team)) return null;
+    return `${base}/${def.dir}/${team}/`;
+  }
+  return `${base}/${def.dir}/`;
+}
+
+/** Parse a repo path back into { scope, type, team?, slug? } for section content, or null. */
+export function parseSectionPath(path) {
+  let m = /^content\/verticals\/([a-z0-9-]+)\/(events|projects|hall-of-fame|resources)\/([a-z0-9-]+)\.md$/.exec(path);
+  if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2], slug: m[3] };
+  m = /^content\/verticals\/([a-z0-9-]+)\/(leaderboard|roadmap)\.json$/.exec(path);
+  if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2] };
+  if (path === "content/club/roadmap.json") return { scope: "club", type: "roadmap" };
+  m = /^content\/club\/events\/([a-z0-9-]+)\.md$/.exec(path);
+  if (m) return { scope: "club", type: "events", slug: m[1] };
+  m = /^content\/club\/people\/([a-z0-9-]+)\/([a-z0-9-]+)\.md$/.exec(path);
+  if (m && PEOPLE_TEAMS.includes(m[1])) return { scope: "club", type: "people", team: m[1], slug: m[2] };
+  return null;
+}

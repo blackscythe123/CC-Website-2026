@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "mode": "sea",
+  "name": "AI / ML",
+  "stops": [
+    {
+      "title": "Python & mathematical intuition",
+      "summary": "Build confidence with Python, vectors, probability, and the idea of learning from examples.",
+      "practice": "Use Python to calculate the mean and variance of a small dataset.",
+      "prerequisites": "Curiosity and basic programming familiarity."
+    },
+    {
+      "title": "Explore your data",
+      "summary": "Use NumPy and pandas to clean, inspect, and visualise data before modelling it.",
+      "practice": "Inspect missing values and plot the distribution of a public dataset.",
+      "prerequisites": "Python basics and simple statistics."
+    },
+    {
+      "title": "Your first learning models",
+      "summary": "Explore regression and classification, train/test splits, baselines, and meaningful evaluation.",
+      "practice": "Train a simple classifier and compare its score against a baseline.",
+      "prerequisites": "Data preparation and basic probability."
+    },
+    {
+      "title": "Neural networks & deep learning",
+      "summary": "Understand layers, activations, gradients, and the training loop through a small neural network.",
+      "practice": "Train a small neural network and plot training and validation loss.",
+      "prerequisites": "Supervised learning and evaluation."
+    },
+    {
+      "title": "Choose your specialisation",
+      "summary": "Set sail towards NLP, Computer Vision, or Generative AI and build a focused project.",
+      "practice": "Pick one domain and write a project goal, dataset choice, and evaluation plan.",
+      "prerequisites": "A working understanding of model training."
+    }
+  ]
+}

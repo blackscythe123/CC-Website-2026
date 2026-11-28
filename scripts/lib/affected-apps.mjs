@@ -100,11 +100,22 @@ function packageAffectsApp(app, pkgDir, repoRoot) {
  * @param {string[]} changedFiles  repo-relative paths
  * @returns {{ build: boolean, reason: string }}
  */
+/** Content read live at request time (see apps/*-portal/src/app/api/leaderboard/route.ts). */
+export const LIVE_CONTENT_PATTERNS = [/^content\/verticals\/[a-z0-9-]+\/leaderboard\.json$/];
+
 export function shouldDeployApp(app, changedFiles, { repoRoot = DEFAULT_REPO_ROOT } = {}) {
-  const relevant = changedFiles.filter((f) => !GLOBAL_IGNORE_PATTERNS.some((p) => p.test(f)));
+  const ignored = changedFiles.filter((f) => !GLOBAL_IGNORE_PATTERNS.some((p) => p.test(f)));
+  // Live sections are fetched by the running portals (~5 min cache), so they never need a redeploy.
+  // CI still validates them on every pull request.
+  const relevant = ignored.filter((f) => !LIVE_CONTENT_PATTERNS.some((p) => p.test(f)));
 
   if (relevant.length === 0) {
-    return { build: false, reason: "Only documentation, CI workflows, or non-app scripts changed." };
+    return {
+      build: false,
+      reason: ignored.length
+        ? "Only live content (a leaderboard) changed; the portals pick it up without a redeploy."
+        : "Only documentation, CI workflows, or non-app scripts changed.",
+    };
   }
 
   if (relevant.some((f) => ROOT_CONFIGS.includes(f))) {

@@ -3,7 +3,7 @@ import SectionHeadingText from './SectionHeadingText';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import gsap from 'gsap';
 import {HeartPulse,Gamepad2,Users,BrainCircuit,ShieldCheck,Layers3,Palette,CalendarDays,GitBranch,MapPinned,ArrowRight,Search,Code2,Globe2,Database,Boxes,ChartNoAxesCombined, X,Trophy,Rocket} from 'lucide-react';
-import type {Project} from '../data/projects';
+import type {Project} from '../types';
 const icons={heart:HeartPulse,gamepad:Gamepad2,users:Users,brain:BrainCircuit,shield:ShieldCheck,layers:Layers3,palette:Palette,calendar:CalendarDays,git:GitBranch,map:MapPinned,trophy:Trophy,rocket:Rocket};
 function ProjectIcon({type,size=32}:{type:string,size?:number}){const Icon=icons[type as keyof typeof icons]||Code2;return <Icon size={size} strokeWidth={1.8}/>}
 function DoodleArrow({className=''}:{className?:string}){return <svg className={className} viewBox="0 0 125 80" fill="none" aria-hidden="true"><path d="M5 63 C12 8 75 6 106 43" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/><path d="M90 38 L108 45 L103 27" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}

@@ -10,13 +10,16 @@
     "./server": "./src/server.ts",
     "./track-view": "./src/react/TrackView.tsx",
     "./styles/track-view.css": "./styles/track-view.css",
-    "./comments": "./src/react/Comments.tsx"
+    "./comments": "./src/react/Comments.tsx",
+    "./sections": "./src/sections.ts",
+    "./repo": "./src/repo.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0"
   },
   "dependencies": {
-    "@coding-club/content-schema": "workspace:*"
+    "@coding-club/content-schema": "workspace:*",
+    "gray-matter": "^4.0.3"
   },
   "devDependencies": {
     "@types/react": "^19"

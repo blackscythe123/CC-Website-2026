@@ -1,0 +1,195 @@
+import type { SectionType } from "@coding-club/content-schema/sections";
+
+export type FieldKind = "text" | "textarea" | "date" | "time" | "select" | "url" | "list" | "image" | "number";
+
+export interface FieldDef {
+  key: string;
+  label: string;
+  kind: FieldKind;
+  required?: boolean;
+  max?: number;
+  options?: { value: string; label: string }[];
+  hint?: string;
+  placeholder?: string;
+  /** Image fields the Studio can upload a file for (the API only accepts events poster and people photo). */
+  upload?: "poster" | "photo";
+}
+
+export interface TypeForm {
+  fields: FieldDef[];
+  /** Label for the long-text body, or null when the type has none. */
+  bodyLabel: string | null;
+  /** The field used as a display title in lists. */
+  titleKey: string;
+  /** Hall of fame has a repeatable list of people. */
+  people?: boolean;
+  noun: string;
+}
+
+const opts = (...values: string[]) => values.map((v) => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }));
+
+export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
+  events: {
+    noun: "event",
+    titleKey: "title",
+    bodyLabel: "Full description",
+    fields: [
+      { key: "title", label: "Title", kind: "text", required: true, max: 120 },
+      { key: "date", label: "Date", kind: "date", required: true },
+      { key: "endDate", label: "End date", kind: "date", hint: "Only for events that run over several days." },
+      { key: "time", label: "Start time", kind: "time", hint: "24-hour time, like 17:30." },
+      { key: "venue", label: "Venue", kind: "text", required: true, max: 120 },
+      { key: "kind", label: "Kind of event", kind: "select", required: true, options: opts("workshop", "talk", "design", "hackathon", "competition", "community") },
+      { key: "summary", label: "Short summary", kind: "textarea", required: true, max: 240 },
+      { key: "registrationUrl", label: "Registration link", kind: "url", placeholder: "https://" },
+      { key: "poster", label: "Poster", kind: "image", upload: "poster", hint: "Upload a picture, or paste an https link to one." },
+    ],
+  },
+  projects: {
+    noun: "project",
+    titleKey: "title",
+    bodyLabel: "More details",
+    fields: [
+      { key: "title", label: "Title", kind: "text", required: true, max: 80 },
+      { key: "tagline", label: "Tagline", kind: "text", required: true, max: 90 },
+      { key: "summary", label: "Summary", kind: "textarea", required: true, max: 300 },
+      { key: "features", label: "Features", kind: "list", max: 90, hint: "One per line, up to 8." },
+      { key: "stack", label: "Tech used", kind: "list", max: 40, hint: "One per line, up to 12." },
+      { key: "note", label: "Small note", kind: "text", max: 60 },
+      { key: "url", label: "Project link", kind: "url", placeholder: "https://" },
+      { key: "status", label: "Status", kind: "select", required: true, options: opts("active", "completed") },
+    ],
+  },
+  "hall-of-fame": {
+    noun: "entry",
+    titleKey: "team",
+    bodyLabel: "The story",
+    people: true,
+    fields: [
+      { key: "team", label: "Team name", kind: "text", required: true, max: 80 },
+      { key: "result", label: "Result", kind: "text", required: true, max: 40, placeholder: "Winners, 2nd place..." },
+      { key: "event", label: "Event", kind: "text", required: true, max: 80 },
+      { key: "year", label: "Year", kind: "text", required: true, placeholder: "2026" },
+      { key: "summary", label: "Short summary", kind: "textarea", required: true, max: 300 },
+    ],
+  },
+  resources: {
+    noun: "resource",
+    titleKey: "title",
+    bodyLabel: null,
+    fields: [
+      { key: "title", label: "Title", kind: "text", required: true, max: 100 },
+      { key: "url", label: "Link", kind: "url", required: true, placeholder: "https://" },
+      { key: "description", label: "Description", kind: "textarea", required: true, max: 240 },
+      { key: "type", label: "Type", kind: "select", required: true, options: opts("article", "video") },
+      { key: "level", label: "Level", kind: "select", options: opts("beginner", "intermediate", "advanced") },
+      { key: "source", label: "Where it is from", kind: "text", required: true, max: 60, placeholder: "MDN, YouTube..." },
+    ],
+  },
+  people: {
+    noun: "person",
+    titleKey: "name",
+    bodyLabel: null,
+    fields: [
+      { key: "name", label: "Name", kind: "text", required: true, max: 60 },
+      { key: "role", label: "Role", kind: "text", required: true, max: 60 },
+      { key: "github", label: "GitHub username", kind: "text" },
+      { key: "photo", label: "Photo", kind: "image", upload: "photo", hint: "Upload a picture, or paste an https link to one." },
+      { key: "order", label: "Order on the page", kind: "number", hint: "Smaller numbers come first. Leave empty for the default (100)." },
+    ],
+  },
+};
+
+export const SCOPE_NAMES: Record<string, string> = {
+  club: "Club",
+  "ai-ml": "AI / ML",
+  "ar-vr-game-dev": "AR / VR",
+  "competitive-programming": "CP",
+  cybersecurity: "Cybersecurity",
+  ssnhacks: "SSN Hacks",
+  "design-ui-ux": "Design",
+  "full-stack": "Full Stack",
+  "open-source": "Open Source",
+};
+export const scopeName = (s: string) => SCOPE_NAMES[s] ?? s;
+
+export const TEAM_NAMES: Record<string, string> = { "office-bearers": "Office Bearers", pr: "PR" };
+export const teamName = (t: string) => TEAM_NAMES[t] ?? scopeName(t);
+
+export function slugify(s: string, max = 60): string {
+  return s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, max)
+    .replace(/-+$/, "");
+}
+
+export interface FormState {
+  values: Record<string, string>;
+  people: { name: string; photo: string }[];
+  body: string;
+}
+
+export function emptyForm(type: SectionType): FormState {
+  const form = TYPE_FORMS[type];
+  const values: Record<string, string> = {};
+  for (const f of form?.fields ?? []) values[f.key] = f.kind === "select" && f.required ? f.options![0].value : "";
+  return { values, people: form?.people ? [{ name: "", photo: "" }] : [], body: "" };
+}
+
+export function formFromItem(type: SectionType, fm: Record<string, unknown>, body: string): FormState {
+  const base = emptyForm(type);
+  for (const f of TYPE_FORMS[type]?.fields ?? []) {
+    const v = fm[f.key];
+    if (v === undefined || v === null) continue;
+    base.values[f.key] = Array.isArray(v) ? v.join("\n") : f.kind === "date" ? String(v).slice(0, 10) : String(v);
+  }
+  if (Array.isArray(fm.people)) {
+    base.people = (fm.people as { name?: string; photo?: string }[]).map((p) => ({ name: p.name ?? "", photo: p.photo ?? "" }));
+  }
+  base.body = body || "";
+  return base;
+}
+
+/** Turns the form into frontmatter. Empty optional fields are left out. */
+export function buildFrontmatter(type: SectionType, form: FormState): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const def = TYPE_FORMS[type];
+  for (const f of def?.fields ?? []) {
+    const raw = form.values[f.key] ?? "";
+    if (f.kind === "list") {
+      out[f.key] = raw
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean);
+    } else if (f.kind === "number") {
+      if (raw.trim() !== "") out[f.key] = Number(raw);
+    } else if (raw.trim() !== "") {
+      out[f.key] = raw.trim();
+    }
+  }
+  if (def?.people) {
+    out.people = form.people
+      .filter((p) => p.name.trim() || p.photo.trim())
+      .map((p) => (p.photo.trim() ? { name: p.name.trim(), photo: p.photo.trim() } : { name: p.name.trim() }));
+  }
+  return out;
+}
+
+export function itemTitle(type: SectionType, fm: Record<string, unknown>, slug: string): string {
+  const def = TYPE_FORMS[type];
+  const main = String(fm[def?.titleKey ?? "title"] ?? slug);
+  if (type === "hall-of-fame") return `${main}${fm.result ? ` (${String(fm.result)})` : ""}`;
+  if (type === "people" && fm.role) return `${main}, ${String(fm.role)}`;
+  return main;
+}
+
+export function itemSubtitle(type: SectionType, fm: Record<string, unknown>): string {
+  if (type === "events") return [fm.date, fm.venue].filter(Boolean).map(String).join(" · ");
+  if (type === "projects") return String(fm.tagline ?? "");
+  if (type === "hall-of-fame") return [fm.event, fm.year].filter(Boolean).map(String).join(" · ");
+  if (type === "resources") return String(fm.source ?? "");
+  return "";
+}

@@ -1,0 +1,126 @@
+export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people";
+
+export interface EventItem {
+  slug: string;
+  title: string;
+  date: string;
+  endDate?: string;
+  time?: string;
+  venue: string;
+  kind: "workshop" | "talk" | "design" | "hackathon" | "competition" | "community";
+  summary: string;
+  registrationUrl?: string;
+  poster?: string;
+  body: string;
+}
+export interface ProjectItem {
+  slug: string;
+  title: string;
+  tagline: string;
+  summary: string;
+  features: string[];
+  stack: string[];
+  note?: string;
+  url?: string;
+  status: "active" | "completed";
+  body: string;
+}
+export interface HallOfFameItem {
+  slug: string;
+  team: string;
+  result: string;
+  event: string;
+  year: string;
+  people: { name: string; photo?: string }[];
+  summary: string;
+  body: string;
+}
+export interface ResourceItem {
+  slug: string;
+  title: string;
+  url: string;
+  description: string;
+  type: "article" | "video";
+  level?: "beginner" | "intermediate" | "advanced";
+  source: string;
+  body: string;
+}
+export interface PersonItem {
+  slug: string;
+  name: string;
+  role: string;
+  github?: string;
+  photo?: string;
+  order: number;
+  body: string;
+}
+export interface LeaderboardEntry {
+  id: string;
+  name: string;
+  score: number;
+  github?: string;
+  note?: string;
+}
+export interface LeaderboardBoard {
+  id: string;
+  title: string;
+  period: string;
+  unit: string;
+  status: "active" | "archived";
+  entries: LeaderboardEntry[];
+}
+export interface Leaderboard {
+  version: 1;
+  boards: LeaderboardBoard[];
+}
+export interface RoadmapStop {
+  title: string;
+  summary: string;
+  practice: string;
+  prerequisites: string;
+}
+export interface Roadmap {
+  version: 1;
+  mode: "road" | "sea" | "rail";
+  name: string;
+  stops: RoadmapStop[];
+}
+export interface SectionsConfig {
+  version: 1;
+  sections: { type: Exclude<SectionType, "people">; title?: string }[];
+}
+export interface SectionTypeDef {
+  kind: "items" | "json";
+  dir?: string;
+  file?: string;
+  label: string;
+  scopes: ("vertical" | "club")[];
+  body?: string | null;
+  live?: boolean;
+  teamDirs?: boolean;
+}
+
+export declare const ITEM_SLUG_RE: RegExp;
+export declare const ITEM_SLUG_MAX: number;
+export declare const ENTRY_ID_RE: RegExp;
+export declare const MAX_ITEM_FILE_BYTES: number;
+export declare const MAX_LEADERBOARD_BYTES: number;
+export declare const CLUB_TEAMS: string[];
+export declare const PEOPLE_TEAMS: string[];
+export declare const SECTION_TYPES: Record<SectionType, SectionTypeDef>;
+export declare const VERTICAL_SECTION_TYPES: Exclude<SectionType, "people">[];
+export declare function validateSectionsConfig(json: unknown): { ok: boolean; errors: string[]; config: SectionsConfig | null };
+export declare function validateItem(
+  type: SectionType,
+  slug: string,
+  frontmatter: Record<string, unknown>,
+  body?: string,
+  ctx?: { bytes?: number }
+): { ok: boolean; errors: string[]; item: (Record<string, unknown> & { slug: string; body: string }) | null };
+export declare function validateLeaderboard(json: unknown, ctx?: { bytes?: number }): { ok: boolean; errors: string[]; leaderboard: Leaderboard | null };
+export declare const ROADMAP_STOPS: number;
+export declare function validateRoadmap(json: unknown): { ok: boolean; errors: string[]; roadmap: Roadmap | null };
+export declare function validateJsonSection(type: SectionType, json: unknown, ctx?: { bytes?: number }): { ok: boolean; errors: string[]; data: unknown };
+export declare function rankEntries<T extends { score: number; name: string }>(entries: T[]): (T & { rank: number })[];
+export declare function sectionPath(scope: string, type: SectionType, team?: string): string | null;
+export declare function parseSectionPath(path: string): { scope: string; type: SectionType; team?: string; slug?: string } | null;

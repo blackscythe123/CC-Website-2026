@@ -3,8 +3,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { standaloneCSS } from "./projectsStandaloneCSS";
 import Projects from "./Projects";
-import { sampleProjects, type Project } from "../data/projects";
-export default function ProjectsIsolated({projects=sampleProjects,heading,settled=false}:{projects?:Project[];heading?:string;settled?:boolean}={}) {
+import type { Project } from "../types";
+export default function ProjectsIsolated({projects,heading,settled=false}:{projects:Project[];heading?:string;settled?:boolean}) {
   const host = useRef<HTMLDivElement>(null);
   const [root, setRoot] = useState<ShadowRoot | null>(null);
   useLayoutEffect(() => {

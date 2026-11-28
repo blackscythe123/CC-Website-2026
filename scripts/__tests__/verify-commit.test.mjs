@@ -193,3 +193,33 @@ test("CMS trailers are enforced as a set (one Authored-by + one Approved-by or S
   bad(`feat(ai-ml): Post (#5)\n\n${A}\n${P}\n${S}`); // both kinds
   bad(`feat(ai-ml): hand-made commit\n\n${A}\n${P}`); // not a Studio merge subject
 });
+
+test("Section-edited-by: only as a full CMS set, with a section role", () => {
+  const A = "Authored-by: @octo-cat <octo-cat@users.noreply.github.com>";
+  for (const role of ["superadmin", "vertical_head", "pr_head", "editor"]) {
+    ok(`feat(ai-ml): update events orientation (#12)
+
+${A}
+Section-edited-by: @boss <boss@users.noreply.github.com> (${role})`);
+  }
+  bad(`feat(ai-ml): update events orientation (#12)
+
+${A}
+Section-edited-by: @boss <boss@users.noreply.github.com> (member)`);
+  bad(`feat(ai-ml): update events orientation (#12)
+
+Section-edited-by: @boss <boss@users.noreply.github.com> (editor)`);
+  bad(`feat: sneaky
+
+${A}
+Section-edited-by: @boss <boss@users.noreply.github.com> (editor)`);
+  bad(`feat(ai-ml): x (#1)
+
+${A}
+Section-edited-by: @boss <boss@users.noreply.github.com> (editor)
+Approved-by: @boss <boss@users.noreply.github.com> (superadmin)`);
+  bad(`feat(ai-ml): x (#1)
+
+${A}
+Section-edited-by: @boss <other@users.noreply.github.com> (editor)`);
+});

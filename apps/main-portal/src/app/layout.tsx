@@ -1,6 +1,7 @@
 import VerticalArrivalBootstrap from '@coding-club/scrapbook-ui/VerticalArrivalBootstrap';
 import type { Metadata } from 'next';
 import SiteNavbar from '../components/SiteNavbar';
+import {getHomeAvailability} from '../lib/sections';
 import HeadingReveal from '../components/HeadingReveal';
 import './globals.css';
 import '@coding-club/content-render/styles/track-view.css';
@@ -24,7 +25,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning><head><VerticalArrivalBootstrap/></head>
       <body>
         <HeadingReveal />
-        <SiteNavbar />
+        <SiteNavbar available={getHomeAvailability()} />
         {children}
       </body>
     </html>

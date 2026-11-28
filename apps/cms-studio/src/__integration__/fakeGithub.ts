@@ -119,7 +119,7 @@ export class FakeGitHub {
   users = new Map<string, { login: string; name: string }>(); // token -> user
   collaborators = new Set<string>([OWNER]);
   /** CI result per commit sha for GET /commits/:sha/check-runs; unset = a completed, successful run. */
-  ciStatus = new Map<string, "success" | "failure" | "in_progress" | "none">();
+  ciStatus = new Map<string, "success" | "failure" | "skipped" | "in_progress" | "none">();
   /** Last permission requested per user via PUT /collaborators/:user (invite or update). */
   collaboratorPermission = new Map<string, string>();
   invitations = new Set<string>();
@@ -678,6 +678,12 @@ export class FakeGitHub {
       });
       const cm = this.commits.get(sha)!;
       return { status: 201, body: { sha, tree: { sha: cm.tree }, message: cm.message, author: this.ident(cm.author), parents: cm.parents.map((s) => ({ sha: s })) } };
+    }
+    if (p === "/git/blobs" && method === "POST") {
+      this.requirePush(c);
+      const b = c.body || {};
+      const buf = Buffer.from(String(b.content || ""), b.encoding === "base64" ? "base64" : "utf-8");
+      return { status: 201, body: { sha: this.putBlob(buf) } };
     }
     if (p === "/git/trees" && method === "POST") {
       this.requirePush(c);

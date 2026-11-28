@@ -37,7 +37,7 @@ This document serves as the single source of truth for all human developers, ver
 
 | Role | Permissions & Authority | Editorial Quorum Required to Merge Post |
 |---|---|---|
-| **Superadmin** | Global club governance with full access in every vertical: write for all wings, publish club-wide announcements, review and merge PRs across all verticals (including their own), manage roles in `roles.json` / `CODEOWNERS`. | None — may publish their own work (any Superadmin) |
+| **Superadmin** | Global club governance with full access in every vertical: write for all wings, publish club-wide announcements, review and merge PRs across all verticals (including their own), manage roles in `roles.json` / `CODEOWNERS`, manage every portal section and appoint PR Heads. | None — may publish their own work (any Superadmin) |
 | **Vertical Head** | Full authority over assigned vertical(s): draft, edit, unpublish/restore, manage learning tracks, review and merge any PR within their vertical (including their own and a Superadmin's). No authority outside their vertical. Can appoint Deputies and Members in their vertical. Strictly 1 Head per vertical. | None in their own vertical — may publish their own work (or any Superadmin) |
 | **Deputy** | Second-in-command for assigned vertical(s). Authorized to review Member articles and manage assigned vertical content. Can appoint Members in their vertical. | 1 Vertical Head OR 1 Superadmin |
 | **Member** | Technical club member. Can draft articles for their assigned vertical via CMS Studio. Articles are automatically staged onto draft Git branches (`draft/[vertical]/[slug]-[id]`) and submitted as PRs for review. | 2 Deputy approvals OR 1 Vertical Head OR 1 Superadmin |
@@ -64,7 +64,35 @@ This document serves as the single source of truth for all human developers, ver
 
 ---
 
-## 💻 4. Code & Commit Standards
+## 🧩 4. Every Portal Feature Is CMS-Managed (Sections)
+
+Owner rule (2026-11-28): **nothing on a portal is hardcoded content.** Each block a vertical shows besides its blogs is a *section* the vertical switches on in CMS Studio → **Sections**, with real content in Git:
+
+| Section | Files | Notes |
+|---|---|---|
+| Events | `content/verticals/<v>/events/<slug>.md` (club-wide: `content/club/events/`) | upcoming/past by date, IST |
+| Projects | `content/verticals/<v>/projects/<slug>.md` | |
+| Hall of Fame | `content/verticals/<v>/hall-of-fame/<slug>.md` | |
+| Resources | `content/verticals/<v>/resources/<slug>.md` | the vertical's blogs are listed too |
+| Leaderboard | `content/verticals/<v>/leaderboard.json` | **live**: portals re-read it every ~5 min, no redeploy |
+| Roadmap | `content/verticals/<v>/roadmap.json` (club: `content/club/roadmap.json`) | exactly 5 stops |
+| People (main site) | `content/club/people/<team>/<slug>.md` | team = office-bearers, pr or a vertical |
+
+- `content/verticals/<v>/sections.json` lists which sections are on and in what order; it drives the portal home and nav. No file = blogs only.
+- One shared schema (`packages/content-schema/src/sections.mjs`) is used by CI, the portals and the CMS. Shared components show an empty state, never sample data.
+- **Who edits:** a Superadmin (everything), the vertical's Head (their vertical; turns sections on/off and gives section access), Members/Deputies the Head granted a section to (`section_editors` in `roles.json`), PR Heads (`pr_heads`, every People entry; appointed by Superadmins). Club events and the club roadmap are Superadmin-only.
+- **How it publishes:** every change is a PR on `section/<scope>/<type>-<id>` changing exactly one section file (+ new images under `apps/main-portal/public/uploads/sections/<scope>/`). Anyone allowed to edit that section publishes it from the Studio after the server re-checks the file allowlist, everyone's permission on `main` at that moment, the schema on the exact commit, "nothing newer on main" and green CI; it then merges with the publish token and a `Section-edited-by:` trailer.
+
+**Adding a new kind of section (including one backed by live data):**
+1. Add the type with a strict schema to `SECTION_TYPES` in `packages/content-schema/src/sections.mjs` (plain text, https links, size limits) and to its path helpers.
+2. Render it in `packages/scrapbook-ui` from real props only, with an empty state, and register it in `VerticalPortalHome`'s `blocks`.
+3. Give it a form in the CMS Sections screen and keep `classifySectionFiles` / tests in `apps/cms-studio` covering it.
+4. Live data: read it at request time through a portal route with a short cache (like `api/leaderboard`) and add its path to `LIVE_CONTENT_PATTERNS` in `scripts/lib/affected-apps.mjs`.
+`scripts/__tests__/sections.test.mjs` fails if a type is missing from the schema, the portal renderer or the CMS, or if sample content returns to the shared UI package. Hardcoding content in an app to skip the CMS is not allowed.
+
+---
+
+## 💻 5. Code & Commit Standards
 
 - **Commit Messages**: Single-line format `<tag>: <short message>` under 25 words. Real human co-authors permitted via `Co-authored-by: Name <actual_email>` (real personal/institutional emails only; no-reply and bot emails forbidden). Zero AI trailers or attribution.
 - **Naming Convention**: Strictly "Coding Club", "SSN Coding Club", or "CC". Never use "Apex".

@@ -1,0 +1,106 @@
+// Portal sections in CI (docs/designs/vertical-sections.md): content validation, the redeploy rule for live
+// content, Section-edited-by trailers, and the "one registry drives everything" extension rule.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { SECTION_TYPES, VERTICAL_SECTION_TYPES, rankEntries, validateSectionsConfig } from "../../packages/content-schema/src/sections.mjs";
+import { shouldDeployApp } from "../lib/affected-apps.mjs";
+
+const repoRoot = path.resolve(import.meta.dirname, "..", "..");
+const runValidator = (cwd) => {
+  const r = spawnSync(process.execPath, [path.join(repoRoot, "scripts", "validate-content.mjs")], { cwd, encoding: "utf8" });
+  return { status: r.status, out: `${r.stdout}${r.stderr}` };
+};
+
+test("validate-content: section files are checked with the shared schema", () => {
+  assert.equal(runValidator(repoRoot).status, 0, runValidator(repoRoot).out);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cc-sections-"));
+  try {
+    fs.cpSync(path.join(repoRoot, "content"), path.join(tmp, "content"), { recursive: true });
+    fs.copyFileSync(path.join(repoRoot, "giscus.json"), path.join(tmp, "giscus.json"));
+    const v = path.join(tmp, "content", "verticals", "full-stack");
+    const write = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(v, rel)), { recursive: true });
+      fs.writeFileSync(path.join(v, rel), text);
+    };
+    const remove = (rel) => fs.rmSync(path.join(v, rel), { recursive: true, force: true });
+    const event = (extra = "") => `---\ntitle: "ZZ test event"\ndate: "2026-12-02"\nvenue: "Lab"\nkind: "workshop"\nsummary: "s"\n${extra}---\n`;
+
+    write("events/zz-test.md", event());
+    assert.equal(runValidator(tmp).status, 0, runValidator(tmp).out);
+
+    write("events/zz-test.md", event('registrationUrl: "javascript:alert(1)"\n'));
+    assert.match(runValidator(tmp).out, /registrationUrl must be an https/);
+    write("events/zz-test.md", event('surprise: "x"\n'));
+    assert.notEqual(runValidator(tmp).status, 0);
+    remove("events/zz-test.md");
+
+    write("events/notes.txt", "x");
+    assert.match(runValidator(tmp).out, /Only <slug>\.md files/);
+    remove("events");
+
+    write("sections.json", JSON.stringify({ version: 1, sections: [{ type: "events" }, { type: "events" }] }));
+    assert.match(runValidator(tmp).out, /only be listed once/);
+    write("sections.json", JSON.stringify({ version: 1, sections: [{ type: "events" }] }));
+    assert.equal(runValidator(tmp).status, 0, runValidator(tmp).out);
+    remove("sections.json");
+
+    write("leaderboard.json", JSON.stringify({ version: 1, boards: [{ id: "a", title: "A", period: "p", entries: [{ id: "x", name: "X", score: 1 }, { id: "x", name: "Y", score: 2 }] }] }));
+    assert.match(runValidator(tmp).out, /used twice/);
+    remove("leaderboard.json");
+
+    write("roadmap.json", JSON.stringify({ version: 1, mode: "road", name: "R", stops: [] }));
+    assert.match(runValidator(tmp).out, /exactly 5 stops/);
+    remove("roadmap.json");
+
+    fs.mkdirSync(path.join(tmp, "content", "events"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "content", "events", "zz-old.md"), event());
+    assert.match(runValidator(tmp).out, /content\/events\/ is no longer used/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a leaderboard-only change redeploys nothing; other section content redeploys its portal and the main site", () => {
+  const lb = ["content/verticals/competitive-programming/leaderboard.json"];
+  for (const app of ["main-portal", "cp-portal", "cms-studio"]) assert.equal(shouldDeployApp(app, lb).build, false, app);
+  const ev = ["content/verticals/competitive-programming/events/contest.md"];
+  assert.equal(shouldDeployApp("cp-portal", ev).build, true);
+  assert.equal(shouldDeployApp("main-portal", ev).build, true);
+  assert.equal(shouldDeployApp("ai-ml-portal", ev).build, false);
+  assert.equal(shouldDeployApp("cp-portal", [...lb, ...ev]).build, true);
+});
+
+test("ranking is competition style (1, 2, 2, 4)", () => {
+  const r = rankEntries([{ name: "b", score: 5 }, { name: "a", score: 9 }, { name: "c", score: 5 }, { name: "d", score: 1 }]);
+  assert.deepEqual(r.map((e) => `${e.name}${e.rank}`), ["a1", "b2", "c2", "d4"]);
+});
+
+test("extension rule: every section type is registered in the schema, the portal renderer and the CMS", () => {
+  const home = fs.readFileSync(path.join(repoRoot, "packages/scrapbook-ui/src/components/VerticalPortalHome.tsx"), "utf8");
+  const blocks = home.slice(home.indexOf("const blocks"));
+  for (const type of VERTICAL_SECTION_TYPES) {
+    assert.ok(SECTION_TYPES[type].label, type);
+    assert.ok(blocks.includes(type.includes("-") ? `'${type}'` : `${type}:`), `VerticalPortalHome has no renderer for "${type}"`);
+    assert.equal(validateSectionsConfig({ version: 1, sections: [{ type }] }).ok, true, type);
+  }
+  const cms = fs.readdirSync(path.join(repoRoot, "apps/cms-studio/src"), { recursive: true }).map(String).map((f) => f.replaceAll("\\", "/"))
+    // the Sections screen UI only (not its API, lib or tests)
+    .filter((f) => /sections/i.test(f) && /\.tsx?$/.test(f) && (f.startsWith("components/") || f.startsWith("app/admin/")));
+  assert.ok(cms.length > 0, "CMS Studio has no Sections screen");
+  const cmsText = cms.map((f) => fs.readFileSync(path.join(repoRoot, "apps/cms-studio/src", f), "utf8")).join("\n");
+  for (const type of Object.keys(SECTION_TYPES)) assert.ok(cmsText.includes(`"${type}"`) || cmsText.includes(`'${type}'`), `CMS Sections screen doesn't handle "${type}"`);
+});
+
+test("no sample content ships in the shared UI package", () => {
+  const src = path.join(repoRoot, "packages/scrapbook-ui/src");
+  const files = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => /\.(ts|tsx)$/.test(f));
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(src, f), "utf8");
+    assert.ok(!/pravatar\.cc|sampleProjects|example coder rankings/i.test(text), `${f} contains sample content`);
+  }
+  assert.ok(!fs.existsSync(path.join(src, "data")), "packages/scrapbook-ui/src/data must not come back");
+});

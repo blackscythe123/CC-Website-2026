@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import gsap from 'gsap';
+import SectionHeadingText from './SectionHeadingText';
 import {ArrowUpRight,ChevronLeft,ChevronRight,X} from 'lucide-react';
 import '../../styles/hackathon-calendar.css';
 export type HackathonCalendarEntry={id:string;title:string;date:string;url:string;source?:string};
@@ -10,7 +11,7 @@ const keyOf=(year:number,month:number,day:number)=>`${year}-${String(month+1).pa
 function MonthGrid({month,entries,selected,onSelect,passive=false}:{month:Date;entries:HackathonCalendarEntry[];selected:string|null;onSelect:(key:string)=>void;passive?:boolean}){
  const year=month.getFullYear(),m=month.getMonth(),offset=(new Date(year,m,1).getDay()+6)%7,days=new Date(year,m+1,0).getDate();
  const today=new Date(),todayKey=keyOf(today.getFullYear(),today.getMonth(),today.getDate());
- return <><div className="hc-page-brand" aria-hidden="true">— &nbsp; SSN Coding Club &nbsp; —</div><div className="hc-page-month">{monthName(month)}</div><div className="hc-weekdays" aria-hidden="true">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><span key={d}>{d}</span>)}</div><div className="hc-grid" role={passive?undefined:'group'} aria-label={passive?undefined:monthName(month)+' dates'}>{Array.from({length:42},(_,i)=>{
+ return <><div className="hc-paper-doodles" aria-hidden="true"><svg className="hc-doodle-star" viewBox="0 0 60 60"><path d="m30 5 5 17 19 1-15 11 5 19-15-11-16 10 6-18L5 22l19 1Z"/><path d="m49 7 5-5M56 17l4-1M40 4V0"/></svg><svg className="hc-doodle-spark" viewBox="0 0 50 50"><path d="M25 4v42M4 25h42M10 10l30 30M40 10 10 40"/></svg><svg className="hc-doodle-loop" viewBox="0 0 90 35"><path d="M3 26q14-24 29-11t-8 10q-9-10 18-12t37 7m-7-10 9 11-14 2"/></svg></div><div className="hc-page-brand" aria-hidden="true">— &nbsp; SSN Coding Club &nbsp; —</div><div className="hc-page-month">{monthName(month)}</div><div className="hc-weekdays" aria-hidden="true">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><span key={d}>{d}</span>)}</div><div className="hc-grid" role={passive?undefined:'group'} aria-label={passive?undefined:monthName(month)+' dates'}>{Array.from({length:42},(_,i)=>{
   const day=i-offset+1;if(day<1||day>days)return <span className="hc-blank" key={i}/>;
   const key=keyOf(year,m,day),items=entries.filter(e=>e.date===key),n=items.length;
   const contents=<><span className="hc-day-number">{day}</span>{n>0&&<span className="hc-day-events" aria-hidden="true"><span className="hc-dots">{Array.from({length:Math.min(3,n)},(_,j)=><i key={j}/>)}</span><b>{n}</b></span>}</>;
@@ -64,7 +65,7 @@ export default function HackathonCalendar({entries,title='HACKATHON CALENDAR'}:{
  useEffect(()=>{if(!selected)return;const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setSelected(null)};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape)},[selected]);
  const selectedLabel=selected?new Date(selected+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'';
  return <section ref={root} id="section-hackathon-calendar" className="hackathon-calendar" aria-label="Hackathon calendar">
- <header className="hc-heading"><p>ssn@codingclub:~$ <b>hackathons_</b></p><h2><em>//</em> {title}</h2><span>Find your next challenge. Pick a date to explore.</span></header>
+ <header className="hc-heading"><p>ssn@codingclub:~$ <b>hackathons_</b></p><h2><em>//</em> <SectionHeadingText text={title}/></h2><span>Find your next challenge. Pick a date to explore.</span></header>
  <div className="hc-layout">
  <div className="hc-object"><div className="hc-stand" data-calendar-piece aria-hidden="true"/><div className="hc-paper-stack" data-calendar-piece aria-hidden="true"/>
  <div ref={surface} className="hc-paper" data-calendar-piece onClickCapture={e=>{if(suppressClick.current){suppressClick.current=false;e.preventDefault();e.stopPropagation()}}} onKeyDown={e=>{if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}}}>

@@ -70,6 +70,10 @@ jobs:
         # Integration tests run the real API routes against an in-memory GitHub; no network or secrets.
         run: pnpm --filter cms-studio test
 
+      - name: "Run Shared UI Tests"
+        # Section mapping, portal tabs and the no-sample-data guard (packages/scrapbook-ui/tests).
+        run: pnpm --filter @coding-club/scrapbook-ui test
+
       - name: "Run Monorepo Build Smoke Test"
         run: pnpm run build
         env:

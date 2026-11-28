@@ -16,9 +16,10 @@ import type {Blog} from '@coding-club/scrapbook-ui';
 import type {ClubEvent,Project} from '@coding-club/scrapbook-ui/types';
 import type {Roadmap} from '@coding-club/content-schema/sections';
 import type {Team} from '../lib/sections';
+import {homePages} from '../lib/home-pages';
 /** Every section shows real CMS content; projects, events, people and roadmap are left out until there is some. */
 export default function ScrollHome({blogs,events,projects,teams,roadmap}:{blogs:Blog[];events:ClubEvent[];projects:Project[];teams:Team[];roadmap:Roadmap|null}){
- const ids=['home','about','verticals',...(projects.length?['projects']:[]),...(events.length?['events']:[]),'blogs',...(teams.length?['people']:[]),...(roadmap?['roadmap']:[]),'join'];
+ const ids=homePages({projects:projects.length>0,events:events.length>0,people:teams.length>0,roadmap:roadmap!==null}).map(([id])=>id);
  const reload=useRef<boolean|null>(null);
  useSectionEntrances();
  useEffect(()=>rememberVisibleSection(ids.map(id=>'section-'+id),'.ssn-global-navbar'),[ids.join()]);

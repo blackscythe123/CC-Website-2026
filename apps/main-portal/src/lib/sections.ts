@@ -43,6 +43,11 @@ export function getAllProjects(): Project[] {
   return loadAllProjects(resolveContentDir()).flatMap((p) => toProjects([p], label(p.scope), p.scope));
 }
 
+/** Which optional home sections have content (drives the home page and the site nav). */
+export function getHomeAvailability() {
+  return { projects: getAllProjects().length > 0, events: getAllEvents().length > 0, people: getPeopleTeams().length > 0, roadmap: getClubRoadmap() !== null };
+}
+
 /** The club roadmap (content/club/roadmap.json), or null when there is none. */
 export function getClubRoadmap(): Roadmap | null {
   return loadJsonSection<Roadmap>(resolveContentDir(), "club", "roadmap");

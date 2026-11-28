@@ -45,5 +45,28 @@
     ],
     "open-source": []
   },
-  "pending_requests": []
+  "pending_requests": [],
+  "section_editors": {
+    "full-stack": {
+      "projects": [
+        "isha666"
+      ],
+      "events": [
+        "isha666"
+      ],
+      "hall-of-fame": [
+        "isha666"
+      ],
+      "resources": [
+        "isha666"
+      ],
+      "leaderboard": [
+        "isha666"
+      ],
+      "roadmap": [
+        "isha666"
+      ]
+    }
+  },
+  "pr_heads": []
 }

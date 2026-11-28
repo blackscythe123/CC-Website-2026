@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,useId} from 'react';
 import gsap from 'gsap';
 import SectionHeadingText from './SectionHeadingText';
 import {ArrowUpRight,ChevronLeft,ChevronRight,X} from 'lucide-react';
@@ -15,11 +15,12 @@ function MonthGrid({month,entries,selected,onSelect,passive=false}:{month:Date;e
   const day=i-offset+1;if(day<1||day>days)return <span className="hc-blank" key={i}/>;
   const key=keyOf(year,m,day),items=entries.filter(e=>e.date===key),n=items.length;
   const contents=<><span className="hc-day-number">{day}</span>{n>0&&<span className="hc-day-events" aria-hidden="true"><span className="hc-dots">{Array.from({length:Math.min(3,n)},(_,j)=><i key={j}/>)}</span><b>{n}</b></span>}</>;
-  return passive?<span className={'hc-day '+(selected===key?'is-selected':'')} key={key}>{contents}</span>:<button type="button" key={key} className={'hc-day '+(selected===key?'is-selected':'')} aria-label={`${day} ${monthName(month)}, ${n} ${n===1?'hackathon':'hackathons'}`} aria-pressed={selected===key} aria-current={key===todayKey?'date':undefined} onClick={()=>onSelect(key)}>{contents}</button>;
+  return passive?<span className={'hc-day '+(n?'has-events ':'')+((i%7>=5)?'is-weekend ':'')+(key===todayKey?'is-today ':'')+(selected===key?'is-selected':'')} key={key}>{contents}</span>:<button type="button" key={key} className={'hc-day '+(n?'has-events ':'')+((i%7>=5)?'is-weekend ':'')+(key===todayKey?'is-today ':'')+(selected===key?'is-selected':'')} aria-label={`${day} ${monthName(month)}, ${n} ${n===1?'hackathon':'hackathons'}`} aria-pressed={selected===key} aria-current={key===todayKey?'date':undefined} onClick={()=>onSelect(key)}>{contents}</button>;
  })}</div></>;
 }
 /** Pure presentation: the caller supplies published dated links; no external feed is invented here. */
 export default function HackathonCalendar({entries,title='HACKATHON CALENDAR'}:{entries:HackathonCalendarEntry[];title?:string}){
+ const goldId=useId().replaceAll(':','');
  const suppressClick=useRef(false);
  const [base]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
  const [offset,setOffset]=useState(0),[selected,setSelected]=useState<string|null>(null),[turning,setTurning]=useState(false),[direction,setDirection]=useState(1);
@@ -69,11 +70,11 @@ export default function HackathonCalendar({entries,title='HACKATHON CALENDAR'}:{
  <div className="hc-layout">
  <div className="hc-object"><div className="hc-stand" data-calendar-piece aria-hidden="true"/><div className="hc-paper-stack" data-calendar-piece aria-hidden="true"/>
  <div ref={surface} className="hc-paper" data-calendar-piece onClickCapture={e=>{if(suppressClick.current){suppressClick.current=false;e.preventDefault();e.stopPropagation()}}} onKeyDown={e=>{if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}}}>
- <div className="hc-month-controls"><button aria-label="Previous calendar month" onClick={()=>turn(-1)} disabled={turning}><ChevronLeft/></button><button className="hc-today" onClick={()=>{if(turning)return;setOffset(0);monthOffset.current=0;setSelected(null)}} disabled={turning}>Today</button><button aria-label="Next calendar month" onClick={()=>turn(1)} disabled={turning}><ChevronRight/></button></div>
+ <span className="hc-month-tab" aria-hidden="true">{month.toLocaleDateString('en-GB',{month:'short'}).toUpperCase()}</span><div className="hc-month-controls"><button aria-label="Previous calendar month" onClick={()=>turn(-1)} disabled={turning}><ChevronLeft/></button><button className="hc-today" onClick={()=>{if(turning)return;setOffset(0);monthOffset.current=0;setSelected(null)}} disabled={turning}>Today</button><button aria-label="Next calendar month" onClick={()=>turn(1)} disabled={turning}><ChevronRight/></button></div>
  <div className="hc-page-under" inert={turning||undefined}><MonthGrid month={turning?next:month} entries={safeEntries} selected={selected} onSelect={setSelected}/></div>
  {turning&&<div ref={leaf} className="hc-turn-leaf" aria-hidden="true" inert>{Array.from({length:16},(_,i)=><div className="hc-curl-strip" key={i} style={{top:0,height:`${100/16}%`,transform:`translateY(${i*100}%)`}}><div className="hc-strip-front"><div className="hc-strip-print" style={{height:'1600%',top:`${-i*100}%`}}><MonthGrid month={month} entries={safeEntries} selected={selected} onSelect={()=>{}} passive/></div></div><div className="hc-strip-back"/></div>)}</div>}
  <div className="hc-page-foot"><span>● A dot marks a hackathon · the number shows how many</span><span className="hc-curl" aria-hidden="true"/></div>
- </div><div className="hc-rings" data-calendar-piece aria-hidden="true">{Array.from({length:4},(_,i)=><i key={i}/>)}</div>
+ </div><div className="hc-rings" data-calendar-piece aria-hidden="true">{Array.from({length:4},(_,i)=><span className="hc-gold-ring" key={i}><svg viewBox="0 0 60 100"><defs><linearGradient id={goldId+'-gold-'+i} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#7d541a"/><stop offset=".22" stopColor="#d0a34e"/><stop offset=".44" stopColor="#fff0b4"/><stop offset=".62" stopColor="#d9b164"/><stop offset=".82" stopColor="#a27329"/><stop offset="1" stopColor="#f0cf85"/></linearGradient></defs><ellipse cx="30" cy="79" rx="15" ry="10" fill="#c7b490"/><ellipse cx="30" cy="79" rx="10" ry="6" fill="#4a3c26"/><path d="M30 79C10 80 10 13 28 10C49 7 48 70 30 79" fill="none" stroke="#8a6229" strokeWidth="12"/><path d="M30 78C12 79 12 14 28 11C47 8 46 69 30 78" fill="none" stroke={'url(#'+goldId+'-gold-'+i+')'} strokeWidth="10"/><path d="M24 16C15 27 16 53 21 66" fill="none" stroke="#fff5cb" strokeOpacity=".75" strokeWidth="2" strokeLinecap="round"/></svg></span>)}</div>
  <p className="hc-gesture-hint">Lift the page up and over · swipe sideways on your trackpad · use the arrows</p><p className="hc-live-month" role="status" aria-live="polite">{monthName(month)}</p>
  </div>
  <aside className={'hc-link-panel '+(selected?'is-open':'')} data-calendar-piece aria-label="Hackathons on the selected date">

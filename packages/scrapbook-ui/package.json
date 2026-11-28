@@ -31,7 +31,8 @@
     "./VerticalArrivalBootstrap": "./src/components/VerticalArrivalBootstrap.tsx",
     "./navigation-lifecycle": "./src/components/navigation-lifecycle.ts",
     "./sections-view": "./src/sections-view.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./PlannedSectionPreview": "./src/components/PlannedSectionPreview.tsx"
   },
   "peerDependencies": {
     "next": "^16.4.4",

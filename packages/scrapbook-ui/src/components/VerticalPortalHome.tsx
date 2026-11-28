@@ -2,6 +2,8 @@
 import {useEffect,useLayoutEffect,useState,useRef} from 'react';
 import {consumeInitialReload,replaceNavigationUrl,rememberVisibleSection,reloadSection,finishSectionRestore} from './navigation-lifecycle';
 import dynamic from 'next/dynamic';
+import {localSectionPlan} from '../local-section-plan';
+import PlannedSectionPreview from './PlannedSectionPreview';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'));
 import ClubBroadcast,{type BroadcastItem} from './ClubBroadcast';
@@ -21,7 +23,8 @@ import type {Blog} from '../blog';
  */
 export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean}){
  const category=verticalCategories[slug];
- const tabs=portalTabs(slug,data.sections);
+ const displayedSections=localSectionPlan(slug,data.sections);
+ const tabs=portalTabs(slug,displayedSections);
  const first='section-'+tabs[0];
  const reload=useRef<boolean|null>(null);
  // isStickyArrival reads window/sessionStorage, so it is only read after mount (a lazy initialiser would differ between server and client).
@@ -38,15 +41,15 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   const stop=()=>{stopped=true};window.addEventListener('keydown',stop,{once:true});window.addEventListener('wheel',stop,{passive:true,once:true});window.addEventListener('pointerdown',stop,{once:true});window.addEventListener('touchstart',stop,{passive:true,once:true});
   return()=>{clearTimeout(finish);clearTimeout(settle);window.removeEventListener('keydown',stop);observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(replayFrame);window.removeEventListener('wheel',stop);window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop)};
  },[preview,slug,tabs.join()]);
- const title=(type:string)=>data.sections.find(s=>s.type===type)?.title;
+ const title=(type:string)=>displayedSections.find(s=>s.type===type)?.title;
  const projects=toProjects(data.projects,category,slug);
- const empty=(id:string,label:string,text:string)=><section id={'section-'+id} className="community-extra section-empty-panel" aria-label={`${category} ${label}`}><header className="extra-heading"><h2><em>//</em> {(title(id)||label).toUpperCase()}</h2></header><EmptyShelf text={text}/></section>;
+ const empty=(id:string,label:string,text:string)=>process.env.NODE_ENV==='development'?<PlannedSectionPreview type={id} title={title(id)} label={category}/>:<section id={'section-'+id} className="community-extra section-empty-panel" aria-label={`${category} ${label}`}><header className="extra-heading"><h2><em>//</em> {(title(id)||label).toUpperCase()}</h2></header><EmptyShelf text={text}/></section>;
  if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;
  const blocks:Record<string,()=>React.ReactNode>={
   projects:()=>projects.length?<section key="projects" id="section-projects" className="ssn-scroll-panel" aria-label={`${category} projects`}><div className="vertical-project-surface"><ProjectsIsolated projects={projects} heading={title('projects')?.toUpperCase()} settled={arrived}/></div></section>:<div key="projects">{empty('projects','projects','Projects from this vertical will appear here soon.')}</div>,
   events:()=>data.events.length?<section key="events" id="section-events" className="ssn-scroll-panel" aria-label={`${category} events`}><EventsBooks events={toEvents(data.events,category,slug)} heading={title('events')?.toUpperCase()}/></section>:<div key="events">{empty('events','events','No events scheduled yet. Check back soon.')}</div>,
   leaderboard:()=>liveLeaderboardUrl?<LiveLeaderboard key="leaderboard" url={liveLeaderboardUrl} initial={data.leaderboard} title={title('leaderboard')} label={category}/>:<CodingLeaderboard key="leaderboard" title={title('leaderboard')} label={category} boards={data.leaderboard?.boards||[]}/>,
-  'hall-of-fame':()=><HallOfFame key="hall-of-fame" title={title('hall-of-fame')} label={category} entries={toAchievements(data.hallOfFame)}/>,
+  'hall-of-fame':()=>process.env.NODE_ENV==='development'&&!data.hallOfFame.length?<PlannedSectionPreview key="hall-of-fame" type="hall-of-fame" title={title('hall-of-fame')} label={category}/>:<HallOfFame key="hall-of-fame" title={title('hall-of-fame')} label={category} entries={toAchievements(data.hallOfFame)}/>,
   resources:()=><ResourceRoom key="resources" title={title('resources')} vertical={category} blogs={blogs} links={data.resources}/>,
   roadmap:()=>data.roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label={`${category} learning roadmap`}><RoadmapJourney vertical={category} roadmap={data.roadmap} command={slug+'-roadmap_'}/></section>:<div key="roadmap">{empty('roadmap','roadmap','The learning roadmap is being written.')}</div>,
  };
@@ -54,6 +57,6 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   <VerticalArrival slug={slug}/>
   <section id="section-blogs" className="ssn-scroll-panel" aria-label={`${category} blogs`}><BlogsIsolated items={blogs}/></section>
   {(slug==='ai-ml'||slug==='cybersecurity')&&<ClubBroadcast items={broadcastItems}/>}
-  {data.sections.map(s=>blocks[s.type]?.())}
+  {displayedSections.map(s=>blocks[s.type]?.())}
  </div>;
 }

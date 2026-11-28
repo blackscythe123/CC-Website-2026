@@ -1,4 +1,5 @@
 'use client';
+import {localSectionPlan} from '../local-section-plan';
 import {replaceNavigationUrl} from './navigation-lifecycle';
 import {useEffect,useRef,useState,useMemo} from 'react';
 import {usePathname} from 'next/navigation';
@@ -9,7 +10,7 @@ const NO_LINKS:{href:string;label:string}[]=[];
 /** extraLinks: real pages beyond the home sections (e.g. /tracks), shown after the section tabs. */
 /** sections: the vertical's enabled CMS sections (content/verticals/<v>/sections.json), in order. */
 export default function VerticalNavbar({name,preview=false,slug,extraLinks=NO_LINKS,sections=NO_SECTIONS}:{name:string;preview?:boolean;slug?:string;extraLinks?:{href:string;label:string}[];sections?:{type:string;title?:string}[]}){
- const tabs=useMemo(()=>slug?portalTabs(slug,sections):['blogs'],[slug,sections]);
+ const tabs=useMemo(()=>slug?portalTabs(slug,localSectionPlan(slug,sections)):['blogs'],[slug,sections]);
  const [active,setActive]=useState(tabs[0]);
  const ref=useRef<HTMLElement>(null),path=usePathname();
  useEffect(()=>{const node=ref.current;if(!node)return;const update=()=>(preview?node.parentElement!:document.documentElement).style.setProperty('--site-nav-height',`${node.offsetHeight}px`);const observer=new ResizeObserver(update);observer.observe(node);update();return()=>observer.disconnect()},[preview]);

@@ -1,17 +1,16 @@
 'use client';
 import SectionHeadingText from './SectionHeadingText';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import gsap from 'gsap';
 import usePageScrub from './usePageScrub';
 import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Globe2,Heart,MousePointer2,PenTool,Search,Star,X,BrainCircuit,ShieldCheck,Palette,Laptop2,GitBranch,Glasses,Megaphone,Server,Users,Sticker,Trophy,Rocket} from 'lucide-react';
 import type {Blog} from '../blog';
 
 export default function NewspaperBlogs({blogs,title='FEATURED BLOGS'}:{blogs:Blog[];title?:string}){
- const [category,setCategory]=useState('All'),[spread,setSpread]=useState(0),[selected,setSelected]=useState<Blog|null>(null),[query,setQuery]=useState('');
+ const [category,setCategory]=useState('All'),[spread,setSpread]=useState(0),[query,setQuery]=useState('');
  const [pageSize,setPageSize]=useState(4);
  useEffect(()=>{const phone=window.matchMedia('(max-width:700px)'),tablet=window.matchMedia('(max-width:899px)');const update=()=>{setPageSize(tablet.matches?2:4);setSpread(0)};update();phone.addEventListener('change',update);tablet.addEventListener('change',update);return()=>{phone.removeEventListener('change',update);tablet.removeEventListener('change',update)}},[]);
  const swipeRef=useRef<HTMLDivElement>(null);
- const flipRef=useRef<HTMLDivElement>(null),paperRef=useRef<HTMLDivElement>(null),detailRef=useRef<HTMLDivElement>(null);
+ const flipRef=useRef<HTMLDivElement>(null),paperRef=useRef<HTMLDivElement>(null);
  const categories=useMemo(()=>['All',...Array.from(new Set(blogs.map(b=>b.category)))],[blogs]);
  const filtered=useMemo(()=>blogs.filter(b=>(category==='All'||b.category===category)&&(b.title+' '+b.category+' '+b.excerpt+' '+b.author).toLowerCase().includes(query.toLowerCase())),[blogs,query,category]);
  const count=Math.max(1,Math.ceil(filtered.length/pageSize));
@@ -19,11 +18,9 @@ export default function NewspaperBlogs({blogs,title='FEATURED BLOGS'}:{blogs:Blo
  const items=filtered.slice(current*pageSize,current*pageSize+pageSize);
  const split=Math.ceil(pageSize/2);
  const pages=[items.slice(0,split),items.slice(split,pageSize)];
- useEffect(()=>{const root=swipeRef.current?.getRootNode();const section=root instanceof ShadowRoot?root.host.closest<HTMLElement>('.ssn-scroll-panel'):swipeRef.current?.closest<HTMLElement>('.ssn-scroll-panel');if(!section||!selected)return;section.dataset.dialogOpen='true';return()=>{delete section.dataset.dialogOpen}},[selected]);
  const [turnBase,setTurnBase]=useState(0);
- const {turn,go}=usePageScrub({surface:swipeRef,sheet:flipRef,count,enabled:!selected,initial:current,resetKey:category+'|'+query,onIndex:setSpread,onBase:setTurnBase,horizontalOnly:true,paperCurl:true});
- useEffect(()=>{if(!selected||!detailRef.current)return;gsap.fromTo(detailRef.current,{opacity:0,y:24,scale:.965},{opacity:1,y:0,scale:1,duration:.45,ease:'power3.out'})},[selected]);
- useEffect(()=>{function key(e:KeyboardEvent){const target=e.composedPath()[0];if(target instanceof HTMLElement&&target.matches('input,textarea,select'))return;const rect=paperRef.current?.getBoundingClientRect();if(!selected&&(!rect||rect.bottom<0||rect.top>window.innerHeight||document.querySelector('.book-overlay')))return;if(e.key==='Escape')setSelected(null);if(e.key==='ArrowRight'&&!selected)turn(1);if(e.key==='ArrowLeft'&&!selected)turn(-1)}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[selected,current,count]);
+ const {turn,go}=usePageScrub({surface:swipeRef,sheet:flipRef,count,enabled:true,initial:current,resetKey:category+'|'+query,onIndex:setSpread,onBase:setTurnBase,horizontalOnly:true,paperCurl:true});
+ useEffect(()=>{function key(e:KeyboardEvent){const target=e.composedPath()[0];if(target instanceof HTMLElement&&target.matches('input,textarea,select'))return;const rect=paperRef.current?.getBoundingClientRect();if(!rect||rect.bottom<0||rect.top>window.innerHeight||document.querySelector('.book-overlay'))return;if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[current,count]);
  return <div className="site-shell">
  
  <main className="board" id="top" ref={swipeRef}>
@@ -35,7 +32,7 @@ export default function NewspaperBlogs({blogs,title='FEATURED BLOGS'}:{blogs:Blo
  <div className="newspaper" ref={paperRef}>
  <div className="paper-header"><div className="masthead"><h2 className="type-reveal">THE SSN CHRONICLE</h2><p>Ideas. People. Projects. Perspectives.</p></div><div className="volume">VOL. {String(current+1).padStart(2,'0')} / {String(count).padStart(2,'0')}<br/>SSN CODING CLUB</div></div>
  <div className="paper-rule"/><div className="newspaper-deck"><span>INDEPENDENT STUDENT JOURNALISM · IDEAS THAT SHAPE WHAT WE BUILD</span><span>ISSUE {String(current+1).padStart(2,'0')} · THE COMMUNITY EDITION</span></div>
- <div className="spread"><div className="paper-page left-page"><div className="page-label">CAMPUS EDITION · FEATURES & TECHNOLOGY</div>{pages[0].map((b,i)=><Article key={b.id} blog={b} onClick={()=>setSelected(b)} index={i}/>)}{pages[0].length===0&&<div className="empty-page">{blogs.length===0?'No stories have been published yet. Fresh pages are on the way.':'No stories found. Try another search.'}</div>}</div><div className="gutter"/><div className="paper-page right-page"><div className="page-label">THE EDITORIAL DESK · PEOPLE & PERSPECTIVES</div>{pages[1].map((b,i)=><Article key={b.id} blog={b} onClick={()=>setSelected(b)} index={i}/>)}{pages[1].length===0&&<div className="empty-page">More stories coming soon.</div>}</div></div>
+ <div className="spread"><div className="paper-page left-page"><div className="page-label">CAMPUS EDITION · FEATURES & TECHNOLOGY</div>{pages[0].map((b,i)=><Article key={b.id} blog={b} onClick={()=>{if(b.href)window.location.assign(b.href)}} index={i}/>)}{pages[0].length===0&&<div className="empty-page">{blogs.length===0?'No stories have been published yet. Fresh pages are on the way.':'No stories found. Try another search.'}</div>}</div><div className="gutter"/><div className="paper-page right-page"><div className="page-label">THE EDITORIAL DESK · PEOPLE & PERSPECTIVES</div>{pages[1].map((b,i)=><Article key={b.id} blog={b} onClick={()=>{if(b.href)window.location.assign(b.href)}} index={i}/>)}{pages[1].length===0&&<div className="empty-page">More stories coming soon.</div>}</div></div>
  <div className="paper-bottom"><span>THE SSN CHRONICLE · COMMUNITY EDITION</span><span>{current*pageSize+1}—{Math.min(filtered.length,(current+1)*pageSize)} / {filtered.length}</span></div>
  <div ref={flipRef} className="flip-sheet" aria-hidden="true" inert><div className="flip-front"><TurnFace blogs={filtered.slice(turnBase*pageSize,turnBase*pageSize+pageSize)} index={turnBase} count={count} total={filtered.length} pageSize={pageSize}/></div><div className="flip-back"><TurnFace blogs={[]} index={turnBase} count={count} total={filtered.length} pageSize={pageSize}/></div></div>
  <button className="page-corner page-corner-left" onClick={()=>turn(-1)} disabled={current===0} aria-label="Turn to previous newspaper spread"><ChevronLeft/><span>PREV</span></button>
@@ -47,7 +44,6 @@ export default function NewspaperBlogs({blogs,title='FEATURED BLOGS'}:{blogs:Blo
  </section>
  
  </main>
- {selected&&<div className="reader-overlay" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null)}}><section className="reader" ref={detailRef} role="dialog" aria-modal="true" aria-label={selected.title}><button className="reader-close" onClick={()=>setSelected(null)} aria-label="Close article"><X size={24}/></button><div className="reader-label" style={{background:selected.accent}}>{selected.category} / THE SSN CHRONICLE</div><div className="reader-layout"><div className="reader-main"><h2 className="type-reveal" key={selected.id}>{selected.title}</h2><p className="reader-byline">BY {selected.author.toUpperCase()} · {selected.date.toUpperCase()} · {selected.readTime.toUpperCase()} READ</p><p className="reader-lead">{selected.excerpt}</p>{selected.content.map((paragraph,i)=><p key={i}>{paragraph}</p>)}{selected.href&&<p><a href={selected.href} target="_top">Read the full article ↗</a></p>}<div className="reader-end">✳ END OF STORY ✳</div></div><aside className="reader-aside"><img src={selected.image} alt={selected.imageAlt}/><div className="reader-sticky" style={{background:selected.accent}}>keep reading.<br/>keep building. ↗</div></aside></div><div className="reader-bottom"><span>THE SSN CHRONICLE</span><button onClick={()=>setSelected(null)}><ArrowLeft size={17}/> BACK TO NEWSPAPER</button></div></section></div>}
  </div>
 }
 const articleDoodles:Record<string,typeof Code2>={'AI / ML':BrainCircuit,'Cybersecurity':ShieldCheck,'Design':Palette,'Full Stack':Laptop2,'Open Source':GitBranch,'AR / VR':Glasses,'PR':Megaphone,'CP':Trophy,'SSN Hacks':Rocket};

@@ -15,23 +15,23 @@ const ALL: [id: string, label: string, optional?: keyof HomeAvailability][] = [
 ];
 
 export function homePages(available: HomeAvailability): [id: string, label: string][] {
-  return ALL.filter(([, , opt]) => !opt || available[opt]).map(([id, label]) => [id, label]);
+  return ALL.filter(([, , opt]) => !opt || available[opt] || (process.env.NODE_ENV==='development'&&(opt==='projects'||opt==='events'))).map(([id, label]) => [id, label]);
 }
 
 // Terminal commands offered by the landing page. Optional ones only exist when their section does.
 const COMMANDS: [command: string, description: string, color: string, optional?: keyof HomeAvailability][] = [
+  ["about", "know more about us", "#74468b"],
   ["verticals", "explore our verticals", "#ef2d86"],
+  ["projects", "check out our projects", "#13866d", "projects"],
   ["events", "view upcoming events", "#f07939", "events"],
   ["blogs", "read our latest blogs", "#d1a22e"],
-  ["projects", "check out our projects", "#13866d", "projects"],
   ["people", "meet the team", "#5847bd", "people"],
   ["roadmap", "our club journey", "#8877a0", "roadmap"],
   ["join", "find your people", "#13866d"],
-  ["about", "know more about us", "#74468b"],
 ];
 
 export function landingCommands(available: HomeAvailability): [command: string, description: string, color: string][] {
-  return COMMANDS.filter(([, , , opt]) => !opt || available[opt]).map(([c, d, col]) => [c, d, col]);
+  return COMMANDS.filter(([, , , opt]) => !opt || available[opt] || (process.env.NODE_ENV==='development'&&(opt==='projects'||opt==='events'))).map(([c, d, col]) => [c, d, col]);
 }
 
 // Commands that are also real pages; everything else only exists as a section of the home page.

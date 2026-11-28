@@ -62,6 +62,11 @@ const cmsApprovedRegex = new RegExp(
 const cmsSelfPublishedRegex = new RegExp(
   `^Self-published-by: @(${GH_USER}) <\\1@users\\.noreply\\.github\\.com> \\((superadmin|vertical_head)\\)$`
 );
+// A portal-section change (events, projects, leaderboard, people, ...) published from the CMS Sections screen
+// by someone allowed to edit that section (docs/designs/vertical-sections.md).
+const cmsSectionEditedRegex = new RegExp(
+  `^Section-edited-by: @(${GH_USER}) <\\1@users\\.noreply\\.github\\.com> \\((superadmin|vertical_head|pr_head|editor)\\)$`
+);
 // Studio squash subjects: feat (publish/edit/track), chore (unpublish, remove track) — see buildMergeSubject.
 const cmsSubjectRegex = /^(?:feat|chore)\([a-z0-9-]+\):\s+.+\s\(#\d+\)$/;
 const trailerLikeRegex = /^[A-Za-z][A-Za-z-]*-by:/i;
@@ -74,7 +79,7 @@ function validateTrailer(line) {
     fail(`AI assistants cannot be credited in commit trailers (${aiHit}). Only real human collaborators are permitted.`, `Invalid line: "${line}"`);
   }
 
-  if (cmsAuthoredRegex.test(line) || cmsApprovedRegex.test(line) || cmsSelfPublishedRegex.test(line)) {
+  if (cmsAuthoredRegex.test(line) || cmsApprovedRegex.test(line) || cmsSelfPublishedRegex.test(line) || cmsSectionEditedRegex.test(line)) {
     return "cms";
   }
 
@@ -159,19 +164,23 @@ function checkMessage(rawMsg, { hookMode = false, isMerge = false } = {}) {
   let cmsAuthored = 0;
   let cmsApproved = 0;
   let cmsSelfPublished = 0;
+  let cmsSectionEdited = 0;
   for (const line of bodyLines) {
     const kind = validateTrailer(line);
     if (kind === "coauthor") coAuthorCount++;
     else if (cmsAuthoredRegex.test(line)) cmsAuthored++;
     else if (cmsApprovedRegex.test(line)) cmsApproved++;
     else if (cmsSelfPublishedRegex.test(line)) cmsSelfPublished++;
+    else if (cmsSectionEditedRegex.test(line)) cmsSectionEdited++;
   }
 
-  // A CMS Studio squash merge carries exactly one Authored-by and exactly one Approved-by OR Self-published-by.
-  const isCmsMerge = cmsAuthored === 1 && cmsApproved + cmsSelfPublished === 1 && cmsSubjectRegex.test(firstLine);
-  if (!isCmsMerge && cmsAuthored + cmsApproved + cmsSelfPublished > 0) {
+  // A CMS Studio squash merge carries exactly one Authored-by and exactly one of Approved-by,
+  // Self-published-by or Section-edited-by.
+  const isCmsMerge =
+    cmsAuthored === 1 && cmsApproved + cmsSelfPublished + cmsSectionEdited === 1 && cmsSubjectRegex.test(firstLine);
+  if (!isCmsMerge && cmsAuthored + cmsApproved + cmsSelfPublished + cmsSectionEdited > 0) {
     fail(
-      "CMS Studio trailers must come as a set: one Authored-by plus exactly one Approved-by or Self-published-by, on a Studio merge subject.",
+      "CMS Studio trailers must come as a set: one Authored-by plus exactly one Approved-by, Self-published-by or Section-edited-by, on a Studio merge subject.",
       `Message: "${firstLine}"`
     );
   }

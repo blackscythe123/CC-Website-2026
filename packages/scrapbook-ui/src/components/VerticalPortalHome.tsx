@@ -7,6 +7,7 @@ import PlannedSectionPreview from './PlannedSectionPreview';
 import HackathonCalendar from './HackathonCalendar';
 import FindYourPeople from './FindYourPeople';
 import SeniorTapes from './SeniorTapes';
+import '../../styles/new-section-layout.css';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'));
 import ClubBroadcast,{type BroadcastItem} from './ClubBroadcast';

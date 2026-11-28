@@ -1,29 +1,27 @@
 'use client';
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
 import gsap from 'gsap';
-import PeopleScene,{type TeamPose} from './PeopleScene';
 import {ArrowUpRight} from 'lucide-react';
 import SectionHeadingText from './SectionHeadingText';
 import '../../styles/find-your-people.css';
 
 const people=[{shirt:'#bc6388',skin:'#bd805e',hair:'#332820',style:'woman curls',label:'The idea person'},{shirt:'#8da684',skin:'#efd0a4',hair:'#825437',style:'man glasses',label:'The builder'},{shirt:'#dfb453',skin:'#9b6448',hair:'#282524',style:'woman ponytail',label:'The connector'},{shirt:'#a79abf',skin:'#dba783',hair:'#3a2826',style:'man curly',label:'The designer'},{shirt:'#6c9b9b',skin:'#f1cfb0',hair:'#71503c',style:'woman bob',label:'The problem solver'}];
 export default function FindYourPeople(){
- const pose=useRef<TeamPose>({progress:[0,0,0,0,0],arrival:-1,talking:false,wave:-1});
  const root=useRef<HTMLElement>(null);const [waving,setWaving]=useState<number|null>(null);
- useEffect(()=>{pose.current.wave=waving??-1;if(waving===null)return;const timer=setTimeout(()=>setWaving(null),1600);return()=>clearTimeout(timer)},[waving]);
+ useEffect(()=>{if(waving===null)return;const timer=setTimeout(()=>setWaving(null),1600);return()=>clearTimeout(timer)},[waving]);
  useLayoutEffect(()=>{
   const section=root.current;if(!section)return;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const figures=Array.from(section.querySelectorAll<HTMLElement>('.fyp-person'));
   const bubble=section.querySelector<HTMLElement>('.fyp-bubble'),cast=section.querySelector<HTMLElement>('.fyp-cast');let frame=0;
   const clock={value:0};let sequence:gsap.core.Tween|null=null,started=false;
   const clamp=gsap.utils.clamp(0,1);
-  const reset=()=>{sequence?.kill();sequence=null;clock.value=0;started=false;pose.current.talking=false;pose.current.arrival=-1;section.classList.remove('is-chatting');figures.forEach(f=>f.classList.remove('is-arriving'));};
+  const reset=()=>{sequence?.kill();sequence=null;clock.value=0;started=false;section.classList.remove('is-together');figures.forEach(f=>f.classList.remove('is-arriving'));};
   const update=()=>{frame=0;const box=section.getBoundingClientRect(),h=innerHeight,team=cast?.getBoundingClientRect();
    const entry=clamp((h*.95-box.top)/(h*.55)),exit=clamp((box.bottom-h*.15)/(h*.4));
-   if(!reduced&&!started&&team&&team.top<h*.92&&team.bottom>h*.25){started=true;sequence=gsap.to(clock,{value:people.length,duration:people.length*.88,ease:'none',onUpdate:schedule,onComplete:()=>{pose.current.talking=true;section.classList.add('is-chatting');schedule()}});}
+   if(!reduced&&!started&&team&&team.top<h*.92&&team.bottom>h*.25){started=true;sequence=gsap.to(clock,{value:people.length,duration:people.length*.88,ease:'none',onUpdate:schedule,onComplete:()=>{section.classList.add('is-together');schedule()}});}
    if(started&&(box.bottom<0||box.top>h)){reset();}
    const visibility=reduced?1:Math.min(entry,exit);
-   pose.current.arrival=-1;figures.forEach((figure,i)=>{const local=reduced?1:clock.value-i,p=clamp(local/.32),ease=1-Math.pow(1-p,3);pose.current.progress[i]=ease*visibility;if(local>.35&&local<.95&&visibility>.8)pose.current.arrival=i;gsap.set(figure,{y:(1-ease*visibility)*100,opacity:p*visibility,scale:.65+ease*.35,rotation:(i%2?9:-9)*(1-ease)});figure.style.setProperty('--reach',String(clamp((local-.25)/.25)*visibility));figure.classList.toggle('is-arriving',!reduced&&local>.35&&local<.95&&visibility>.8);});
+   figures.forEach((figure,i)=>{const local=reduced?1:clock.value-i,p=clamp(local/.32),ease=1-Math.pow(1-p,3);gsap.set(figure,{y:(1-ease*visibility)*100,opacity:p*visibility,scale:.65+ease*.35,rotation:(i%2?9:-9)*(1-ease)});figure.style.setProperty('--reach',String(clamp((local-.25)/.25)*visibility));figure.classList.toggle('is-arriving',!reduced&&local>.35&&local<.95&&visibility>.8);});
    const b=visibility;if(bubble)gsap.set(bubble,{opacity:b,y:(1-b)*25,scale:.95+b*.05});
   };
   function schedule(){if(!frame)frame=requestAnimationFrame(update)}
@@ -36,9 +34,9 @@ export default function FindYourPeople(){
   <div className="fyp-scene">
    <div className="fyp-bubble"><span className="fyp-kicker">ONE IDEA. YOUR KIND OF PEOPLE.</span><h3>Better together.<br/><i>Build something great.</i></h3><p>A teammate, a fresh perspective, your next big collaboration. Start a conversation on Collabicx.</p><a href="https://collabicx.vercel.app/" target="_blank" rel="noopener noreferrer">Find teammates on Collabicx <ArrowUpRight size={22}/></a><small>collabicx.vercel.app · opens in a new tab</small></div>
    <span className="fyp-spark fyp-spark-one" aria-hidden="true">✳</span><span className="fyp-spark fyp-spark-two" aria-hidden="true">✧</span>
-   <div className="fyp-cast fyp-cast-3d" aria-label="Your future team"><PeopleScene pose={pose}/>
+   <div className="fyp-cast" aria-label="Your future team">
     {people.map((person,i)=><button type="button" key={person.label} className={'fyp-person '+person.style+' '+(waving===i?'is-waving':'')} style={{'--shirt':person.shirt,'--skin':person.skin,'--hair':person.hair,'--index':i} as CSSProperties} aria-label={`${person.label}: say hello`} onClick={()=>setWaving(waving===i?null:i)}>
-     <span className="fyp-hello">Hey, teammate!</span><span className="fyp-chat" aria-hidden="true">{["What if…","Let’s build it.","I have an idea!","Count me in.","Together?"][i]}</span>
+     <span className="fyp-figure" aria-hidden="true"><span className="fyp-hair-back"/><span className="fyp-head"><span className="fyp-hair"/><span className="fyp-ear left"/><span className="fyp-ear right"/><span className="fyp-face"><span className="fyp-eye left"/><span className="fyp-eye right"/><span className="fyp-glasses"><i/><i/></span><span className="fyp-nose"/><span className="fyp-smile"/></span></span><span className="fyp-neck"/><span className="fyp-body"><span className="fyp-shirt-mark">{['✳','⌘','↗','✧','&'][i]}</span></span><span className="fyp-arm left"><span/></span><span className="fyp-arm right"><span/></span><span className="fyp-waist"/><span className="fyp-leg left"/><span className="fyp-leg right"/><span className="fyp-shoe left"/><span className="fyp-shoe right"/></span><span className="fyp-shadow"/><span className="fyp-hello">Hey, teammate!</span><span className="fyp-chat" aria-hidden="true">{["What if…","Let’s build it.","I have an idea!","Count me in.","Together?"][i]}</span>
     </button>)}
    </div><p className="fyp-caption">Different skills. Shared curiosity. <span>One great team.</span><small>Tap someone to say hello ↗</small></p>
   </div>

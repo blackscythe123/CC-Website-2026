@@ -14,7 +14,7 @@ export default function SiteNavbar({available}:{available:HomeAvailability}){
   return()=>observer.disconnect();
  },[]);
  useEffect(()=>{
-  if(path!=='/'){setActive(path.split('/')[1]||'home');return;}
+  if(path!=='/'){const seg=path.split('/')[1]||'home';setActive(seg==='blog'?'blogs':seg);return;}
   let frame=0;
   const update=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
    const nav=document.querySelector<HTMLElement>('.ssn-global-navbar');

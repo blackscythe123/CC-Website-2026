@@ -230,6 +230,11 @@ describe("CSRF guard for cookie sessions", () => {
     expect(getSessionToken(req("PATCH", { "content-type": "application/json" }))).toBeNull();
     expect(getSessionToken(req("DELETE", { "content-type": "application/json", "sec-fetch-site": "same-site" }))).toBeNull();
   });
+  it("a proxy's comma-separated x-forwarded-host still matches the Origin (first entry is the client-facing host)", () => {
+    const h = { origin: "https://studio.example", "content-type": "application/json", "x-forwarded-host": "studio.example, internal.vercel.app" };
+    expect(getSessionToken(req("POST", h))).toBe("gho_test");
+    expect(getSessionToken(req("POST", { ...h, origin: "https://evil.example" }))).toBeNull();
+  });
   it("still accepts explicit Bearer tokens (never sent automatically by browsers)", () => {
     const r = new NextRequest("https://studio.example/api/roles", { method: "POST", headers: { authorization: "Bearer gho_x" } });
     expect(getSessionToken(r)).toBe("gho_x");

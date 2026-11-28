@@ -11,9 +11,16 @@ import '@coding-club/scrapbook-ui/vertical-portal.css';
 import './verticals-interaction.css';
 import './about-letter.css';
 
+import {siteUrl} from '../lib/site';
+
+const description = 'A community for curious minds who build.';
+
 export const metadata: Metadata = {
-  title: 'SSN Coding Club | Build. Learn. Repeat.',
-  description: 'A community for curious minds who build.',
+  metadataBase: new URL(siteUrl()),
+  title: { default: 'SSN Coding Club', template: '%s | SSN Coding Club' },
+  description,
+  openGraph: { siteName: 'SSN Coding Club', type: 'website', title: 'SSN Coding Club', description },
+  twitter: { card: 'summary_large_image', title: 'SSN Coding Club', description },
 };
 
 export default function RootLayout({

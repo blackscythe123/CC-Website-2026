@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { Octokit } from "@octokit/rest";
 import { VERTICAL_SECTION_TYPES } from "@coding-club/content-schema/sections";
+import { OWNER, REPO, MAIN_BRANCH, FULL_NAME } from "@/lib/repo";
 
 export interface RoleRequest {
   id: string;
@@ -70,6 +71,8 @@ function getCodeownersPath(): string {
 let inMemoryRoles: ClubRoles | null = null;
 let lastRolesFetchTime = 0;
 const CACHE_TTL_MS = 5000; // 5-second short cache to prevent GitHub rate limits while staying real-time
+/** How long the last good in-memory roles may be served when GitHub can't be reached; then fail instead of guessing. */
+export const MAX_STALE_ROLES_MS = 10 * 60 * 1000;
 
 export function getCachedRoles(): ClubRoles | null {
   return inMemoryRoles;
@@ -150,7 +153,7 @@ export class RolesConflictError extends Error {
 }
 
 const ROLES_CONTENTS_URL =
-  "https://api.github.com/repos/blackscythe123/CC-Website-2026/contents/content/club/roles.json?ref=main";
+  `https://api.github.com/repos/${FULL_NAME}/contents/content/club/roles.json?ref=${MAIN_BRANCH}`;
 
 /**
  * Live read of roles.json on main via the Contents API, returning the blob sha too.
@@ -209,11 +212,14 @@ export async function getLiveClubRoles(forceFresh = false, opts: { token?: strin
   if (forceFresh) {
     throw new RolesUnavailableError("Couldn't read the latest roles from GitHub. Please try again in a minute.");
   }
-  if (inMemoryRoles) return inMemoryRoles;
+  if (inMemoryRoles && now - lastRolesFetchTime < MAX_STALE_ROLES_MS) return inMemoryRoles;
+  if (inMemoryRoles) {
+    throw new RolesUnavailableError("Couldn't read the latest roles from GitHub, and the last copy is too old to trust. Please try again in a minute.");
+  }
 
   try {
     const rawRes = await fetch(
-      "https://raw.githubusercontent.com/blackscythe123/CC-Website-2026/main/content/club/roles.json",
+      `https://raw.githubusercontent.com/${FULL_NAME}/${MAIN_BRANCH}/content/club/roles.json`,
       { cache: "no-store", headers: { "User-Agent": "coding-club-cms-studio" } }
     );
     if (rawRes.ok) return normalizeClubRoles(await rawRes.json());
@@ -585,6 +591,34 @@ export function removeRole(
   return updated;
 }
 
+/**
+ * .github/CODEOWNERS from roles.json. GitHub uses the LAST matching line, so every vertical line repeats the
+ * Superadmins (full access everywhere) before that vertical's Head and Deputies. Logins are de-duplicated.
+ */
+export function buildCodeowners(roles: ClubRoles): string {
+  const supers = roles.superadmins.length > 0 ? roles.superadmins : ["blackscythe123"];
+  const owners = (list: string[]) => {
+    const seen = new Set<string>();
+    return list.filter((u) => !seen.has(u.toLowerCase()) && seen.add(u.toLowerCase())).map((u) => `@${u}`).join(" ");
+  };
+  let out = `# SSN Coding Club CMS - Code Owners & Editorial Approval Mapping
+# Auto-generated from content/club/roles.json
+
+`;
+  out += `* ${owners(supers)}
+
+`;
+  out += `# Announcements & Club Core
+content/club/** ${owners(supers)}
+
+`;
+  for (const vertical of ALL_VERTICAL_SLUGS) {
+    out += `content/verticals/${vertical}/** ${owners([...supers, ...(roles.vertical_heads[vertical] || []), ...(roles.deputies[vertical] || [])])}
+`;
+  }
+  return out;
+}
+
 export async function writeRolesAndSyncCodeowners(
   roles: ClubRoles,
   githubToken?: string,
@@ -595,25 +629,7 @@ export async function writeRolesAndSyncCodeowners(
   roles = pruneSectionEditors(roles);
   const rolesJsonContent = JSON.stringify(roles, null, 2);
 
-  // Generate .github/CODEOWNERS (include all superadmins)
-  const allSuperowners =
-    roles.superadmins.length > 0
-      ? roles.superadmins.map((s) => `@${s}`).join(" ")
-      : "@blackscythe123";
-  let codeownersContent = `# SSN Coding Club CMS - Code Owners & Editorial Approval Mapping\n# Auto-generated from content/club/roles.json\n\n`;
-  codeownersContent += `* ${allSuperowners}\n\n`;
-  codeownersContent += `# Announcements & Club Core\ncontent/club/** ${allSuperowners}\n\n`;
-
-  for (const vertical of ALL_VERTICAL_SLUGS) {
-    const heads = roles.vertical_heads[vertical] || [];
-    const deps = roles.deputies[vertical] || [];
-    const allApprovers = [...heads, ...deps];
-    const reviewers =
-      allApprovers.length > 0
-        ? allApprovers.map((h) => `@${h}`).join(" ")
-        : allSuperowners;
-    codeownersContent += `content/verticals/${vertical}/** ${reviewers}\n`;
-  }
+  const codeownersContent = buildCodeowners(roles);
 
   const activeToken = process.env.GITHUB_ADMIN_TOKEN || githubToken;
 
@@ -637,8 +653,8 @@ export async function writeRolesAndSyncCodeowners(
   if (activeToken) {
     try {
       const octokit = new Octokit({ auth: activeToken });
-      const owner = "blackscythe123";
-      const repo = "CC-Website-2026";
+      const owner = OWNER;
+      const repo = REPO;
 
       const commitAuthor = authorAttestation
         ? { name: authorAttestation.name, email: authorAttestation.email }
@@ -716,7 +732,21 @@ export async function writeRolesAndSyncCodeowners(
         } catch (refErr) {
           const status = (refErr as { status?: number }).status;
           if (status === 422 || status === 409) {
-            throw new RolesConflictError("Roles were changed by someone else just now. Refresh the page and try again.");
+            // 422 is also how GitHub reports a ruleset / branch-protection refusal. Only call it a conflict if main moved.
+            let mainMoved = false;
+            try {
+              const { data: nowRef } = await octokit.git.getRef({ owner, repo, ref: "heads/main" });
+              mainMoved = nowRef.object.sha !== latestCommitSha;
+            } catch {
+              mainMoved = false;
+            }
+            if (mainMoved) {
+              throw new RolesConflictError("Roles were changed by someone else just now. Refresh the page and try again.");
+            }
+            const detail = refErr instanceof Error ? refErr.message : "update refused";
+            const refused = new Error(`GitHub refused the update to main: ${detail}`) as Error & { status?: number };
+            refused.status = status;
+            throw refused;
           }
           throw refErr;
         }

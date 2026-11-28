@@ -46,7 +46,18 @@ const GLOBAL_IGNORE_PATTERNS = [
 ];
 
 // Files that affect every app.
-const ROOT_CONFIGS = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json"];
+export const ROOT_CONFIGS = [
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "tsconfig.json",
+  "tsconfig.base.json",
+  "eslint.config.mjs",
+  ".npmrc",
+  ".nvmrc",
+  // Repo and CMS URL are baked into every app (uploads rewrites, /admin redirects, the Studio).
+  "content/club/site.json",
+];
 
 function readJson(file) {
   try {

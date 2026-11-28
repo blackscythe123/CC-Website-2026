@@ -7,9 +7,8 @@
  */
 import crypto from "node:crypto";
 
-export const OWNER = "blackscythe123";
-export const REPO = "CC-Website-2026";
-export const FULL_NAME = `${OWNER}/${REPO}`;
+import { OWNER, REPO, FULL_NAME } from "../lib/repo";
+export { OWNER, REPO, FULL_NAME };
 
 type Tree = Map<string, string>; // path -> blob sha
 

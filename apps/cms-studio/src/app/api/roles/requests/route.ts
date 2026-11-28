@@ -14,9 +14,8 @@ import {
   ALL_VERTICAL_SLUGS,
 } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
+import { OWNER as REPO_OWNER, REPO as REPO_NAME } from "@/lib/repo";
 
-const REPO_OWNER = "blackscythe123";
-const REPO_NAME = "CC-Website-2026";
 const LABEL_ROLE_APPLICATION = "role-application";
 
 interface GitHubIssueItem {
@@ -46,7 +45,8 @@ function parseRoleRequestIssue(issue: GitHubIssueItem): RoleRequest {
     note?: string;
   } = {};
 
-  const jsonMatch = body.match(/```json:metadata\s*([\s\S]*?)\s*```/);
+  // The Studio writes its own block last (after the free-text note), so the last block is the Studio's.
+  const jsonMatch = [...body.matchAll(/```json:metadata\s*([\s\S]*?)\s*```/g)].pop();
   if (jsonMatch) {
     try {
       metadata = JSON.parse(jsonMatch[1]);
@@ -191,8 +191,18 @@ export async function POST(request: NextRequest) {
     }
 
     const userData = await userRes.json();
-    const body = await request.json();
+    let body: Record<string, any>;
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      body = parsed;
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
     const { vertical, requestedRole, note } = body;
+    if (typeof vertical !== "string" || typeof requestedRole !== "string" || (note !== undefined && note !== null && typeof note !== "string")) {
+      return NextResponse.json({ error: "vertical, requestedRole and note must be text." }, { status: 400 });
+    }
 
     if (!vertical || !requestedRole) {
       return NextResponse.json(
@@ -264,6 +274,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // A fence in the note could open a second metadata block (or cut the real one short): defuse it.
+    const safeNote = typeof note === "string" ? note.replace(/`{3,}/g, "'''").replace(/\s+/g, " ").trim() : "";
     const title = `[Role Application] @${userData.login} for ${vertical} (${requestedRole})`;
     const issueBody = `### SSN Coding Club CMS Role Application
 
@@ -271,7 +283,7 @@ export async function POST(request: NextRequest) {
 - **Display Name:** ${userData.name || userData.login}
 - **Requested Role:** \`${requestedRole}\`
 - **Vertical:** \`${vertical}\`
-- **Note:** ${note ? note : "None provided."}
+- **Note:** ${note ? note.replace(/`{3,}/g, "'''").replace(/[\r\n]+/g, " ") : "None provided."}
 
 \`\`\`json:metadata
 ${JSON.stringify(
@@ -281,7 +293,7 @@ ${JSON.stringify(
     avatarUrl: userData.avatar_url,
     requestedRole,
     vertical,
-    note: note || "",
+    note: safeNote,
   },
   null,
   2
@@ -346,8 +358,18 @@ export async function PATCH(request: NextRequest) {
 
     const userData = await userRes.json();
     const reviewerRoleInfo = await getLiveUserRoleInfo(userData.login, true, token);
-    const body = await request.json();
+    let body: Record<string, any>;
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      body = parsed;
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
     const { requestId, action, assignedRole, expectedRole, expectedVertical } = body;
+    if (typeof requestId !== "string" && typeof requestId !== "number") {
+      return NextResponse.json({ error: "requestId and valid action ('approve' | 'reject') are required." }, { status: 400 });
+    }
 
     if (!requestId || !action || !["approve", "reject"].includes(action)) {
       return NextResponse.json(
@@ -357,7 +379,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const octokit = new Octokit({ auth: token });
-    const issueNumber = parseInt(requestId, 10);
+    const issueNumber = parseInt(String(requestId), 10);
     let targetReq: RoleRequest | null = null;
 
     if (!isNaN(issueNumber)) {
@@ -477,6 +499,7 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    let inviteDispatched = false;
     if (action === "approve") {
       roles = assignRole(roles, targetReq.username, effectiveRole, targetReq.vertical);
       if (roles.pending_requests) {
@@ -486,7 +509,7 @@ export async function PATCH(request: NextRequest) {
       const isRoleAdjusted = effectiveRole !== targetReq.requestedRole;
       const reviewerDisplayName = userData.name || userData.login;
       const reviewerEmail = `${userData.login}@users.noreply.github.com`;
-      const commitMessage = `chore(governance): @${userData.login} approved & invited @${targetReq.username} as ${effectiveRole} (${targetReq.vertical})${isRoleAdjusted ? ` [adjusted from ${targetReq.requestedRole}]` : ""}`;
+      const commitMessage = `chore(governance): @${userData.login} approved @${targetReq.username} as ${effectiveRole} (${targetReq.vertical})${isRoleAdjusted ? ` [adjusted from ${targetReq.requestedRole}]` : ""}`;
 
       // Layer 1: Cryptographic Git author attestation with fallback to GITHUB_ADMIN_TOKEN
       await writeRolesAndSyncCodeowners(
@@ -497,7 +520,7 @@ export async function PATCH(request: NextRequest) {
       );
 
       // Dispatch repository collaborator invitation if admin token is available
-      let inviteDispatched = false;
+      inviteDispatched = false;
       const adminToken = process.env.GITHUB_ADMIN_TOKEN || token;
       try {
         const adminOctokit = new Octokit({ auth: adminToken });
@@ -526,7 +549,7 @@ export async function PATCH(request: NextRequest) {
             `• **Action:** ${
               inviteDispatched
                 ? "Repository collaborator invite dispatched automatically via GitHub API."
-                : "Role assigned in roles.json hierarchy."
+                : "Role assigned in roles.json hierarchy. The GitHub repository invite could not be sent; the repo owner must invite this user."
             }`,
             `• **Audit Timestamp:** \`${nowIso}\``,
           ].join("\n");
@@ -589,8 +612,12 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Request ${action}d successfully.`,
+      message:
+        action === "approve" && !inviteDispatched
+          ? "Request approved and the role is recorded, but the GitHub repository invite could not be sent. Ask the repo owner to invite this user."
+          : `Request ${action}d successfully.`,
       roles,
+      inviteDispatched,
     });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : "Failed to review request";

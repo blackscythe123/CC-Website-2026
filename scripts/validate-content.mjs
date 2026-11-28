@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { safeMatter } from "../packages/content-schema/src/frontmatter.mjs";
 import { z } from "zod";
-import { validateTrack, parsePlacement, placementErrors } from "../packages/content-schema/src/tracks.mjs";
+import { TRACK_VERTICALS, validateTrack, parsePlacement, placementErrors } from "../packages/content-schema/src/tracks.mjs";
 import { parseCommentsConfig } from "../packages/content-schema/src/comments.mjs";
+import { validateRolesJson } from "../packages/content-schema/src/roles.mjs";
 import {
   SECTION_TYPES,
   parseSectionPath,
@@ -13,6 +14,8 @@ import {
 } from "../packages/content-schema/src/sections.mjs";
 
 const ROOT_DIR = process.cwd();
+// apps/ is code, so it is looked up beside this script (tests run the script against a temp copy of content/).
+const CODE_ROOT = path.resolve(import.meta.dirname, "..");
 const CONTENT_DIR = path.join(ROOT_DIR, "content");
 const PORTALS_FILE = path.join(CONTENT_DIR, "club", "portals.json");
 
@@ -46,17 +49,104 @@ const validPortalIds = new Set(registeredPortals.map((p) => p.id));
 validPortalIds.add("*");
 validPortalIds.add("all");
 
-const VALID_VERTICALS = [
-  "ai-ml",
-  "ar-vr-game-dev",
-  "competitive-programming",
-  "cybersecurity",
-  "ssnhacks",
-  "design-ui-ux",
-  "full-stack",
-  "open-source",
-  "club",
-];
+// Single source of truth: packages/content-schema (the club partition is the only addition).
+const VALID_VERTICALS = [...TRACK_VERTICALS, "club"];
+
+// 1b. Portal entry shape: every entry needs id/name/domain; vertical portals need a vertical and an appDir that exists.
+const portalErrors = [];
+if (!Array.isArray(registeredPortals)) {
+  portalErrors.push("portals.json must be an array of portal entries.");
+} else {
+  const seenIds = new Set();
+  for (const [i, p] of registeredPortals.entries()) {
+    const label = `portals.json[${i}]${p && p.id ? ` (${p.id})` : ""}`;
+    if (!p || typeof p !== "object") {
+      portalErrors.push(`${label} must be an object.`);
+      continue;
+    }
+    for (const key of ["id", "name", "domain", "vertical"]) {
+      if (typeof p[key] !== "string" || !p[key].trim()) portalErrors.push(`${label} is missing a non-empty "${key}".`);
+    }
+    if (typeof p.id === "string") {
+      if (seenIds.has(p.id)) portalErrors.push(`${label} has a duplicate id.`);
+      seenIds.add(p.id);
+    }
+    if (typeof p.domain === "string" && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(p.domain)) {
+      portalErrors.push(`${label} domain "${p.domain}" must be a bare hostname (no scheme or path).`);
+    }
+    if (typeof p.vertical === "string" && p.vertical !== "all" && !TRACK_VERTICALS.includes(p.vertical)) {
+      portalErrors.push(`${label} has unknown vertical "${p.vertical}". Must be "all" or one of: [${TRACK_VERTICALS.join(", ")}].`);
+    }
+    const isVerticalPortal = TRACK_VERTICALS.includes(p.vertical);
+    if (isVerticalPortal && !p.appDir) portalErrors.push(`${label} is a vertical portal but has no "appDir".`);
+    if (p.appDir !== undefined) {
+      const dir = typeof p.appDir === "string" ? p.appDir : "";
+      if (!/^apps\/[a-z0-9-]+$/.test(dir) || !fs.existsSync(path.join(CODE_ROOT, dir, "package.json"))) {
+        portalErrors.push(`${label} appDir "${p.appDir}" does not exist (expected apps/<name> with a package.json).`);
+      }
+    }
+  }
+  for (const v of TRACK_VERTICALS) {
+    if (!registeredPortals.some((p) => p && p.vertical === v)) portalErrors.push(`portals.json has no portal for vertical "${v}".`);
+  }
+}
+for (const issue of portalErrors) {
+  hasErrors = true;
+  errors.push({ file: "content/club/portals.json", issue });
+}
+
+// 1c. Roles (governance) shape: a typo here is silently dropped by the CMS at runtime, so catch it in CI.
+const ROLES_FILE = path.join(CONTENT_DIR, "club", "roles.json");
+if (!fs.existsSync(ROLES_FILE)) {
+  hasErrors = true;
+  errors.push({ file: "content/club/roles.json", issue: "roles.json is missing." });
+} else {
+  let rolesJson;
+  try {
+    rolesJson = JSON.parse(fs.readFileSync(ROLES_FILE, "utf8"));
+  } catch (e) {
+    hasErrors = true;
+    errors.push({ file: "content/club/roles.json", issue: `Not valid JSON: ${e.message}` });
+  }
+  if (rolesJson !== undefined) {
+    for (const issue of validateRolesJson(rolesJson, TRACK_VERTICALS)) {
+      hasErrors = true;
+      errors.push({ file: "content/club/roles.json", issue });
+    }
+  }
+}
+
+// 1d. Site config (repo + CMS URL): the single source of truth every app and the Studio read.
+{
+  const SITE_FILE = path.join(CONTENT_DIR, "club", "site.json");
+  const fail = (issue) => {
+    hasErrors = true;
+    errors.push({ file: "content/club/site.json", issue });
+  };
+  if (!fs.existsSync(SITE_FILE)) {
+    fail("site.json is missing.");
+  } else {
+    let siteJson;
+    try {
+      siteJson = JSON.parse(fs.readFileSync(SITE_FILE, "utf8"));
+    } catch (e) {
+      fail(`Not valid JSON: ${e.message}`);
+    }
+    if (siteJson !== undefined) {
+      const seg = /^[A-Za-z0-9._-]+$/;
+      const r = siteJson?.repo;
+      if (!r || typeof r !== "object") fail("repo must be an object with owner, name and branch.");
+      else {
+        for (const k of ["owner", "name", "branch"]) {
+          if (typeof r[k] !== "string" || !seg.test(r[k])) fail(`repo.${k} must be a non-empty string of letters, digits, dot, dash or underscore.`);
+        }
+      }
+      if (typeof siteJson?.cmsUrl !== "string" || !/^https:\/\/[^\s/]+$/.test(siteJson.cmsUrl)) {
+        fail("cmsUrl must be an https origin with no trailing slash or path (for example https://studio.example.org).");
+      }
+    }
+  }
+}
 
 // 2. Frontmatter Validation Schemas
 const PostSchema = z.object({
@@ -93,6 +183,7 @@ const SECTION_ITEM_DIR = /^content\/(verticals\/[^/]+\/(events|projects|hall-of-
 const LEGACY_EVENTS_PATH = /^content\/events\//;
 const SYNDICATION_PATH = /^content\/syndication\//;
 const POSTS_DIR_PATH = /^content\/(verticals\/[^/]+\/|club\/)?posts\//;
+const KNOWN_MARKDOWN_PATH = new RegExp(`${POSTS_DIR_PATH.source}|${SYNDICATION_PATH.source}`);
 
 const SyndicationSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
@@ -169,6 +260,18 @@ for (const filePath of allPostFiles) {
       file: relativePath,
       issue: "'.mdx' files are not rendered by the portals. Rename to '.md'.",
     });
+  }
+
+  // Markdown is only read from posts/ folders, the section item folders and content/syndication/. Anything else
+  // would be validated here but never published, so reject it with a pointer to where it should live.
+  if (!KNOWN_MARKDOWN_PATH.test(relativePath) && !SECTION_ITEM_DIR.test(relativePath) && !LEGACY_EVENTS_PATH.test(relativePath)) {
+    hasErrors = true;
+    errors.push({
+      file: relativePath,
+      issue:
+        "Markdown is not allowed here: nothing reads it. Use content/(club|verticals/<vertical>)/posts/, content/verticals/<vertical>/(events|projects|hall-of-fame|resources)/, content/club/(events|people/<team>)/ or content/syndication/.",
+    });
+    continue;
   }
 
   // CMS-managed section items (design docs/designs/vertical-sections.md)

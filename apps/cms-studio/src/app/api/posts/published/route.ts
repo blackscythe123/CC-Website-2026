@@ -11,6 +11,7 @@ async function whoAmI(token: string): Promise<{ login: string; name: string } | 
 import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import { parsePlacement } from "@coding-club/content-schema/tracks";
 import { getOctokit } from "@/lib/github";
+import { OWNER, REPO, MAIN_BRANCH } from "@/lib/repo";
 
 const VERTICALS = ["ai-ml", "ar-vr-game-dev", "competitive-programming", "cybersecurity", "ssnhacks", "design-ui-ux", "full-stack", "open-source", "club"];
 
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
   }
   const filePath = vertical === "club" ? `content/club/posts/${slug}.md` : `content/verticals/${vertical}/posts/${slug}.md`;
   try {
-    const { data } = await getOctokit(token).repos.getContent({ owner: "blackscythe123", repo: "CC-Website-2026", path: filePath, ref: "main" });
+    const { data } = await getOctokit(token).repos.getContent({ owner: OWNER, repo: REPO, path: filePath, ref: MAIN_BRANCH });
     if (Array.isArray(data) || !("content" in data) || typeof data.content !== "string") throw Object.assign(new Error("Not found"), { status: 404 });
     const parsed = safeMatter(Buffer.from(data.content, "base64").toString("utf-8"));
     const fm = parsed.data;

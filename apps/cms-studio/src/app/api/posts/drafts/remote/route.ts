@@ -8,9 +8,8 @@ import {
 import { getSessionToken } from "@/lib/session";
 import { getUserRoleInfo, getLiveClubRoles } from "@/lib/roles";
 import { parsePlacement } from "@coding-club/content-schema/tracks";
+import { OWNER as REPO_OWNER, REPO as REPO_NAME, MAIN_BRANCH } from "@/lib/repo";
 
-const REPO_OWNER = "blackscythe123";
-const REPO_NAME = "CC-Website-2026";
 const UPLOADS_DIR = "apps/main-portal/public/uploads";
 const SAFE_UPLOAD_FILE = /^[A-Za-z0-9._-]+\.(png|jpe?g|webp|gif)$/;
 /** Total base64 payload returned with a draft; keeps the response well under serverless limits. */
@@ -37,7 +36,7 @@ async function collectBranchOnlyImages(token: string, branch: string, markdownBo
     const path = `${UPLOADS_DIR}/${filename}`;
     try {
       // Already published on main: the /uploads link keeps working, nothing to carry over.
-      await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path, ref: "main" });
+      await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path, ref: MAIN_BRANCH });
       continue;
     } catch (err) {
       if ((err as { status?: number }).status !== 404) continue; // unknown state: don't guess
@@ -131,7 +130,7 @@ export async function POST(request: NextRequest) {
     const userData = await userRes.json();
 
     // Verify repo collaborator status
-    const repoRes = await fetch("https://api.github.com/repos/blackscythe123/CC-Website-2026", {
+    const repoRes = await fetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         "User-Agent": "coding-club-cms-studio",
@@ -152,8 +151,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    let body: Record<string, any>;
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      body = parsed;
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
     const { vertical, slug, title, summary, coverImage, tags, markdownBody, pendingImages, targetPortals, placement } = body;
+
+    for (const [name, value] of [["vertical", vertical], ["slug", slug], ["title", title], ["summary", summary], ["markdownBody", markdownBody]] as const) {
+      if (value !== undefined && value !== null && typeof value !== "string") {
+        return NextResponse.json({ error: `'${name}' must be text.` }, { status: 400 });
+      }
+    }
 
     const roleInfo = getUserRoleInfo(userData.login, await getLiveClubRoles(true, { token }));
     if (roleInfo.role !== "superadmin" && (!roleInfo.verticals || roleInfo.verticals.length === 0)) {

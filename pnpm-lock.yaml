@@ -585,6 +585,9 @@ importers:
       '@coding-club/content-schema':
         specifier: workspace:*
         version: link:../../packages/content-schema
+      '@coding-club/scrapbook-ui':
+        specifier: workspace:*
+        version: link:../../packages/scrapbook-ui
       gray-matter:
         specifier: ^4.0.3
         version: 4.0.3

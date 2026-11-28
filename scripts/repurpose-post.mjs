@@ -27,18 +27,43 @@ const BANNED_AI_WORDS = [
   "game-changer", "best-in-class", "world-class", "next-gen", "state-of-the-art"
 ];
 
-// Official 8 Technical Verticals + Club
+// Official 8 Technical Verticals + Club. Display names only: live domains come from
+// content/club/portals.json (see portalDomain), never from this table.
 const VERTICAL_METADATA = {
-  "ai-ml": { name: "AI / ML", portalId: "ai-ml-portal", domain: "ai.codingclub.tech" },
-  "ar-vr-game-dev": { name: "AR, VR & Game Dev", portalId: "ar-vr-portal", domain: "arvr.codingclub.tech" },
-  "competitive-programming": { name: "Competitive Programming", portalId: "cp-portal", domain: "cp.codingclub.tech" },
-  "cybersecurity": { name: "Cyber Security", portalId: "cybersecurity-portal", domain: "cybersecurity.codingclub.tech" },
-  "ssnhacks": { name: "SSN Hacks", portalId: "ssnhacks-portal", domain: "hacks.codingclub.tech" },
-  "design-ui-ux": { name: "Design & UI/UX", portalId: "design-portal", domain: "design.codingclub.tech" },
-  "full-stack": { name: "Full Stack", portalId: "full-stack-portal", domain: "web.codingclub.tech" },
-  "open-source": { name: "Open Source (OSS)", portalId: "oss-portal", domain: "oss.codingclub.tech" },
-  "club": { name: "SSN Coding Club Central", portalId: "main-portal", domain: "codingclub.tech" }
+  "ai-ml": { name: "AI / ML", portalId: "ai-ml-portal" },
+  "ar-vr-game-dev": { name: "AR, VR & Game Dev", portalId: "ar-vr-portal" },
+  "competitive-programming": { name: "Competitive Programming", portalId: "cp-portal" },
+  "cybersecurity": { name: "Cyber Security", portalId: "cybersecurity-portal" },
+  "ssnhacks": { name: "SSN Hacks", portalId: "ssnhacks-portal" },
+  "design-ui-ux": { name: "Design & UI/UX", portalId: "design-portal" },
+  "full-stack": { name: "Full Stack", portalId: "full-stack-portal" },
+  "open-source": { name: "Open Source (OSS)", portalId: "oss-portal" },
+  "club": { name: "SSN Coding Club Central", portalId: "main-portal" }
 };
+
+/** Domain of the portal serving a vertical, read from portals.json (vertical "club" -> the main portal). */
+export function portalDomain(vertical, portalsFile = PORTALS_FILE) {
+  let portals = [];
+  try {
+    portals = JSON.parse(fs.readFileSync(portalsFile, "utf8"));
+  } catch {
+    // fall through to the default below
+  }
+  const wanted = vertical === "club" ? "all" : vertical;
+  const hit = portals.find((p) => p.vertical === wanted && p.domain);
+  const fallback = portals.find((p) => p.isDefault && p.domain);
+  return (hit ?? fallback)?.domain ?? "codingclub.tech";
+}
+
+/** Vertical a post belongs to, taken from where the file lives; frontmatter is only a fallback. */
+export function resolveVertical(filePath, frontmatterVertical) {
+  const m = String(filePath)
+    .split("\\")
+    .join("/")
+    .match(/(?:^|\/)content\/(?:verticals\/([^/]+)|(club))\//);
+  if (m) return m[1] ?? "club";
+  return frontmatterVertical || "club";
+}
 
 // Scan text for banned AI slop keywords
 export function auditSlop(text) {
@@ -250,10 +275,10 @@ export function repurposePost(filePath, options = {}) {
   const frontmatter = parsed.data;
   const content = parsed.content;
 
-  const vertical = frontmatter.vertical || "club";
+  const vertical = resolveVertical(absolutePath, frontmatter.vertical);
+  frontmatter.vertical = vertical;
   const slug = path.basename(filePath).replace(/\.mdx?$/, "");
-  const verticalInfo = VERTICAL_METADATA[vertical] || { name: vertical, domain: "codingclub.tech" };
-  const canonicalUrl = `https://${verticalInfo.domain}/posts/${slug}`;
+  const canonicalUrl = `https://${portalDomain(vertical, options.portalsFile)}/posts/${slug}`;
 
   // Slop Audit
   const slopFindings = auditSlop(raw);
@@ -279,12 +304,12 @@ export function repurposePost(filePath, options = {}) {
 
   // Markdown Syndication Output
   const syndicationDoc = `---
-title: "Syndication: ${frontmatter.title}"
-sourceSlug: "${slug}"
-vertical: "${vertical}"
-author: "${frontmatter.author}"
-date: "${formattedDate}"
-canonicalUrl: "${canonicalUrl}"
+title: ${JSON.stringify(`Syndication: ${frontmatter.title}`)}
+sourceSlug: ${JSON.stringify(slug)}
+vertical: ${JSON.stringify(vertical)}
+author: ${JSON.stringify(String(frontmatter.author ?? ""))}
+date: ${JSON.stringify(formattedDate)}
+canonicalUrl: ${JSON.stringify(canonicalUrl)}
 status: "draft"
 platforms:
   - twitter
@@ -373,7 +398,7 @@ Options:
     const result = repurposePost(targetFile, { checkSlop });
 
     if (writeToFile) {
-      const vertical = result.frontmatter.vertical || "club";
+      const vertical = result.frontmatter.vertical;
       const slug = path.basename(targetFile).replace(/\.mdx?$/, "");
       const outDir = path.join(CONTENT_DIR, "syndication", vertical);
       if (!fs.existsSync(outDir)) {

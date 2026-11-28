@@ -17,3 +17,28 @@ const ALL: [id: string, label: string, optional?: keyof HomeAvailability][] = [
 export function homePages(available: HomeAvailability): [id: string, label: string][] {
   return ALL.filter(([, , opt]) => !opt || available[opt]).map(([id, label]) => [id, label]);
 }
+
+// Terminal commands offered by the landing page. Optional ones only exist when their section does.
+const COMMANDS: [command: string, description: string, color: string, optional?: keyof HomeAvailability][] = [
+  ["verticals", "explore our verticals", "#ef2d86"],
+  ["events", "view upcoming events", "#f07939", "events"],
+  ["blogs", "read our latest blogs", "#d1a22e"],
+  ["projects", "check out our projects", "#13866d", "projects"],
+  ["people", "meet the team", "#5847bd", "people"],
+  ["roadmap", "our club journey", "#8877a0", "roadmap"],
+  ["join", "find your people", "#13866d"],
+  ["about", "know more about us", "#74468b"],
+];
+
+export function landingCommands(available: HomeAvailability): [command: string, description: string, color: string][] {
+  return COMMANDS.filter(([, , , opt]) => !opt || available[opt]).map(([c, d, col]) => [c, d, col]);
+}
+
+// Commands that are also real pages; everything else only exists as a section of the home page.
+const REAL_ROUTES = new Set(["events", "projects", "people", "blogs", "verticals", "join"]);
+
+/** Where to go when a home section is not on the page: the real route if there is one, else the top of home. */
+export function fallbackRoute(route: string): string {
+  const id = route.replace(/^\//, "").replace(/^section-/, "");
+  return REAL_ROUTES.has(id) ? "/" + id : "/#section-home";
+}

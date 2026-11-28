@@ -16,10 +16,11 @@ import type {Blog} from '@coding-club/scrapbook-ui';
 import type {ClubEvent,Project} from '@coding-club/scrapbook-ui/types';
 import type {Roadmap} from '@coding-club/content-schema/sections';
 import type {Team} from '../lib/sections';
-import {homePages} from '../lib/home-pages';
+import {homePages,fallbackRoute} from '../lib/home-pages';
 /** Every section shows real CMS content; projects, events, people and roadmap are left out until there is some. */
 export default function ScrollHome({blogs,events,projects,teams,roadmap}:{blogs:Blog[];events:ClubEvent[];projects:Project[];teams:Team[];roadmap:Roadmap|null}){
- const ids=homePages({projects:projects.length>0,events:events.length>0,people:teams.length>0,roadmap:roadmap!==null}).map(([id])=>id);
+const available={projects:projects.length>0,events:events.length>0,people:teams.length>0,roadmap:roadmap!==null};
+ const ids=homePages(available).map(([id])=>id);
  const reload=useRef<boolean|null>(null);
  useSectionEntrances();
  useEffect(()=>rememberVisibleSection(ids.map(id=>'section-'+id),'.ssn-global-navbar'),[ids.join()]);
@@ -27,7 +28,7 @@ export default function ScrollHome({blogs,events,projects,teams,roadmap}:{blogs:
  const go=useCallback((route:string)=>{
   const id=route.replace(/^\//,'').replace(/^section-/,'')||'home';
   const el=document.getElementById('section-'+id);
-  if(!el){window.location.assign(route);return;}
+  if(!el){window.location.assign(fallbackRoute(route));return;}
   // Exact section boundary, avoiding a visible strip of the previous section.
   const nav=document.querySelector<HTMLElement>('.ssn-global-navbar');
   const offset=nav?.getBoundingClientRect().height||66;
@@ -35,5 +36,5 @@ export default function ScrollHome({blogs,events,projects,teams,roadmap}:{blogs:
   window.scrollTo({top:Math.max(0,y),behavior:'instant'});
   window.dispatchEvent(new CustomEvent('ssn:section-change',{detail:{id}}));
  },[]);
- return <div className="ssn-scroll-site"><section id="section-home" className="ssn-scroll-panel ssn-hero-panel"><Landing onNavigate={go}/></section><section id="section-about" className="ssn-scroll-panel"><AboutLetter/></section><section id="section-verticals" className="ssn-scroll-panel"><Verticals/></section>{projects.length>0&&<section id="section-projects" className="ssn-scroll-panel"><ProjectsIsolated projects={projects}/></section>}{events.length>0&&<section id="section-events" className="ssn-scroll-panel"><EventsBooks events={events}/></section>}<section id="section-blogs" className="ssn-scroll-panel"><BlogsIsolated items={blogs}/></section>{teams.length>0&&<section id="section-people" className="ssn-scroll-panel"><People teams={teams}/></section>}{roadmap&&<section id="section-roadmap" className="vertical-roadmap-section" aria-label="SSN Coding Club roadmap"><ClubRoadmap vertical="Coding Club" roadmap={roadmap} command="club-roadmap_"/></section>}<section id="section-join" className="ssn-scroll-panel"><JoinUs/></section></div>;
+ return <div className="ssn-scroll-site"><section id="section-home" className="ssn-scroll-panel ssn-hero-panel"><Landing onNavigate={go} available={available}/></section><section id="section-about" className="ssn-scroll-panel"><AboutLetter/></section><section id="section-verticals" className="ssn-scroll-panel"><Verticals/></section>{projects.length>0&&<section id="section-projects" className="ssn-scroll-panel"><ProjectsIsolated projects={projects}/></section>}{events.length>0&&<section id="section-events" className="ssn-scroll-panel"><EventsBooks events={events}/></section>}<section id="section-blogs" className="ssn-scroll-panel"><BlogsIsolated items={blogs}/></section>{teams.length>0&&<section id="section-people" className="ssn-scroll-panel"><People teams={teams}/></section>}{roadmap&&<section id="section-roadmap" className="vertical-roadmap-section" aria-label="SSN Coding Club roadmap"><ClubRoadmap vertical="Coding Club" roadmap={roadmap} command="club-roadmap_"/></section>}<section id="section-join" className="ssn-scroll-panel"><JoinUs/></section></div>;
 }

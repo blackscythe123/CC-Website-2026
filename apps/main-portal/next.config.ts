@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "path";
+import site from "../../content/club/site.json";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@coding-club/scrapbook-ui", "@coding-club/content-render", "@coding-club/content-schema"],
@@ -19,12 +20,12 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/admin",
-        destination: "https://cc-cms-studio.vercel.app/admin",
+        destination: `${site.cmsUrl}/admin`,
         permanent: false,
       },
       {
         source: "/admin/:path*",
-        destination: "https://cc-cms-studio.vercel.app/admin/:path*",
+        destination: `${site.cmsUrl}/admin/:path*`,
         permanent: false,
       },
       {

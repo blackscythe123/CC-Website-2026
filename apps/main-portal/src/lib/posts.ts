@@ -43,6 +43,8 @@ function estimateReadMinutes(markdown: string): number {
 }
 
 const SAFE_SEGMENT = /^[a-z0-9-]+$/;
+/** A post file is only listed when getPost can actually open it. */
+const isListable = (vertical: string, file: string) => file.endsWith(".md") && SAFE_SEGMENT.test(vertical) && SAFE_SEGMENT.test(file.replace(/\.md$/, ""));
 
 export function isPostVisibleOnPortal(
   targetPortals: string[] | undefined,
@@ -80,10 +82,10 @@ export function getAllPosts(portalId: string = "main-portal"): PostSummary[] {
 
     for (const vFolder of verticalFolders) {
       const postsDir = path.join(verticalsDir, vFolder, "posts");
-      if (fs.existsSync(postsDir)) {
+      if (SAFE_SEGMENT.test(vFolder) && fs.existsSync(postsDir)) {
         const fileNames = fs.readdirSync(postsDir);
         for (const file of fileNames) {
-          if (file.endsWith(".md")) {
+          if (isListable(vFolder, file)) {
             const filePath = path.join(postsDir, file);
             const content = fs.readFileSync(filePath, "utf8");
             const { data, content: body } = safeMatter(content);
@@ -118,7 +120,7 @@ export function getAllPosts(portalId: string = "main-portal"): PostSummary[] {
   if (fs.existsSync(clubPostsDir)) {
     const fileNames = fs.readdirSync(clubPostsDir);
     for (const file of fileNames) {
-      if (file.endsWith(".md")) {
+      if (isListable("club", file)) {
         const filePath = path.join(clubPostsDir, file);
         const content = fs.readFileSync(filePath, "utf8");
         const { data, content: body } = safeMatter(content);
@@ -151,6 +153,79 @@ export function getAllPosts(portalId: string = "main-portal"): PostSummary[] {
 
 export function getPostsByVertical(verticalSlug: string): PostSummary[] {
   return getAllPosts().filter((p) => p.vertical === verticalSlug);
+}
+
+export function sanitizePostHtml(rawHtml: string): string {
+  return sanitizeHtml(rawHtml, {
+    allowedTags: [
+      "h1", "h2", "h3", "h4", "h5", "h6",
+      "p", "a", "b", "i", "strong", "em", "strike", "code", "hr", "br",
+      "div", "table", "thead", "caption", "tbody", "tr", "th", "td",
+      "pre", "blockquote", "ul", "ol", "li", "span", "img", "del", "sup", "sub"
+    ],
+    allowedAttributes: {
+      a: ["href", "name", "target", "rel", "title"],
+      img: ["src", "alt", "title", "width", "height", "loading"],
+      code: ["class"],
+      span: ["class"],
+      div: ["class"],
+      pre: ["class"],
+      th: ["class"],
+      td: ["class"],
+    },
+    allowedSchemes: ["http", "https", "mailto"],
+    allowedSchemesByTag: {
+      img: ["http", "https"],
+    },
+    transformTags: {
+      a: (tagName, attribs) => {
+        const rawHref = (attribs.href || "#").trim();
+        const isSafe =
+          rawHref.startsWith("#") ||
+          (rawHref.startsWith("/") && !rawHref.startsWith("//")) ||
+          rawHref.startsWith("https://") ||
+          rawHref.startsWith("http://") ||
+          rawHref.startsWith("mailto:");
+
+        const href = isSafe ? rawHref : "#";
+        // Only external links open a new tab; in-page anchors, relative and mailto links stay put.
+        const external = /^https?:\/\//i.test(href);
+
+        return {
+          tagName: "a",
+          attribs: {
+            href,
+            rel: "noopener noreferrer nofollow",
+            ...(external ? { target: "_blank" } : {}),
+            ...(attribs.title ? { title: attribs.title } : {}),
+          },
+        };
+      },
+      img: (tagName, attribs) => {
+        const src = (attribs.src || "").trim();
+        const isSafe =
+          src.startsWith("https://") ||
+          src.startsWith("http://") ||
+          (src.startsWith("/") && !src.startsWith("//"));
+
+        if (!isSafe) {
+          return { tagName: "span", attribs: {} };
+        }
+        return {
+          tagName: "img",
+          attribs: {
+            src,
+            alt: attribs.alt || "",
+            loading: "lazy",
+            ...(attribs.title ? { title: attribs.title } : {}),
+            ...(attribs.width ? { width: attribs.width } : {}),
+            ...(attribs.height ? { height: attribs.height } : {}),
+          },
+        };
+      },
+    },
+    disallowedTagsMode: "discard",
+  });
 }
 
 export async function getPost(
@@ -186,72 +261,7 @@ export async function getPost(
   const { markdown: renderable, embeds } = extractEmbeds(content);
   const processed = await remark().use(html).process(renderable);
   const rawHtml = processed.toString();
-  const sanitizedHtml = sanitizeHtml(rawHtml, {
-    allowedTags: [
-      "h1", "h2", "h3", "h4", "h5", "h6",
-      "p", "a", "b", "i", "strong", "em", "strike", "code", "hr", "br",
-      "div", "table", "thead", "caption", "tbody", "tr", "th", "td",
-      "pre", "blockquote", "ul", "ol", "li", "span", "img", "del", "sup", "sub"
-    ],
-    allowedAttributes: {
-      a: ["href", "name", "target", "rel", "title"],
-      img: ["src", "alt", "title", "width", "height", "loading"],
-      code: ["class"],
-      span: ["class"],
-      div: ["class"],
-      pre: ["class"],
-      th: ["class"],
-      td: ["class"],
-    },
-    allowedSchemes: ["http", "https", "mailto"],
-    allowedSchemesByTag: {
-      img: ["http", "https"],
-    },
-    transformTags: {
-      a: (tagName, attribs) => {
-        const rawHref = (attribs.href || "#").trim();
-        const isSafe =
-          rawHref.startsWith("#") ||
-          (rawHref.startsWith("/") && !rawHref.startsWith("//")) ||
-          rawHref.startsWith("https://") ||
-          rawHref.startsWith("http://") ||
-          rawHref.startsWith("mailto:");
-
-        return {
-          tagName: "a",
-          attribs: {
-            href: isSafe ? rawHref : "#",
-            rel: "noopener noreferrer nofollow",
-            target: attribs.target || "_blank",
-            ...(attribs.title ? { title: attribs.title } : {}),
-          },
-        };
-      },
-      img: (tagName, attribs) => {
-        const src = (attribs.src || "").trim();
-        const isSafe =
-          src.startsWith("https://") ||
-          src.startsWith("http://") ||
-          (src.startsWith("/") && !src.startsWith("//"));
-
-        if (!isSafe) {
-          return { tagName: "span", attribs: {} };
-        }
-        return {
-          tagName: "img",
-          attribs: {
-            src,
-            alt: attribs.alt || "",
-            loading: "lazy",
-            ...(attribs.title ? { title: attribs.title } : {}),
-            ...(attribs.width ? { width: attribs.width } : {}),
-            ...(attribs.height ? { height: attribs.height } : {}),
-          },
-        };
-      },
-    },
-    disallowedTagsMode: "discard",
-  });
+  const sanitizedHtml = sanitizePostHtml(rawHtml);
   const contentHtml = injectEmbeds(sanitizedHtml, embeds);
 
   return {

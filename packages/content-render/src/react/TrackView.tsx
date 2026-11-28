@@ -219,8 +219,8 @@ export default function TrackView({
         </p>
       )}
       {sections.map(({ topic, own, subs, ids }) => (
-        <section key={topic.id} id={`t-${topic.id}`} className="cc-track__topic" aria-labelledby={`t-${topic.id}-h`}>
-          <h2 id={`t-${topic.id}-h`}>
+        <section key={topic.id} id={`t-${topic.id}`} className="cc-track__topic" aria-labelledby={`th-${topic.id}`}>
+          <h2 id={`th-${topic.id}`}>
             {topic.title}
             {readOnly ? null : (
               <span className="cc-track__count">

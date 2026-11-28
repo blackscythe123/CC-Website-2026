@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { parseCommentsConfig } from "../../packages/content-schema/src/comments.mjs";
 
-const base = { enabled: true, repo: "blackscythe123/CC-Website-2026", repoId: "R_kgDOVDzCDw", category: "Comments", categoryId: "DIC_kwDOVDzCD84Cx", disabledVerticals: [] };
+const base = { enabled: true, repo: "example-org/example-repo", repoId: "R_kgDOVDzCDw", category: "Comments", categoryId: "DIC_kwDOVDzCD84Cx", disabledVerticals: [] };
 
 test("parseCommentsConfig accepts a full config and keeps comments off unless it is fully valid", () => {
   assert.deepEqual(parseCommentsConfig(base), { config: base, errors: [] });

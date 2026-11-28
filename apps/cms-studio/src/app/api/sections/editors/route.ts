@@ -8,6 +8,7 @@ import {
   normalizeSectionEditors,
   writeRolesAndSyncCodeowners,
 } from "@/lib/roles";
+import { VERTICAL_SECTION_TYPES } from "@coding-club/content-schema/sections";
 import { canManageSections, grantProblem } from "@/lib/sections-auth";
 import { sessionUser } from "@/lib/sections-api";
 
@@ -43,6 +44,9 @@ export async function POST(request: NextRequest) {
       if (!canManageSections(roles, user.login, vertical)) {
         return NextResponse.json({ error: "Only this vertical's Head or a Superadmin can give section access." }, { status: 403 });
       }
+      if (!(VERTICAL_SECTION_TYPES as string[]).includes(type)) {
+        return NextResponse.json({ error: `"${type}" is not a section type.` }, { status: 400 });
+      }
       if (action === "grant") {
         const problem = grantProblem(roles, vertical, type, login);
         if (problem) return NextResponse.json({ error: problem }, { status: 400 });
@@ -54,6 +58,10 @@ export async function POST(request: NextRequest) {
       editors[vertical] = byType;
       roles.section_editors = normalizeSectionEditors(editors);
       message = `chore(governance): ${action} @${login} ${type} access in ${vertical} by @${user.login}`;
+    }
+    // Nothing to commit (revoking access that was never granted, appointing someone already appointed): don't write an identical roles.json.
+    if (JSON.stringify(roles) === JSON.stringify(live)) {
+      return NextResponse.json({ message: "No change.", sectionEditors: live.section_editors, prHeads: isSuper ? live.pr_heads : undefined });
     }
     await writeRolesAndSyncCodeowners(roles, user.token, { name: user.name, email: `${user.login}@users.noreply.github.com`, message }, sha);
     return NextResponse.json({ message: "Saved.", sectionEditors: roles.section_editors, prHeads: isSuper ? roles.pr_heads : undefined });

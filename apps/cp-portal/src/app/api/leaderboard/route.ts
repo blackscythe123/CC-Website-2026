@@ -16,9 +16,12 @@ export async function GET() {
         const result = validateLeaderboard(JSON.parse(text));
         if (result.ok) return NextResponse.json(result.leaderboard, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });
       }
+      console.warn(`[leaderboard] ${portalConfig.verticalSlug}: the published leaderboard is invalid or too large; showing the built copy.`);
+    } else if (res.status !== 404) {
+      console.warn(`[leaderboard] ${portalConfig.verticalSlug}: GitHub answered ${res.status}; showing the built copy.`);
     }
-  } catch {
-    // fall through
+  } catch (e) {
+    console.warn(`[leaderboard] ${portalConfig.verticalSlug}: couldn't reach GitHub (${(e as Error).message}); showing the built copy.`);
   }
   return NextResponse.json(null, { status: 404 });
 }

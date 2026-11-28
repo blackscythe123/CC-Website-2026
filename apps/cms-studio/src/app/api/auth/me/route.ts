@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getLiveUserRoleInfo } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
+import { OWNER as REPO_OWNER, REPO as REPO_NAME } from "@/lib/repo";
 
-const REPO_OWNER = "blackscythe123";
-const REPO_NAME = "CC-Website-2026";
 
 export async function GET(request: NextRequest) {
   const token = getSessionToken(request);

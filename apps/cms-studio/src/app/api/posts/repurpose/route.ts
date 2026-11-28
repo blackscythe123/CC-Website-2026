@@ -4,9 +4,8 @@ import path from "path";
 import { getSessionToken } from "@/lib/session";
 import { generateRepurposePack } from "@/lib/repurposer";
 import { Octokit } from "@octokit/rest";
+import { OWNER as REPO_OWNER, REPO as REPO_NAME, MAIN_BRANCH } from "@/lib/repo";
 
-const REPO_OWNER = "blackscythe123";
-const REPO_NAME = "CC-Website-2026";
 
 export async function GET(request: NextRequest) {
   const token = getSessionToken(request);
@@ -66,7 +65,7 @@ export async function GET(request: NextRequest) {
         owner: REPO_OWNER,
         repo: REPO_NAME,
         path: filePath,
-        ref: "main",
+        ref: MAIN_BRANCH,
       });
 
       if ("content" in data && data.content) {

@@ -1,7 +1,9 @@
 // The public repository the sites read live content from (leaderboard). One place to change when the repo
-// moves to the club organisation. Only the main branch is ever read.
-export const CONTENT_REPO = "blackscythe123/CC-Website-2026";
-export const CONTENT_RAW_BASE = `https://raw.githubusercontent.com/${CONTENT_REPO}/main`;
+// moves to the club organisation. Configured in content/club/site.json.
+import site from "../../../content/club/site.json";
+
+export const CONTENT_REPO = `${site.repo.owner}/${site.repo.name}`;
+export const CONTENT_RAW_BASE = `https://raw.githubusercontent.com/${CONTENT_REPO}/${site.repo.branch}`;
 
 /** Raw URL of a vertical's live section file (e.g. leaderboard.json). */
 export function liveSectionUrl(vertical: string, file: "leaderboard.json"): string {

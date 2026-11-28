@@ -1,25 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserRoleInfo, getLiveClubRoles } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
+import { createRateLimiter } from "@/lib/rateLimit";
+import { createHash } from "node:crypto";
 
-// Sliding window rate limiter per client IP / user
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+// Per signed-in user (never a client-supplied header such as x-forwarded-for, which anyone can spoof)
 const MAX_REQUESTS_PER_MINUTE = 30;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-
-function checkRateLimit(identifier: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitMap.get(identifier);
-  if (!entry || now > entry.resetAt) {
-    rateLimitMap.set(identifier, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return true;
-  }
-  if (entry.count >= MAX_REQUESTS_PER_MINUTE) {
-    return false;
-  }
-  entry.count += 1;
-  return true;
-}
+const limiter = createRateLimiter(MAX_REQUESTS_PER_MINUTE, RATE_LIMIT_WINDOW_MS);
 
 // In-memory cache to prevent repetitive upstream GitHub API consumption
 interface CachedUserResult {
@@ -45,9 +33,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Rate limiting per client IP to prevent abuse and exhaustion of upstream limits
-  const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown-client";
-  if (!checkRateLimit(clientIp)) {
+  // Rate limiting per signed-in session (the verified token identifies the user; no extra GitHub call needed)
+  const userKey = createHash("sha256").update(token).digest("hex");
+  if (!limiter.check(userKey)) {
     return NextResponse.json(
       { error: "Too many requests. Please slow down." },
       { status: 429 }

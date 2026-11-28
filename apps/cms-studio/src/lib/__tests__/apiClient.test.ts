@@ -64,3 +64,13 @@ describe("image size limits agree", () => {
     expect(imagesTooLarge([{ base64: "A".repeat(base64Len) } as never])).toBe(false);
   });
 });
+
+import { isStaleReviewResponse } from "@/lib/hooks/apiClient";
+
+describe("isStaleReviewResponse", () => {
+  it("a 409 for running checks shows the real message: only code 'stale' counts as a changed article", () => {
+    expect(isStaleReviewResponse(409, { code: "stale" })).toBe(true);
+    expect(isStaleReviewResponse(409, { error: "Checks are still running" })).toBe(false);
+    expect(isStaleReviewResponse(400, { code: "stale" })).toBe(false);
+  });
+});

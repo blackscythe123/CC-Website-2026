@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { getAllVerticalSlugs } from "@/lib/verticals";
 
 export default function NotFound() {
+  const count = getAllVerticalSlugs().length;
   return (
     <div className="mx-auto max-w-3xl px-4 py-24 sm:px-6 lg:px-8 text-center space-y-8">
       {/* 404 Terminal Card */}
@@ -41,7 +43,7 @@ export default function NotFound() {
             href="/#section-verticals"
             className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-[#F43F5E] hover:bg-rose-100 transition"
           >
-            view 8 verticals
+            {count > 0 ? `view ${count} ${count === 1 ? "vertical" : "verticals"}` : "view verticals"}
           </Link>
         </div>
       </div>

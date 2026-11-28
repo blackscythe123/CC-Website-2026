@@ -3,6 +3,7 @@ import { createDraftAndPullRequest, getOctokit, getPRDetails, placementProblemOn
 import { parsePlacement } from "@coding-club/content-schema/tracks";
 import { getUserRoleInfo, getLiveClubRoles } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
+import { OWNER, FULL_NAME, MAIN_BRANCH } from "@/lib/repo";
 
 export async function POST(request: NextRequest) {
   const token = getSessionToken(request);
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
     const roleInfo = getUserRoleInfo(userData.login, await getLiveClubRoles(true, { token }));
 
     // Strictly enforce repository collaborator permission (Internal Tool)
-    const repoRes = await fetch("https://api.github.com/repos/blackscythe123/CC-Website-2026", {
+    const repoRes = await fetch(`https://api.github.com/repos/${FULL_NAME}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         "User-Agent": "coding-club-cms-studio",
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Access Denied: SSN Coding Club Studio is an internal tool. You are not a collaborator on 'blackscythe123/CC-Website-2026'. Please ask @blackscythe123 for repo collaborator access first.",
+              `Access Denied: SSN Coding Club Studio is an internal tool. You are not a collaborator on '${FULL_NAME}'. Please ask @${OWNER} for repo collaborator access first.`,
           },
           { status: 403 }
         );
@@ -50,13 +51,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Access Denied: You do not have collaborator access to 'blackscythe123/CC-Website-2026'. Please ask @blackscythe123 for repo collaborator access first.",
+            `Access Denied: You do not have collaborator access to '${FULL_NAME}'. Please ask @${OWNER} for repo collaborator access first.`,
         },
         { status: 403 }
       );
     }
 
-    const body = await request.json();
+    let body: Record<string, any>;
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      body = parsed;
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
     const {
       vertical,
       slug,
@@ -72,6 +80,10 @@ export async function POST(request: NextRequest) {
       editPublished,
       expectedHeadSha,
     } = body;
+
+    if (typeof title !== "string" || typeof vertical !== "string" || typeof markdownBody !== "string") {
+      return NextResponse.json({ error: "Vertical, title and article body must be text." }, { status: 400 });
+    }
 
     if (!vertical || !title || !markdownBody) {
       return NextResponse.json(
@@ -165,7 +177,7 @@ export async function POST(request: NextRequest) {
         // Revisions may only ever write to a CMS draft branch in this repository, on a PR into main.
         // (A PR's head can be any branch, including `main` itself via a fork, so never trust it blindly.)
         if (
-          prDetails.base.ref !== "main" ||
+          prDetails.base.ref !== MAIN_BRANCH ||
           prDetails.head.repo?.full_name !== prDetails.base.repo?.full_name ||
           !/^(?:draft|cms)\/[a-z0-9_-]+\/[a-z0-9-]+$/.test(prDetails.head.ref) ||
           !prDetails.head.ref.startsWith(`draft/${vertical}/`) && !prDetails.head.ref.startsWith(`cms/${vertical}/`)

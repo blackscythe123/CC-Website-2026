@@ -16,14 +16,15 @@ export default function SeniorTapes({resources}:{resources:ResourceItem[]}){
  const index=Math.min(selected,entries.length-1),entry=entries[index];
  const choose=(next:number)=>{if(busy||entries.length<2||((next+entries.length)%entries.length)===index)return;setBusy(true);setSelected((next+entries.length)%entries.length);release.current=setTimeout(()=>setBusy(false),700)};
  useEffect(()=>()=>{if(release.current)clearTimeout(release.current)},[]);
- useLayoutEffect(()=>{const section=root.current;if(!section)return;let frame=0,started=false;let tween:gsap.core.Tween|null=null;const phase={value:0};const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const clamp=gsap.utils.clamp(0,1);
-  const reset=()=>{tween?.kill();tween=null;phase.value=0;started=false;assembly.current.value=0};
-  const update=()=>{frame=0;const b=section.getBoundingClientRect(),h=innerHeight,nav=document.querySelector<HTMLElement>('.vertical-nav')?.offsetHeight||64;
-   // Wait until the section is mostly visible, then show the complete stagger even if scrolling pauses.
-   if(!started&&b.top<nav+(h-nav)*.28&&b.bottom>nav+(h-nav)*.5){started=true;tween=gsap.to(phase,{value:1,duration:reduced?0:2.8,ease:'none',onUpdate:schedule});}
-   if(started&&(b.bottom<=0||b.top>=h)){reset();}
-   const exit=clamp((b.bottom-h*.15)/(h*.5)),upper=clamp((h-b.top)/(h*.3));assembly.current.value=reduced?1:Math.min(phase.value,exit,upper);
-  };function schedule(){if(!frame)frame=requestAnimationFrame(update)}const navigate=(event:Event)=>{if((event as CustomEvent<{id:string}>).detail?.id==='senior-tapes'){reset();schedule()}};window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);window.addEventListener('ssn:section-change',navigate);schedule();return()=>{tween?.kill();cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('ssn:section-change',navigate)}},[]);
+ useLayoutEffect(()=>{const section=root.current;if(!section)return;let frame=0;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const clamp=gsap.utils.clamp(0,1);
+  const update=()=>{frame=0;const b=section.getBoundingClientRect(),h=innerHeight,nav=document.querySelector<HTMLElement>('.vertical-nav')?.offsetHeight||64,usable=h-nav;
+   // Scroll is the only clock: start with the section visibly entering, settle at its aligned position,
+   // hold through a little more travel, and reverse the same tape phases on either exit.
+   const entrance=clamp((h-usable*.18-b.top)/(usable*.82));
+   const exit=clamp((b.bottom-nav-usable*.12)/(usable*.62));
+   assembly.current.value=reduced?1:Math.min(entrance,exit);
+  };function schedule(){if(!frame)frame=requestAnimationFrame(update)}
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);window.addEventListener('ssn:section-change',schedule);schedule();return()=>{cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('ssn:section-change',schedule)}},[]);
 
  useEffect(()=>{const el=surface.current;if(!el)return;const wheel=(e:WheelEvent)=>{if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();if(Math.abs(e.deltaX)>20&&!busy)choose(index+(e.deltaX>0?1:-1))};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel)},[index,busy,entries.length]);
  const drag=useRef<{id:number;x:number;y:number}|null>(null);

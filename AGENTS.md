@@ -139,3 +139,9 @@ The central hub connecting all 8 technical verticals, cross-vertical blog index 
 
 ## 10. Naming Rule
 - Strictly "Coding Club", "SSN Coding Club", or "CC". NEVER use "Apex".
+
+## 11. Every Portal Feature Is CMS-Managed
+
+No portal content is hardcoded. Besides blogs, everything a portal shows (events, projects, hall of fame, resources, leaderboard, roadmap, and the main site's People) is a *section*: real files under `content/`, validated by `packages/content-schema/src/sections.mjs`, switched on per vertical in `content/verticals/<v>/sections.json`, and edited only through CMS Studio → Sections (PR on `section/<scope>/...`, published after server-side checks and green CI). Shared components take real props and show empty states; never add sample/dummy data or default props with fake content.
+
+To add a new section type, or one backed by live data, follow the checklist in `CLAUDE.md` §4: schema in `sections.mjs`, renderer in `packages/scrapbook-ui` registered in `VerticalPortalHome`, CMS form + pipeline tests in `apps/cms-studio`, and for live data a cached portal route plus an entry in `LIVE_CONTENT_PATTERNS` (`scripts/lib/affected-apps.mjs`). `scripts/__tests__/sections.test.mjs` enforces it. Design: `docs/designs/vertical-sections.md`.

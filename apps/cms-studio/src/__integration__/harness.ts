@@ -13,6 +13,11 @@ import * as remoteDraftsRoute from "@/app/api/posts/drafts/remote/route";
 import * as withdrawRoute from "@/app/api/posts/withdraw/route";
 import * as restoreRoute from "@/app/api/posts/restore/route";
 import * as publishedRoute from "@/app/api/posts/published/route";
+import * as sectionsRoute from "@/app/api/sections/route";
+import * as sectionsContentRoute from "@/app/api/sections/content/route";
+import * as sectionsPublishRoute from "@/app/api/sections/publish/route";
+import * as sectionsWithdrawRoute from "@/app/api/sections/withdraw/route";
+import * as sectionsEditorsRoute from "@/app/api/sections/editors/route";
 
 const ROUTES: Record<string, Record<string, (r: NextRequest) => Promise<Response>>> = {
   "/api/posts/draft": draftRoute as never,
@@ -25,6 +30,11 @@ const ROUTES: Record<string, Record<string, (r: NextRequest) => Promise<Response
   "/api/posts/withdraw": withdrawRoute as never,
   "/api/posts/restore": restoreRoute as never,
   "/api/posts/published": publishedRoute as never,
+  "/api/sections": sectionsRoute as never,
+  "/api/sections/content": sectionsContentRoute as never,
+  "/api/sections/publish": sectionsPublishRoute as never,
+  "/api/sections/withdraw": sectionsWithdrawRoute as never,
+  "/api/sections/editors": sectionsEditorsRoute as never,
 };
 
 // 1x1 transparent PNG

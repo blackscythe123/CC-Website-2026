@@ -118,6 +118,7 @@ test("validate-content: track and placement rules in CI", () => {
     const tracksDir = path.join(tmp, "content", "verticals", V, "tracks");
     const postsDir = path.join(tmp, "content", "verticals", V, "posts");
     fs.mkdirSync(tracksDir, { recursive: true });
+    fs.mkdirSync(postsDir, { recursive: true });
     fs.writeFileSync(path.join(tracksDir, "zz-test.json"), JSON.stringify(good()));
     const post = (name, extra) =>
       fs.writeFileSync(

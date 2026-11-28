@@ -1,0 +1,262 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import matter from "gray-matter";
+import { makeWorld, PNG_B64, type World } from "./harness";
+
+// CMS-managed portal sections (docs/designs/vertical-sections.md v1.1). Seed roles (harness): superadmins sa1, sa2;
+// ai-ml Head h1, Deputies d1 d2, Members m1 m2 d3; full-stack Head h2, Deputy d3. x1, x2 have no role.
+let w: World;
+const EVENT_PATH = "content/verticals/ai-ml/events/orientation.md";
+const event = (over: Record<string, unknown> = {}) => ({
+  title: "Orientation",
+  date: "2026-12-02",
+  time: "17:30",
+  venue: "Main hall",
+  kind: "community",
+  summary: "Meet the AI / ML vertical.",
+  ...over,
+});
+const target = (type: string, scope = "ai-ml", team?: string) => ({ scope, type, ...(team ? { team } : {}) });
+const save = (login: string, o: { slug?: string; fm?: Record<string, unknown>; create?: boolean; type?: string; scope?: string; team?: string; body?: string } = {}) =>
+  w.call(login, "POST", "/api/sections", {
+    change: {
+      target: target(o.type ?? "events", o.scope, o.team),
+      mode: "save",
+      slug: o.slug ?? "orientation",
+      frontmatter: o.fm ?? event(),
+      body: o.body ?? "Bring a laptop.",
+      create: o.create ?? true,
+    },
+  });
+const publish = (login: string, pull: number, sha?: string) =>
+  w.call(login, "POST", "/api/sections/publish", { pullNumber: pull, expectedHeadSha: sha ?? w.fake.headSha(pull) });
+const grant = (login: string, who: string, type = "events", action = "grant", vertical = "ai-ml") =>
+  w.call(login, "POST", "/api/sections/editors", { vertical, type, login: who, action });
+const lastMainMessage = () => w.fake.history("main")[0].message;
+
+beforeEach(() => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  w = makeWorld();
+});
+afterEach(() => {
+  expect(w.fake.unhandled).toEqual([]);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("sections: Head and Superadmin", () => {
+  it("the Head adds an event and publishes it; main gets one squash commit with Section-edited-by", async () => {
+    const r = await save("h1");
+    expect(r.status).toBe(200);
+    expect(r.json.branch).toMatch(/^section\/ai-ml\/events-orientation-\d+$/);
+    expect(w.fake.readText("main", EVENT_PATH)).toBeNull();
+    const p = await publish("h1", r.json.pullNumber);
+    expect(p.status).toBe(200);
+    const text = w.fake.readText("main", EVENT_PATH)!;
+    expect(matter(text).data).toMatchObject({ title: "Orientation", kind: "community", date: "2026-12-02" });
+    const msg = lastMainMessage();
+    expect(msg.split("\n")[0]).toBe(`feat(ai-ml): update events orientation (#${r.json.pullNumber})`);
+    expect(msg).toContain("Authored-by: @h1 <h1@users.noreply.github.com>");
+    expect(msg).toContain("Section-edited-by: @h1 <h1@users.noreply.github.com> (vertical_head)");
+    expect(w.fake.branches("section/")).toEqual([]);
+  });
+
+  it("invalid content is refused before anything is written", async () => {
+    const before = w.mainTip();
+    const bad = await save("h1", { fm: event({ registrationUrl: "javascript:alert(1)" }) });
+    expect(bad.status).toBe(400);
+    expect(bad.json.error).toMatch(/https/);
+    const extra = await save("h1", { fm: { ...event(), secret: "x" } });
+    expect(extra.status).toBe(400);
+    expect(w.fake.branches("section/")).toEqual([]);
+    expect(w.mainTip()).toBe(before);
+  });
+
+  it("a Head has no power in another vertical; a Superadmin works everywhere", async () => {
+    expect((await save("h2")).status).toBe(403);
+    const r = await save("sa1");
+    expect(r.status).toBe(200);
+    expect((await publish("h2", r.json.pullNumber)).status).toBe(403);
+    expect((await publish("sa1", r.json.pullNumber)).status).toBe(200);
+    expect(lastMainMessage()).toContain("(superadmin)");
+  });
+
+  it("only the Head or a Superadmin can switch sections on, and the config is validated", async () => {
+    const cfg = (login: string, data: unknown) => w.call(login, "POST", "/api/sections", { change: { target: { scope: "ai-ml", type: "sections" }, mode: "config", data } });
+    expect((await cfg("d1", { version: 1, sections: [{ type: "events" }] })).status).toBe(403);
+    expect((await cfg("h1", { version: 1, sections: [{ type: "events" }, { type: "events" }] })).status).toBe(400);
+    const ok = await cfg("h1", { version: 1, sections: [{ type: "events" }, { type: "leaderboard", title: "Standings" }] });
+    expect(ok.status).toBe(200);
+    expect((await publish("h1", ok.json.pullNumber)).status).toBe(200);
+    expect(w.fake.readJson("main", "content/verticals/ai-ml/sections.json").sections).toHaveLength(2);
+  });
+
+  it("publishing waits for green CI on the exact version", async () => {
+    const r = await save("h1");
+    w.fake.ciStatus.set(r.json.headSha, "in_progress");
+    expect((await publish("h1", r.json.pullNumber)).status).toBe(409);
+    w.fake.ciStatus.set(r.json.headSha, "failure");
+    expect((await publish("h1", r.json.pullNumber)).status).toBe(409);
+    w.fake.ciStatus.set(r.json.headSha, "success");
+    expect((await publish("h1", r.json.pullNumber)).status).toBe(200);
+  });
+
+  it("the second of two requests editing the same item is refused once the first is published", async () => {
+    const first = await save("h1");
+    await publish("h1", first.json.pullNumber);
+    const a = await save("h1", { create: false, fm: event({ venue: "Hall A" }) });
+    const b = await save("sa1", { create: false, fm: event({ venue: "Hall B" }) });
+    expect((await publish("h1", a.json.pullNumber)).status).toBe(200);
+    const stale = await publish("sa1", b.json.pullNumber);
+    expect(stale.status).toBe(409);
+    expect(matter(w.fake.readText("main", EVENT_PATH)!).data.venue).toBe("Hall A");
+  });
+
+  it("an item can be removed, and a stale version can't be published", async () => {
+    const r = await save("h1");
+    expect((await publish("h1", r.json.pullNumber, "0".repeat(40))).status).toBe(409);
+    await publish("h1", r.json.pullNumber);
+    const del = await w.call("h1", "POST", "/api/sections", { change: { target: target("events"), mode: "delete", slug: "orientation" } });
+    expect(del.status).toBe(200);
+    expect((await publish("h1", del.json.pullNumber)).status).toBe(200);
+    expect(w.fake.readText("main", EVENT_PATH)).toBeNull();
+    expect(lastMainMessage().split("\n")[0]).toMatch(/^chore\(ai-ml\): remove events orientation \(#\d+\)$/);
+  });
+
+  it("a poster upload goes into this vertical's upload folder on the request only", async () => {
+    const r = await w.call("h1", "POST", "/api/sections", {
+      change: { target: target("events"), mode: "save", slug: "orientation", frontmatter: event(), body: "", create: true },
+      images: [{ field: "poster", filename: "poster.png", base64: PNG_B64 }],
+    });
+    expect(r.status).toBe(200);
+    const poster = String(matter(w.fake.readText(r.json.branch, EVENT_PATH)!).data.poster);
+    expect(poster).toMatch(/^\/uploads\/sections\/ai-ml\/orientation-[a-z0-9]+\.png$/);
+    expect(w.fake.readFile("main", `apps/main-portal/public${poster}`)).toBeNull();
+    expect((await publish("h1", r.json.pullNumber)).status).toBe(200);
+    expect(w.fake.readFile("main", `apps/main-portal/public${poster}`)).not.toBeNull();
+  });
+});
+
+describe("sections: granted editors", () => {
+  it("a Member can't edit until the Head grants access; then they publish directly as editor", async () => {
+    expect((await save("m1")).status).toBe(403);
+    const g = await grant("h1", "m1");
+    expect(g.status).toBe(200);
+    expect(w.rolesOnMain().section_editors).toEqual({ "ai-ml": { events: ["m1"] } });
+    expect(lastMainMessage()).toMatch(/^chore\(governance\): grant @m1 events access in ai-ml by @h1/);
+    const r = await save("m1");
+    expect(r.status).toBe(200);
+    expect((await publish("m1", r.json.pullNumber)).status).toBe(200);
+    expect(lastMainMessage()).toContain("Section-edited-by: @m1 <m1@users.noreply.github.com> (editor)");
+  });
+
+  it("only the Head or a Superadmin grants, and only to that vertical's Members and Deputies", async () => {
+    expect((await grant("d1", "m1")).status).toBe(403);
+    expect((await grant("m1", "m2")).status).toBe(403);
+    expect((await grant("h2", "m1")).status).toBe(403);
+    expect((await grant("h1", "x1")).status).toBe(400);
+    expect((await grant("h1", "h2")).status).toBe(400);
+    expect((await grant("h1", "m1", "nonsense")).status).toBe(400);
+    expect((await grant("sa1", "d1", "leaderboard")).status).toBe(200);
+  });
+
+  it("access is per section type and per vertical", async () => {
+    await grant("h1", "m1");
+    expect((await save("m1", { type: "projects", slug: "bot", fm: { title: "Bot", tagline: "t", summary: "s" } })).status).toBe(403);
+    expect((await save("m1", { scope: "full-stack" })).status).toBe(403);
+    const cfg = await w.call("m1", "POST", "/api/sections", { change: { target: { scope: "ai-ml", type: "sections" }, mode: "config", data: { version: 1, sections: [] } } });
+    expect(cfg.status).toBe(403);
+  });
+
+  it("revoking access (or losing the role) stops an open request from being published", async () => {
+    await grant("h1", "m1");
+    const r = await save("m1");
+    await grant("h1", "m1", "events", "revoke");
+    expect((await publish("m1", r.json.pullNumber)).status).toBe(403);
+    // the Head can still publish it, but the author changed it, so the author must be allowed too
+    expect((await publish("h1", r.json.pullNumber)).status).toBe(403);
+  });
+
+  it("extra files pushed onto the request branch block publishing", async () => {
+    await grant("h1", "m1");
+    const r = await save("m1");
+    w.fake.push(r.json.branch, { "content/club/roles.json": "{}" }, { author: "m1" });
+    const p = await publish("m1", r.json.pullNumber);
+    expect(p.status).toBe(400);
+    expect(w.fake.readJson("main", "content/club/roles.json").superadmins).toEqual(["sa1", "sa2"]);
+  });
+
+  it("someone without access who changed the request blocks publishing, even for the Head", async () => {
+    await grant("h1", "m1");
+    const r = await save("m1");
+    w.fake.push(r.json.branch, { [EVENT_PATH]: "---\ntitle: \"Hacked\"\n---\n" }, { author: "d2" });
+    expect((await publish("m1", r.json.pullNumber)).status).toBe(403);
+    expect((await publish("h1", r.json.pullNumber)).status).toBe(403);
+    expect(w.fake.readText("main", EVENT_PATH)).toBeNull();
+  });
+
+  it("content pushed outside the Studio is re-validated at publish", async () => {
+    const r = await save("h1");
+    w.fake.push(r.json.branch, { [EVENT_PATH]: "---\ntitle: \"Only a title\"\n---\n" }, { author: "h1" });
+    const p = await publish("h1", r.json.pullNumber);
+    expect(p.status).toBe(409);
+    expect(p.json.error).toMatch(/isn't valid/);
+  });
+
+  it("the author or a section editor can withdraw; others can't", async () => {
+    await grant("h1", "m1");
+    const r = await save("m1");
+    expect((await w.call("m2", "POST", "/api/sections/withdraw", { pullNumber: r.json.pullNumber })).status).toBe(403);
+    expect((await w.call("m1", "POST", "/api/sections/withdraw", { pullNumber: r.json.pullNumber })).status).toBe(200);
+    expect(w.fake.pull(r.json.pullNumber).state).toBe("closed");
+  });
+});
+
+describe("sections: leaderboard, people and club sections", () => {
+  it("a leaderboard is saved as one validated JSON file", async () => {
+    const board = { version: 1, boards: [{ id: "dec", title: "December", period: "Dec 2026", unit: "points", status: "active", entries: [{ id: "asha", name: "Asha", score: 30 }] }] };
+    const bad = await w.call("h1", "POST", "/api/sections", { change: { target: target("leaderboard"), mode: "json", data: { ...board, boards: [{ ...board.boards[0], entries: [{ id: "a", name: "A", score: "lots" }] }] } } });
+    expect(bad.status).toBe(400);
+    const r = await w.call("h1", "POST", "/api/sections", { change: { target: target("leaderboard"), mode: "json", data: board } });
+    expect(r.status).toBe(200);
+    expect((await publish("h1", r.json.pullNumber)).status).toBe(200);
+    expect(w.fake.readJson("main", "content/verticals/ai-ml/leaderboard.json")).toEqual(board);
+  });
+
+  it("people: a Head edits their own vertical's team, a PR Head every team, Superadmins appoint PR Heads", async () => {
+    const person = { name: "Asha", role: "Deputy", github: "asha" };
+    expect((await save("h1", { scope: "club", type: "people", team: "ai-ml", slug: "asha", fm: person })).status).toBe(200);
+    expect((await save("h1", { scope: "club", type: "people", team: "full-stack", slug: "asha", fm: person })).status).toBe(403);
+    expect((await save("m1", { scope: "club", type: "people", team: "pr", slug: "asha", fm: person })).status).toBe(403);
+    expect((await w.call("h1", "POST", "/api/sections/editors", { prHead: "m1", action: "grant" })).status).toBe(403);
+    expect((await w.call("sa1", "POST", "/api/sections/editors", { prHead: "m1", action: "grant" })).status).toBe(200);
+    const r = await save("m1", { scope: "club", type: "people", team: "pr", slug: "asha", fm: person });
+    expect(r.status).toBe(200);
+    expect((await publish("m1", r.json.pullNumber)).status).toBe(200);
+    expect(lastMainMessage()).toContain("(pr_head)");
+    expect(w.fake.readText("main", "content/club/people/pr/asha.md")).toContain('"Asha"');
+  });
+
+  it("club events and the club roadmap are Superadmin-only", async () => {
+    expect((await save("h1", { scope: "club" })).status).toBe(403);
+    const r = await save("sa1", { scope: "club" });
+    expect(r.status).toBe(200);
+    expect(r.json.branch).toMatch(/^section\/club\//);
+    expect((await publish("sa1", r.json.pullNumber)).status).toBe(200);
+    expect(w.fake.readText("main", "content/club/events/orientation.md")).not.toBeNull();
+  });
+
+  it("the overview lists what each user can edit and their open requests", async () => {
+    await grant("h1", "m1");
+    const r = await save("m1");
+    const m1 = await w.call("m1", "GET", "/api/sections");
+    expect(m1.json.targets).toEqual([{ scope: "ai-ml", types: ["events"], manage: false }]);
+    expect(m1.json.requests.map((q: { pullNumber: number }) => q.pullNumber)).toEqual([r.json.pullNumber]);
+    const h1 = await w.call("h1", "GET", "/api/sections");
+    expect(h1.json.managed.map((m: { vertical: string }) => m.vertical)).toEqual(["ai-ml"]);
+    expect(h1.json.requests).toHaveLength(1);
+    const x1 = await w.call("x1", "GET", "/api/sections");
+    expect(x1.json.targets).toEqual([]);
+    expect(x1.json.requests).toEqual([]);
+  });
+});

@@ -21,9 +21,16 @@ const inVertical = (r: ClubRoles, l: string, v: string) => has(r.deputies?.[v], 
 export function sectionEditorRole(roles: ClubRoles, login: string, t: SectionTarget): SectionEditorRole | null {
   const def = SECTION_TYPES[t.type];
   if (!def || !login) return null;
+  // The target itself must be real before anyone (Superadmins included) gets a role for it.
+  if (t.scope === "club") {
+    if (!def.scopes.includes("club")) return null;
+    if (t.type === "people" && (!t.team || !PEOPLE_TEAMS.includes(t.team))) return null;
+  } else if (!def.scopes.includes("vertical") || !roles.vertical_heads || !(t.scope in roles.vertical_heads)) {
+    return null;
+  }
   if (isSuper(roles, login)) return "superadmin";
   if (t.scope === "club") {
-    if (t.type !== "people" || !t.team || !PEOPLE_TEAMS.includes(t.team)) return null;
+    if (t.type !== "people") return null;
     if (has(roles.pr_heads, login)) return "pr_head";
     if (isHead(roles, login, t.team)) return "vertical_head";
     return null;

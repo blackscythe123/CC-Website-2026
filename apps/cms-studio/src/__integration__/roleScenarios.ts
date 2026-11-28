@@ -44,7 +44,7 @@ export function defineRoleScenarios() {
       expect(w.fake.readText("main", CODEOWNERS_PATH)).toContain("@sa1 @sa2");
       expect(w.fake.readText(prev, CODEOWNERS_PATH)).toBe("* @sa1 @sa2\n"); // seed
       expect(w.fake.readText("main", CODEOWNERS_PATH)).not.toBe("* @sa1 @sa2\n"); // regenerated in the same commit
-      expect(w.fake.readText("main", CODEOWNERS_PATH)).toContain("content/verticals/ai-ml/** @h1 @d1 @d2");
+      expect(w.fake.readText("main", CODEOWNERS_PATH)).toContain("content/verticals/ai-ml/** @sa1 @sa2 @h1 @d1 @d2"); // Superadmins first (last-match rule)
 
       expect(collabCalls("PUT").map((c) => c.path.split("/").pop())).toEqual(["x1"]);
       expect(w.fake.invitations.has("x1")).toBe(true);
@@ -136,7 +136,7 @@ export function defineRoleScenarios() {
       expect(roles.deputies["ai-ml"]).toEqual(["d1", "d2", "m2"]);
       expect(roles.members["ai-ml"]).toEqual(["m1", "d3"]);
       expect(w.fake.history("main").length).toBe(n + 1);
-      expect(w.fake.readText("main", CODEOWNERS_PATH)).toContain("content/verticals/ai-ml/** @h1 @d1 @d2 @m2");
+      expect(w.fake.readText("main", CODEOWNERS_PATH)).toContain("content/verticals/ai-ml/** @sa1 @sa2 @h1 @d1 @d2 @m2");
     });
 
     it("the promoted deputy immediately counts toward quorum (live roles)", async () => {

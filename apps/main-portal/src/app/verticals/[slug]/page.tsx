@@ -2,10 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getVerticalBySlug, getAllVerticalSlugs } from "@/lib/verticals";
 import { getPostsByVertical, resolveContentDir } from "@/lib/posts";
+import { loadPeople } from "@coding-club/content-render/sections";
+import { resolveLeaders } from "@/lib/leaders";
 import { loadTracks } from "@coding-club/content-render/server";
 import portals from "../../../../../../content/club/portals.json";
 import roles from "../../../../../../content/club/roles.json";
 import type { Metadata } from "next";
+import { CMS_ADMIN_URL } from "@/lib/cms-url";
 
 export async function generateStaticParams() {
   return getAllVerticalSlugs().map((slug) => ({ slug }));
@@ -21,7 +24,7 @@ export async function generateMetadata({
   if (!vertical) return { title: "Vertical Not Found" };
 
   return {
-    title: `${vertical.name} | SSN Coding Club`,
+    title: vertical.name,
     description: vertical.tagline,
   };
 }
@@ -40,10 +43,13 @@ export default async function VerticalDynamicPage({
 
   const posts = getPostsByVertical(slug);
   const byVertical = (m: unknown) => ((m as Record<string, string[]> | undefined)?.[slug] ?? []);
-  const leaders = [
-    ...byVertical(roles.vertical_heads).map((login) => ({ login, role: "Vertical Head" })),
-    ...byVertical(roles.deputies).map((login) => ({ login, role: "Deputy" })),
-  ];
+  const leaders = resolveLeaders(
+    [
+      ...byVertical(roles.vertical_heads).map((login) => ({ login, role: "Vertical Head" })),
+      ...byVertical(roles.deputies).map((login) => ({ login, role: "Deputy" })),
+    ],
+    loadPeople(resolveContentDir(), slug),
+  );
   // Tracks live on the vertical's own portal (progress is saved per site), so the hub links out.
   const portalDomain = (portals as { vertical: string; domain: string }[]).find((p) => p.vertical === slug)?.domain;
   const tracks = portalDomain ? loadTracks(resolveContentDir(), slug) : [];
@@ -122,8 +128,9 @@ export default async function VerticalDynamicPage({
                     <img src={`https://github.com/${l.login}.png?size=96`} alt="" width={40} height={40} className="h-10 w-10 rounded-full border border-stone-200 bg-stone-100" loading="lazy" />
                     <div className="min-w-0">
                       <a href={`https://github.com/${l.login}`} target="_blank" rel="noopener noreferrer" className="block truncate font-bold text-stone-900 text-sm hover:text-[#F43F5E] transition">
-                        @{l.login}
+                        {l.displayName ?? `@${l.login}`}
                       </a>
+                      {l.displayName ? <div className="truncate text-xs text-stone-500">@{l.login}</div> : null}
                       <div className="text-xs text-stone-500">{l.role}</div>
                     </div>
                   </li>
@@ -171,7 +178,7 @@ export default async function VerticalDynamicPage({
           </div>
 
           <a
-            href="https://cc-cms-studio.vercel.app/admin"
+            href={CMS_ADMIN_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 self-start rounded-xl bg-stone-900 px-4 py-2 text-xs font-mono font-bold text-white shadow-xs hover:bg-stone-800 transition"
@@ -185,7 +192,7 @@ export default async function VerticalDynamicPage({
           <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-white p-12 text-center text-sm text-stone-500 font-mono">
             No posts published in this vertical yet. Use{" "}
             <a
-              href="https://cc-cms-studio.vercel.app/admin"
+              href={CMS_ADMIN_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#F43F5E] underline font-bold"

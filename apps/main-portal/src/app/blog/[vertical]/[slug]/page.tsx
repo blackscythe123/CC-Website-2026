@@ -6,6 +6,7 @@ import { commentTerm, commentsOn } from "@coding-club/content-render";
 import { loadCommentsConfig } from "@coding-club/content-render/server";
 import { getVerticalBySlug } from "@/lib/verticals";
 import type { Metadata } from "next";
+import { CMS_ADMIN_URL } from "@/lib/cms-url";
 
 export async function generateStaticParams() {
   const posts = getAllPosts();
@@ -25,8 +26,16 @@ export async function generateMetadata({
   if (!post) return { title: "Article Not Found" };
 
   return {
-    title: `${post.title} | SSN Coding Club`,
+    title: post.title,
     description: post.summary,
+    openGraph: {
+      type: "article",
+      title: post.title,
+      description: post.summary,
+      ...(post.date ? { publishedTime: post.date } : {}),
+      authors: [post.author],
+      ...(post.coverImage ? { images: [post.coverImage] } : {}),
+    },
   };
 }
 
@@ -192,7 +201,7 @@ export default async function BlogPostPage({
             </Link>
           )}
           <a
-            href="https://cc-cms-studio.vercel.app/admin"
+            href={CMS_ADMIN_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-stone-500 hover:text-stone-900 transition"

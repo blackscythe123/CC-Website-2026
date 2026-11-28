@@ -20,6 +20,8 @@ jobs:
   validate-and-test:
     name: "Validate Content & Build Apps"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: "Checkout Repository"
@@ -58,7 +60,7 @@ jobs:
         uses: pnpm/action-setup@v4
 
       - name: "Install Dependencies"
-        run: pnpm install --frozen-lockfile=false
+        run: pnpm install --frozen-lockfile
 
       - name: "Run Content CI Validation Test"
         run: pnpm run test:content
@@ -135,8 +137,11 @@ jobs:
     concurrency:
       group: vercel-deploy-${{ matrix.app }}
       cancel-in-progress: false
+    permissions:
+      contents: read
+    # VERCEL_TOKEN is deliberately NOT a job-level env: only the steps that call the Vercel API receive it,
+    # so `vercel build` (which runs the apps' own build scripts and dependencies) never sees it.
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE || 'team_GL82yxgeC9KMT665pOBeoAhx' }}
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -149,16 +154,24 @@ jobs:
       - uses: pnpm/action-setup@v4
 
       - name: "Install Vercel CLI"
-        run: npm install --global vercel@latest
+        # Pinned: a floating tag would run whatever was published last with the deploy token in scope.
+        run: npm install --global vercel@68.0.0
 
       - name: "Link Vercel project cc-${{ matrix.app }}"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel link --yes --project "cc-${{ matrix.app }}" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
 
       - name: "Pull production settings and env"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel pull --yes --environment=production --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
 
       - name: "Build"
-        run: vercel build --prod --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
+        # No token: build only reads the .vercel/ settings and env that `vercel pull` wrote.
+        run: vercel build --prod
 
       - name: "Deploy to production"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel deploy --prebuilt --prod --archive=tgz --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"

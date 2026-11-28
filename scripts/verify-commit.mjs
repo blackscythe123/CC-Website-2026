@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 
 // ---------------------------------------------------------------------------
 // Modes
@@ -118,7 +119,7 @@ function validateTrailer(line) {
  * Validate one commit message. Throws PolicyError on violation, returns a summary string.
  * isMerge: caller knows the commit has 2+ parents.
  */
-function checkMessage(rawMsg, { hookMode = false, isMerge = false } = {}) {
+function checkMessage(rawMsg, { hookMode = false, isMerge = false, rangeMode = false } = {}) {
   // In hook mode the file still contains git's template comments ('#' lines) and,
   // for `git commit -v`, a scissors line followed by the diff. Git strips these
   // itself, so they are not part of the commit and must not be validated.
@@ -142,10 +143,19 @@ function checkMessage(rawMsg, { hookMode = false, isMerge = false } = {}) {
       firstLine.startsWith("Merge pull request ") ||
       firstLine.startsWith("Merge remote-tracking branch "));
 
+  // In range (CI) mode a subject alone never earns an exemption: autosquash commits must be
+  // squashed before merging, and a revert is only exempt when git generated its body.
+  if (rangeMode && !isMerge && (firstLine.startsWith("fixup! ") || firstLine.startsWith("squash! "))) {
+    fail("fixup!/squash! commits are not allowed in a pull request. Squash them before pushing.", `Message: "${firstLine}"`);
+  }
+  const genuineRevert =
+    firstLine.startsWith('Revert "') &&
+    (!rangeMode || bodyLines.some((l) => /^This reverts commit [0-9a-f]{7,40}/.test(l)));
+
   const exemptKind =
     isMerge || hookMerge
       ? "merge"
-      : firstLine.startsWith('Revert "')
+      : genuineRevert
       ? "revert"
       : firstLine.startsWith("fixup! ") || firstLine.startsWith("squash! ")
       ? "autosquash"
@@ -251,7 +261,7 @@ function main(argv) {
       }
       checked++;
       try {
-        console.log(`✅ ${sha.slice(0, 7)} ${checkMessage(rest.join("\x00"))}`);
+        console.log(`✅ ${sha.slice(0, 7)} ${checkMessage(rest.join("\x00"), { rangeMode: true })}`);
       } catch (err) {
         failed++;
         console.error(`Commit ${sha}:`);
@@ -287,4 +297,8 @@ function main(argv) {
   }
 }
 
-process.exit(main(process.argv.slice(2)));
+export { checkMessage };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exit(main(process.argv.slice(2)));
+}

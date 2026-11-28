@@ -1,33 +1,33 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {ArrowDown,ArrowUpRight,Code2,BookOpen,Lightbulb,Users,Terminal} from 'lucide-react';
+import {ArrowDown} from 'lucide-react';
+import {landingCommands,type HomeAvailability} from '../lib/home-pages';
 
-const commands=[['verticals','explore our verticals','#ef2d86'],['events','view upcoming events','#f07939'],['blogs','read our latest blogs','#d1a22e'],['projects','check out our projects','#13866d'],['people','meet the team','#5847bd'],['roadmap','our club journey','#8877a0'],['join','find your people','#13866d'],['about','know more about us','#74468b']];
 const headline=['A community','for curious minds','who build._'];
 function TypeLine({value,delay=0,className=''}:{value:string,delay?:number,className?:string}){
  const [length,setLength]=useState(0);
  useEffect(()=>{let timer:ReturnType<typeof setInterval>;const starter=setTimeout(()=>{timer=setInterval(()=>setLength(v=>{if(v>=value.length){clearInterval(timer);return v;}return v+1;}),55);},delay);return()=>{clearTimeout(starter);clearInterval(timer);};},[value,delay]);
  return <span className={className}>{value.slice(0,length)}<span className={`typing-caret ${length===value.length?'typing-caret-done':''}`}/></span>;
 }
-export default function Landing({onNavigate}:{onNavigate?:(route:string)=>void}={}){
+export default function Landing({onNavigate,available}:{onNavigate?:(route:string)=>void;available:HomeAvailability}){
+ const commands=landingCommands(available);const commandKey=commands.map(([c])=>c).join();
  const router=useRouter();const screenRef=useRef<HTMLDivElement>(null);const [input,setInput]=useState('');const [message,setMessage]=useState('');
  const navigate=useCallback((route:string)=>{
   if(onNavigate){onNavigate(route);return}
-  router.push(route==='/roadmap'?'/#section-roadmap':route);
+  router.push(route==='/roadmap'||route==='/about'?'/#section-'+route.slice(1):route);
  },[router,onNavigate]);
  useEffect(()=>{const trigger=(event:Event)=>{const route=(event as CustomEvent<string>).detail||'/verticals';navigate(route);};window.addEventListener('ssn:landing-escape',trigger);return()=>window.removeEventListener('ssn:landing-escape',trigger);},[navigate]);
- const goProjects=useCallback(()=>navigate('/projects'),[navigate]);
  const goAbout=useCallback(()=>navigate('/about'),[navigate]);
- useEffect(()=>{['verticals','events','blogs','projects','people','join'].forEach(v=>router.prefetch('/'+v));},[router]);
+ useEffect(()=>{commandKey.split(',').filter(c=>!['roadmap','about'].includes(c)).forEach(v=>router.prefetch('/'+v));},[router,commandKey]);
  const submit=(e:React.FormEvent)=>{e.preventDefault();const command=input.trim().toLowerCase().replace(/^\//,'');
   const target=command==='project'?'projects':command;
-  if(['verticals','events','blogs','projects','roadmap','people','join','about'].includes(target)){navigate('/'+target)}
-  else if(command==='help'){setMessage('available: verticals, events, blogs, projects, roadmap, people, join, about')}
-  else{setMessage('type verticals, events, blogs, projects, roadmap, people, join or about')}
+  const names=commands.map(([c])=>c);
+  if(names.includes(target)){navigate('/'+target)}
+  else if(command==='help'){setMessage('available: '+names.join(', '))}
+  else{setMessage('type '+names.slice(0,-1).join(', ')+' or '+names[names.length-1])}
   setInput('');};
  return <main className='landing-shell realistic-landing'><link rel="preload" as="image" href="/desk-scene-succulents-v3.webp" media="(min-width:1100px)" fetchPriority="high"/><link rel="preload" as="image" href="/desk-scene-succulents-v3-mobile.webp" media="(max-width:1099px)" fetchPriority="high"/>
-  <header className='landing-nav' style={{display:'none'}}><div className='traffic'><i/><i/><i/></div><span className='landing-brand'>ssn@codingclub:~</span><nav aria-label='Main navigation'><a className='active' href='/'>01. home</a><a href='/verticals' onClick={e=>{e.preventDefault();navigate('/verticals')}}>02. verticals</a><a href='/events' onClick={e=>{e.preventDefault();navigate('/events')}}>03. events</a><a href='/blogs' onClick={e=>{e.preventDefault();navigate('/blogs')}}>04. blogs</a><a href='/projects' onClick={e=>{e.preventDefault();goProjects();}}>05. projects</a><a href='/people' onClick={e=>{e.preventDefault();navigate('/people')}}>06. people</a><a href='/#verticals'>07. about</a></nav><a className='landing-join' href='mailto:hello@ssncodingclub.com'>join us ↗</a></header>
   <section className='photo-hero' aria-label='SSN Coding Club landing page'>
     <div className='photo-screen' ref={screenRef}>
     <div className='display-main'><div className='terminal-welcome'>ssn@codingclub:~$ <b><TypeLine value='welcome' delay={120}/></b></div><div className='hero-headline'>{headline.map((line,i)=><div key={line} className={i===2?'pink-text':''}><TypeLine value={line} delay={380+i*1050}/></div>)}</div><p className='hero-description'>SSN Coding Club is a space to explore technology<br className='desktop-break'/> in all its forms — through workshops, projects,<br className='desktop-break'/> blogs and a community that learns and builds together.</p>
@@ -38,6 +38,5 @@ export default function Landing({onNavigate}:{onNavigate?:(route:string)=>void}=
     </div>
     <button className='scroll-to-projects photo-scroll' onClick={goAbout} aria-label='Enter about'><ArrowDown size={26}/></button>
   </section>
-  <section className='landing-teaser' id='verticals' style={{display:'none'}}><div className='teaser-top'><span>ssn@codingclub:~$ <b>verticals</b></span><span>[ 07 verticals ]</span></div><h2><span>//</span> OUR VERTICALS</h2><p>Same community, different interests. Scroll or enter <strong>projects</strong> to explore what we've built.</p><div className='teaser-notes'>{[['01','FULL STACK','#a7d8f3'],['02','AI / ML','#f7b2c6'],['03','CYBERSECURITY','#b7dcaa'],['04','AR / VR','#f7c29e'],['05','DESIGN','#d5b5ee'],['06','PR','#f4df9d'],['07','OPEN SOURCE','#a5e1d7']].map(([n,label,color])=><div key={n} style={{'--note':color} as React.CSSProperties}><span>{n}</span><b>{label}</b></div>)}</div><button className='teaser-projects-link' onClick={()=>navigate('/projects')}>explore projects <ArrowUpRight size={17}/></button></section>
  </main>;
 }

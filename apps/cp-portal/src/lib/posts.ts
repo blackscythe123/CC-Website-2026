@@ -81,10 +81,18 @@ export function getPortalPosts(): PortalPostSummary[] {
 
   const files = fs.readdirSync(postsDir);
   for (const file of files) {
-    if (file.endsWith(".md")) {
+    if (file.endsWith(".md") && SAFE_SLUG.test(file.replace(/\.md$/, ""))) {
       const filePath = path.join(postsDir, file);
       const raw = fs.readFileSync(filePath, "utf8");
-      const { data, content } = safeMatter(raw);
+      let parsed: ReturnType<typeof safeMatter>;
+      try {
+        parsed = safeMatter(raw);
+      } catch (error) {
+        // One malformed post must not take the whole portal build down.
+        console.warn(`Skipping ${file}: could not parse its frontmatter (${error instanceof Error ? error.message : String(error)})`);
+        continue;
+      }
+      const { data, content } = parsed;
       const slug = file.replace(/\.md$/, "");
 
       if (isVisibleOnThisPortal(data.targetPortals)) {
@@ -96,7 +104,7 @@ export function getPortalPosts(): PortalPostSummary[] {
           author: data.author || "Contributor",
           summary: data.summary || "",
           coverImage: data.coverImage || "",
-          tags: Array.isArray(data.tags) ? data.tags : [],
+          tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
           readMinutes: estimateReadMinutes(content),
           placement: parsePlacement(data.placement),
         });
@@ -104,7 +112,7 @@ export function getPortalPosts(): PortalPostSummary[] {
     }
   }
 
-  return posts.sort((a, b) => (a.date < b.date ? 1 : -1));
+  return posts.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.slug.localeCompare(b.slug)));
 }
 
 export async function getPortalPost(slug: string): Promise<PortalPostDetail | null> {
@@ -121,7 +129,13 @@ export async function getPortalPost(slug: string): Promise<PortalPostDetail | nu
   }
 
   const raw = fs.readFileSync(filePath, "utf8");
-  const { data, content } = safeMatter(raw);
+  let parsed: ReturnType<typeof safeMatter>;
+  try {
+    parsed = safeMatter(raw);
+  } catch {
+    return null;
+  }
+  const { data, content } = parsed;
 
   if (!isVisibleOnThisPortal(data.targetPortals)) {
     return null;
@@ -139,7 +153,7 @@ export async function getPortalPost(slug: string): Promise<PortalPostDetail | nu
     author: data.author || "Contributor",
     summary: data.summary || "",
     coverImage: data.coverImage || "",
-    tags: Array.isArray(data.tags) ? data.tags : [],
+    tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     readMinutes: estimateReadMinutes(content),
     placement: parsePlacement(data.placement),
     contentHtml: injectEmbeds(processed.toString(), embeds),

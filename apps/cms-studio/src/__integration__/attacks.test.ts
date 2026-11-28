@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeWorld, PNG_B64, UPLOADS, ROLES_PATH, articleMd, type World } from "./harness";
+import { REPO } from "./fakeGithub";
 
 let w: World;
 const AI = (slug: string) => `content/verticals/ai-ml/posts/${slug}.md`;
@@ -166,7 +167,7 @@ describe("10. revising someone else's / non-CMS PRs", () => {
     const forkBranch = "draft/ai-ml/forked-44444";
     w.fake.createBranch("tmp-fork-source");
     const sha = w.fake.push("tmp-fork-source", { [AI("forked")]: articleMd({ title: "Forked", vertical: "ai-ml", author: "m1" }) }, { author: "m1" });
-    const pr = w.fake.openPull({ author: "m1", head: forkBranch, headRepo: "m1/CC-Website-2026", forkSha: sha, title: "feat(ai-ml): Forked" });
+    const pr = w.fake.openPull({ author: "m1", head: forkBranch, headRepo: `m1/${REPO}`, forkSha: sha, title: "feat(ai-ml): Forked" });
     const rev = await w.submit("m1", { title: "Forked", slug: "forked", pullNumber: pr.number, cover: false });
     expect(rev.status).toBe(400);
     expect(w.fake.hasBranch(forkBranch)).toBe(false);

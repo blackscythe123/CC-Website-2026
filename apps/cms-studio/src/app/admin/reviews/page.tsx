@@ -6,7 +6,7 @@ import { useStudio } from "@/components/shell/StudioContext";
 import { useToast } from "@/components/toast/ToastProvider";
 import { approvalTarget } from "@/lib/governance";
 import { authorRoleIn, reviewProgress } from "@/lib/reviewProgress";
-import { readApiJson } from "@/lib/hooks/apiClient";
+import { isStaleReviewResponse, readApiJson } from "@/lib/hooks/apiClient";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
 import { Button, ConfirmDialog, EmptyState, Skeleton, TabPanel, Tabs } from "@/components/ui";
 import { AllCaughtUp, NoDrafts } from "@/components/illustrations";
@@ -112,7 +112,7 @@ export default function ReviewsPage() {
         body: JSON.stringify({ pullNumber: pr.number, action: "approve", expectedHeadSha }),
       });
       const { ok, status, data } = await readApiJson(res);
-      if (status === 409) return await handleStale();
+      if (isStaleReviewResponse(status, data)) return await handleStale();
       if (!ok) throw new Error(data.error || "Couldn't approve this post");
       toast.success(data.message || `Approval recorded for PR #${pr.number}`);
       setPreview(null);
@@ -153,7 +153,7 @@ export default function ReviewsPage() {
         body: JSON.stringify({ pullNumber: changesFor.number, action: "reject", reason, expectedHeadSha }),
       });
       const { ok, status, data } = await readApiJson(res);
-      if (status === 409) return await handleStale();
+      if (isStaleReviewResponse(status, data)) return await handleStale();
       if (!ok) throw new Error(data.error || "Couldn't send the feedback");
       toast.success(data.message || `Changes requested on PR #${changesFor.number}`);
       setChangesFor(null);

@@ -184,14 +184,20 @@ export async function POST(request: NextRequest) {
     if (action === "reject") {
       const rejectResult = await rejectPR({ ...reviewOptions, reason });
       if (!rejectResult.success) {
-        return NextResponse.json({ error: rejectResult.message }, { status: rejectResult.status || 400 });
+        return NextResponse.json(
+          { error: rejectResult.message, ...(rejectResult.code ? { code: rejectResult.code } : {}) },
+          { status: rejectResult.status || 400 }
+        );
       }
       return NextResponse.json({ success: true, message: rejectResult.message });
     }
 
     const result = await approveAndMergePR(reviewOptions);
     if (!result.success) {
-      return NextResponse.json({ error: result.message }, { status: result.status || 400 });
+      return NextResponse.json(
+        { error: result.message, ...(result.code ? { code: result.code } : {}) },
+        { status: result.status || 400 }
+      );
     }
 
     return NextResponse.json({

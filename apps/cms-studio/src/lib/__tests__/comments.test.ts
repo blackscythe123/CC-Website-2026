@@ -4,7 +4,7 @@ import { giscusWidgetUrl } from "@coding-club/content-render/comments";
 
 const config: CommentsConfig = {
   enabled: true,
-  repo: "blackscythe123/CC-Website-2026",
+  repo: "example-org/example-repo",
   repoId: "R_kgDOVDzCDw",
   category: "Comments",
   categoryId: "DIC_kwDOVDzCD84Cx",

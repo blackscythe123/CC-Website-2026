@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import site from "../../content/club/site.json";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@coding-club/content-render"],
@@ -15,7 +16,7 @@ const nextConfig: NextConfig = {
       {
         source: "/uploads/:path*",
         destination:
-          "https://raw.githubusercontent.com/blackscythe123/CC-Website-2026/main/apps/main-portal/public/uploads/:path*",
+          `https://raw.githubusercontent.com/${site.repo.owner}/${site.repo.name}/${site.repo.branch}/apps/main-portal/public/uploads/:path*`,
       },
     ];
   },

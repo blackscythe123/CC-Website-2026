@@ -24,8 +24,10 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  const tabs=portalTabs(slug,data.sections);
  const first='section-'+tabs[0];
  const reload=useRef<boolean|null>(null);
- const [arrived]=useState(()=>!preview&&isStickyArrival(slug));
- const [motionReady,setMotionReady]=useState(!arrived);
+ // isStickyArrival reads window/sessionStorage, so it is only read after mount (a lazy initialiser would differ between server and client).
+ const [arrived,setArrived]=useState(false);
+ const [motionReady,setMotionReady]=useState(false);
+ useLayoutEffect(()=>{const a=!preview&&isStickyArrival(slug);setArrived(a);setMotionReady(!a)},[preview,slug]);
  useSectionEntrances(!preview&&motionReady);
  useEffect(()=>{if(!arrived||motionReady)return;const enable=()=>{if((document.getElementById(first)?.getBoundingClientRect().bottom??Infinity)<innerHeight*.6)setMotionReady(true)};window.addEventListener('scroll',enable,{passive:true});window.addEventListener('ssn:section-change',enable);return()=>{window.removeEventListener('scroll',enable);window.removeEventListener('ssn:section-change',enable)}},[arrived,motionReady]);
 

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getAllPosts } from "@/lib/posts";
 import { getAllVerticals } from "@/lib/verticals";
+import { CMS_ADMIN_URL } from "@/lib/cms-url";
 
 export const metadata = {
-  title: "Cross-Vertical Blog Feed | SSN Coding Club",
-  description: "Browse articles, tutorials, and research notes across all 8 engineering verticals.",
+  title: "Cross-Vertical Blog Feed",
+  description: "Browse articles, tutorials, and research notes across every engineering vertical.",
 };
 
 export default function BlogIndexPage() {
@@ -34,7 +35,7 @@ export default function BlogIndexPage() {
 
           <div className="text-left md:text-right font-mono text-xs space-y-2">
             <a
-              href="https://cc-cms-studio.vercel.app/admin"
+              href={CMS_ADMIN_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 font-bold text-white shadow-sm hover:bg-stone-800 transition"
@@ -42,16 +43,13 @@ export default function BlogIndexPage() {
               <span>Write a Post</span>
               <span className="opacity-70 text-stone-300">(/admin) ↗</span>
             </a>
-            <div className="text-stone-500">{posts.length} published articles</div>
+            <div className="text-stone-500">{posts.length} published {posts.length === 1 ? "article" : "articles"}</div>
           </div>
         </div>
 
         {/* Vertical Filter Pills (Sticky Notes style) */}
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs font-bold text-stone-500 mr-1">Filter by Wing:</span>
-          <span className="rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-1 font-mono text-xs font-semibold text-amber-800 shadow-2xs">
-            #📢 Club Announcements
-          </span>
+          <span className="font-mono text-xs font-bold text-stone-500 mr-1">Browse by vertical:</span>
           {verticals.map((v) => (
             <Link
               key={v.slug}
@@ -65,6 +63,11 @@ export default function BlogIndexPage() {
       </div>
 
       {/* Posts Grid with Scotch Tape */}
+      {posts.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center font-mono text-sm text-stone-500" role="status">
+          No articles have been published yet. Check back soon.
+        </div>
+      )}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {posts.map((post, idx) => (
           <article

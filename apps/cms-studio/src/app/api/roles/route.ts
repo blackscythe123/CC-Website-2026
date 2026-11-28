@@ -15,9 +15,8 @@ import {
 } from "@/lib/roles";
 import type { UserRoleType } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
+import { OWNER as REPO_OWNER, REPO as REPO_NAME } from "@/lib/repo";
 
-const REPO_OWNER = "blackscythe123";
-const REPO_NAME = "CC-Website-2026";
 
 export async function GET(request: NextRequest) {
   const token = getSessionToken(request);
@@ -87,8 +86,8 @@ export async function GET(request: NextRequest) {
     try {
       const ghOctokit = new Octokit({ auth: token || process.env.GITHUB_PAT || process.env.GITHUB_TOKEN });
       const [collabsRes, invsRes] = await Promise.allSettled([
-        ghOctokit.repos.listCollaborators({ owner: "blackscythe123", repo: "CC-Website-2026" }),
-        ghOctokit.repos.listInvitations({ owner: "blackscythe123", repo: "CC-Website-2026" }),
+        ghOctokit.repos.listCollaborators({ owner: REPO_OWNER, repo: REPO_NAME }),
+        ghOctokit.repos.listInvitations({ owner: REPO_OWNER, repo: REPO_NAME }),
       ]);
 
       if (collabsRes.status === "fulfilled" && collabsRes.value.data) {
@@ -284,7 +283,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: `${action === "assign" ? "Assigned" : "Removed"} ${role} successfully.${
-        inviteDispatched ? " Repository collaborator invitation dispatched automatically." : ""
+        inviteDispatched
+          ? " Repository collaborator invitation dispatched automatically."
+          : action === "assign" && !isRepoOwner
+            ? " The GitHub repository invite could not be sent; ask the repo owner to invite this user."
+            : ""
       }`,
       roles,
       inviteDispatched,

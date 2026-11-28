@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clearSessionCookie } from "@/lib/session";
+import { clearSessionCookie, requestHost } from "@/lib/session";
 
 export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(new URL("/admin", request.url));
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   // A sibling site must not be able to sign Studio users out.
   const origin = request.headers.get("origin");
-  const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "").toLowerCase();
+  const host = requestHost(request);
   let sameOrigin = request.headers.get("sec-fetch-site") === "same-origin";
   if (origin) {
     try {

@@ -34,3 +34,11 @@ export async function readApiJson(res: Response): Promise<{ ok: boolean; status:
     return { ok: false, status: res.status, data: { error: "The server sent an unreadable response. Please try again." } };
   }
 }
+
+/**
+ * Only a 409 the server marks `code: "stale"` means "the article changed since you opened it".
+ * Other 409s (CI running or failed, live page changed, placement problems) carry their own message.
+ */
+export function isStaleReviewResponse(status: number, data: Record<string, unknown>): boolean {
+  return status === 409 && data?.code === "stale";
+}

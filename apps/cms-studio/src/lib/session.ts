@@ -8,7 +8,7 @@ export interface SessionData {
   expiresAt: number;
 }
 
-const COOKIE_NAME = "cc_token";
+export const COOKIE_NAME = "cc_token";
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 
 function getEncryptionKey(): Buffer {
@@ -100,6 +100,12 @@ function isSafeMethod(method: string): boolean {
   return m === "GET" || m === "HEAD" || m === "OPTIONS";
 }
 
+/** The public host of this request. A proxy chain may send x-forwarded-host as a comma list: the first entry is the client-facing one. */
+export function requestHost(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
+  return (forwarded || request.headers.get("host") || "").toLowerCase();
+}
+
 /**
  * CSRF guard for cookie-authenticated writes: the browser-set Origin must be this Studio's own host,
  * and the body must be declared JSON (a cross-site "simple" text/plain form post can't do that without
@@ -109,7 +115,7 @@ export function isSameOriginJsonRequest(request: NextRequest): boolean {
   const contentType = (request.headers.get("content-type") || "").toLowerCase();
   if (!contentType.startsWith("application/json")) return false;
 
-  const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "").toLowerCase();
+  const host = requestHost(request);
   const origin = request.headers.get("origin");
   if (origin) {
     try {

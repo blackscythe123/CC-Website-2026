@@ -1,5 +1,7 @@
 import ProjectsIsolated from "../../components/ProjectsIsolated";
 import { getAllProjects } from "../../lib/sections";
+import type { Metadata } from 'next';
+export const metadata: Metadata = { title: 'Projects', description: 'Projects built by SSN Coding Club verticals.' };
 export default function Page() {
   const projects = getAllProjects();
   return projects.length ? (

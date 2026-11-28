@@ -1,8 +1,8 @@
 {
-  "portalId": "vertical-template-portal",
+  "portalId": "full-stack-portal",
   "verticalSlug": "full-stack",
-  "name": "Full Stack Wing",
+  "name": "Vertical Portal Template",
   "domain": "web.codingclub.tech",
-  "tagline": "Minimalist Black & White Vertical Portal Starter",
-  "description": "Standardized monochrome starter template for SSN Coding Club autonomous subdomain projects."
+  "tagline": "Starter for SSN Coding Club vertical subdomain portals",
+  "description": "Starter template for SSN Coding Club autonomous vertical portals. It is wired to the full-stack vertical until a new vertical copies it."
 }

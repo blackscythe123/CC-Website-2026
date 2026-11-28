@@ -7,6 +7,7 @@ import { ALL_VERTICALS } from "@/lib/verticals";
 import { Button, Field, Select, Spinner, Textarea, buttonClasses } from "@/components/ui";
 import { SignInHero } from "@/components/illustrations";
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
+import { FULL_NAME } from "@/lib/repo";
 
 function BrandMark({ size = 40 }: { size?: number }) {
   return (
@@ -71,7 +72,7 @@ export function PendingInviteScreen({ user, inviteUrl }: { user: UserProfile; in
         <h1 className="mt-5 text-xl font-extrabold tracking-tight">Accept your repository invite</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           You&apos;re signed in as <strong className="text-text">@{user.login}</strong>. You&apos;ve been invited to{" "}
-          <strong className="text-text">blackscythe123/CC-Website-2026</strong> but haven&apos;t accepted yet. Accept it on GitHub, then come back.
+          <strong className="text-text">{FULL_NAME}</strong> but haven&apos;t accepted yet. Accept it on GitHub, then come back.
         </p>
         <div className="mt-6 space-y-2">
           <a href={inviteUrl} target="_blank" rel="noreferrer" className={buttonClasses({ variant: "primary", size: "lg", block: true })}>

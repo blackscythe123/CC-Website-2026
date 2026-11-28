@@ -30,10 +30,9 @@ import {
 } from "./github";
 import { getLiveClubRoles, type ClubRoles } from "./roles";
 import { canManageSections, sectionEditorRole, type SectionEditorRole, type SectionTarget } from "./sections-auth";
+import { OWNER, REPO, MAIN_BRANCH } from "@/lib/repo";
 
-const OWNER = "blackscythe123";
-const REPO = "CC-Website-2026";
-const MAIN = "main";
+const MAIN = MAIN_BRANCH;
 
 export const SECTION_BRANCH_RE = /^section\/(club|[a-z0-9-]+)\/[a-z0-9-]+$/;
 const CONFIG_PATH_RE = /^content\/verticals\/([a-z0-9-]+)\/sections\.json$/;
@@ -294,7 +293,9 @@ export async function submitSectionChange(p: {
   const branch = `section/${scopeTag}/${change.mode === "config" ? "sections" : change.target.type}${slugPart}-${Date.now().toString().slice(-6)}`.slice(0, 120);
   if (!SECTION_BRANCH_RE.test(branch)) throw fail("Couldn't name the request branch.", 500);
   await octokit.git.createRef({ owner: OWNER, repo: REPO, ref: `refs/heads/${branch}`, sha: commit.sha });
-  const { data: pr } = await octokit.pulls.create({
+  let pr;
+  try {
+    ({ data: pr } = await octokit.pulls.create({
     owner: OWNER,
     repo: REPO,
     head: branch,
@@ -303,7 +304,16 @@ export async function submitSectionChange(p: {
     body: `Section change from CMS Studio by @${p.login} (${role}).\n\nIt is published from the Studio's Sections screen once the site checks pass. Changing this branch on GitHub blocks publishing; withdraw it and make the change in the Studio instead.
 
 <!-- cms-section-seal:${studioSeal(branch, commit.sha)} -->`,
-  });
+    }));
+  } catch (err) {
+    // No PR means nothing would ever clean this branch up: remove it (best effort).
+    try {
+      await octokit.git.deleteRef({ owner: OWNER, repo: REPO, ref: `heads/${branch}` });
+    } catch {
+      // best effort
+    }
+    throw err;
+  }
   const written = classifySectionFiles(
     files.map((f, i) => ({ filename: f.path, status: i === 0 ? (change.mode === "delete" ? "removed" : onMain ? "modified" : "added") : "added" }))
   );

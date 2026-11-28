@@ -22,6 +22,10 @@
       "types": "./src/sections.d.mts",
       "default": "./src/sections.mjs"
     },
+    "./roles": {
+      "types": "./src/roles.d.mts",
+      "default": "./src/roles.mjs"
+    },
     "./frontmatter": {
       "types": "./src/frontmatter.d.mts",
       "default": "./src/frontmatter.mjs"

@@ -1,11 +1,10 @@
 import { Octokit } from "@octokit/rest";
 import matter from "gray-matter";
 import { safeMatter } from "@coding-club/content-schema/frontmatter";
+import { GITHUB_FANOUT_LIMIT, mapWithConcurrency } from "@/lib/concurrency";
 import { parsePlacement, placementErrors, placementLabel, trackEditProblems, validateTrack, TRACK_SLUG_RE, TRACK_VERTICALS, type Placement, type Track } from "@coding-club/content-schema/tracks";
+import { OWNER as REPO_OWNER, REPO as REPO_NAME, MAIN_BRANCH } from "@/lib/repo";
 
-const REPO_OWNER = "blackscythe123";
-const REPO_NAME = "CC-Website-2026";
-const MAIN_BRANCH = "main";
 
 export function getOctokit(token: string): Octokit {
   return new Octokit({ auth: token });
@@ -526,8 +525,10 @@ export async function listPendingReviewPRs(token: string): Promise<PendingPR[]> 
     per_page: 100,
   });
 
-  return Promise.all(
-    pulls.map(async (pr) => {
+  return mapWithConcurrency(
+    pulls,
+    GITHUB_FANOUT_LIMIT,
+    async (pr) => {
       // Display-only hint; authorization always re-derives the vertical from the article file path.
       const branchMatch = pr.head.ref.match(/^(?:draft|cms|track)\/([a-z0-9_-]+)\//);
       const titleMatch = pr.title.match(/^(?:feat|chore)\(([a-z0-9-]+)\)/);
@@ -597,7 +598,7 @@ export async function listPendingReviewPRs(token: string): Promise<PendingPR[]> 
         latestFeedback: summary.latestFeedback,
         reviews: reviewsList,
       };
-    })
+    }
   );
 }
 
@@ -850,7 +851,7 @@ export interface ReviewOptions {
 export type ApproveAndMergeOptions = ReviewOptions;
 
 type ReviewCheck =
-  | { ok: false; status: number; message: string }
+  | { ok: false; status: number; message: string; code?: "stale" }
   | {
       ok: true;
       headSha: string;
@@ -867,7 +868,7 @@ const REVIEWABLE_BRANCH_RE = /^(?:draft|cms|track)\/[a-z0-9_-]+\/[a-z0-9-]+$/;
 
 /** Everything both "approve" and "request changes" must satisfy before touching GitHub. */
 async function checkReviewPreconditions(octokit: Octokit, o: ReviewOptions, intent: "approve" | "reject"): Promise<ReviewCheck> {
-  const fail = (message: string, status = 400): ReviewCheck => ({ ok: false, status, message });
+  const fail = (message: string, status = 400, code?: "stale"): ReviewCheck => ({ ok: false, status, message, ...(code ? { code } : {}) });
   const { data: prData } = await octokit.pulls.get({ owner: REPO_OWNER, repo: REPO_NAME, pull_number: o.pullNumber });
 
   if (prData.state !== "open") return fail("This pull request is not open.");
@@ -875,7 +876,7 @@ async function checkReviewPreconditions(octokit: Octokit, o: ReviewOptions, inte
   if (prData.head.repo?.full_name !== `${REPO_OWNER}/${REPO_NAME}`) return fail("PRs from forks can't be reviewed in the Studio.");
   if (!REVIEWABLE_BRANCH_RE.test(prData.head.ref)) return fail("Only CMS draft branches can be reviewed in the Studio.");
   if (!o.expectedHeadSha || prData.head.sha !== o.expectedHeadSha) {
-    return fail("This article changed since you opened it. Reopen the preview to review the latest version.", 409);
+    return fail("This article changed since you opened it. Reopen the preview to review the latest version.", 409, "stale");
   }
 
   const files = await octokit.paginate(octokit.pulls.listFiles, {
@@ -993,11 +994,11 @@ export function buildMergeSubject(
 
 export async function rejectPR(
   options: ReviewOptions & { reason: string }
-): Promise<{ success: boolean; status?: number; message: string }> {
+): Promise<{ success: boolean; status?: number; message: string; code?: "stale" }> {
   const octokit = getOctokit(options.token);
   try {
     const check = await checkReviewPreconditions(octokit, options, "reject");
-    if (!check.ok) return { success: false, status: check.status, message: check.message };
+    if (!check.ok) return { success: false, status: check.status, message: check.message, ...(check.code ? { code: check.code } : {}) };
 
     await octokit.pulls.createReview({
       owner: REPO_OWNER,
@@ -1027,13 +1028,13 @@ export async function rejectPR(
 
 export async function approveAndMergePR(
   options: ReviewOptions
-): Promise<{ success: boolean; merged: boolean; status?: number; message: string }> {
+): Promise<{ success: boolean; merged: boolean; status?: number; message: string; code?: "stale" }> {
   const { token, pullNumber, reviewerUsername, reviewerRole, deputyUsernames = [] } = options;
   const octokit = getOctokit(token);
 
   try {
     const check = await checkReviewPreconditions(octokit, options, "approve");
-    if (!check.ok) return { success: false, merged: false, status: check.status, message: check.message };
+    if (!check.ok) return { success: false, merged: false, status: check.status, message: check.message, ...(check.code ? { code: check.code } : {}) };
     const { headSha, headBranch, prAuthor, contributors, decision } = check;
     const cleanReviewer = reviewerUsername.toLowerCase();
 
@@ -1153,7 +1154,14 @@ Superadmins and a vertical's head may publish their own work. Published version:
     const errorMsg = err instanceof Error ? err.message : "Merge failed";
     // Keep GitHub's own refusal codes (e.g. 409 head changed, 405 not mergeable) so the UI can say why.
     const status = (err as { status?: number }).status;
-    return { success: false, merged: false, status: status && status >= 400 && status < 500 ? status : undefined, message: errorMsg };
+    return {
+      success: false,
+      merged: false,
+      status: status && status >= 400 && status < 500 ? status : undefined,
+      message: errorMsg,
+      // GitHub answers 409 to a merge pinned to a head sha that has since moved: the same "article changed" case.
+      ...(status === 409 ? { code: "stale" as const } : {}),
+    };
   }
 }
 
@@ -1261,6 +1269,9 @@ export async function listAllPublishedPostsFromGitHub(
       recursive: "true",
     });
 
+    if (treeData.truncated) {
+      console.warn("GitHub returned a truncated file tree for main: the published-posts list may be incomplete.");
+    }
     const postItems = treeData.tree.filter(
       (item) =>
         item.type === "blob" &&
@@ -1271,8 +1282,10 @@ export async function listAllPublishedPostsFromGitHub(
         )
     );
 
-    const posts: PublishedPostMetadata[] = await Promise.all(
-      postItems.map(async (item) => {
+    const posts: PublishedPostMetadata[] = await mapWithConcurrency(
+      postItems,
+      GITHUB_FANOUT_LIMIT,
+      async (item) => {
         const filePath = item.path!;
         let vertical = "club";
         if (filePath.startsWith("content/verticals/")) {
@@ -1304,7 +1317,8 @@ export async function listAllPublishedPostsFromGitHub(
             tags: Array.isArray(data.tags) ? data.tags : [],
             filePath,
           };
-        } catch {
+        } catch (blobErr) {
+          console.warn(`Could not read ${filePath} from GitHub; listing it by its slug:`, blobErr);
           return {
             slug,
             vertical,
@@ -1315,7 +1329,7 @@ export async function listAllPublishedPostsFromGitHub(
             filePath,
           };
         }
-      })
+      }
     );
 
     posts.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -1909,11 +1923,19 @@ export async function submitTrackPullRequest(p: TrackSubmitParams): Promise<Draf
     branch = `track/${p.vertical}/${p.slug}-${Date.now().toString().slice(-5)}`;
     await octokit.git.createRef({ owner: REPO_OWNER, repo: REPO_NAME, ref: `refs/heads/${branch}`, sha: refData.object.sha });
     if (onMain) {
-      const { data: current } = await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path, ref: branch });
-      existingSha = !Array.isArray(current) && "sha" in current ? current.sha : undefined;
+      try {
+        const { data: current } = await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path, ref: branch });
+        existingSha = !Array.isArray(current) && "sha" in current ? current.sha : undefined;
+      } catch (err) {
+        await deleteBranchQuietly(octokit, branch);
+        throw err;
+      }
     }
   }
 
+  // A branch this request created is removed again if a later step fails; an existing PR's branch is never touched.
+  const createdBranch = !p.pullNumber;
+  try {
   await octokit.repos.createOrUpdateFileContents({
     owner: REPO_OWNER,
     repo: REPO_NAME,
@@ -1947,6 +1969,19 @@ export async function submitTrackPullRequest(p: TrackSubmitParams): Promise<Draf
     body: trackPrBody(p, !onMain),
   });
   return { pullNumber: pr.number, prUrl: pr.html_url, branch };
+  } catch (err) {
+    if (createdBranch) await deleteBranchQuietly(octokit, branch);
+    throw err;
+  }
+}
+
+/** Best-effort removal of a branch this request created, so a failed step leaves nothing behind. */
+export async function deleteBranchQuietly(octokit: Octokit, branch: string): Promise<void> {
+  try {
+    await octokit.git.deleteRef({ owner: REPO_OWNER, repo: REPO_NAME, ref: `heads/${branch}` });
+  } catch {
+    // best effort
+  }
 }
 
 /** How many published blogs are placed in each section of a track: { "<topicId>" | "<topicId>/<subId>": n }. */
@@ -1955,10 +1990,13 @@ export async function placedCountsOnMain(octokit: Octokit, vertical: string, tra
   const { data: tree } = await octokit.git.getTree({ owner: REPO_OWNER, repo: REPO_NAME, tree_sha: ref.object.sha, recursive: "true" });
   const prefix = `content/verticals/${vertical}/posts/`;
   const posts = (tree.tree || []).filter((e) => e.type === "blob" && e.path?.startsWith(prefix) && e.path.endsWith(".md") && e.sha);
+  if (tree.truncated) console.warn("GitHub returned a truncated file tree for main: placement counts may be incomplete.");
   const counts: Record<string, number> = {};
-  for (const post of posts.slice(0, 300)) {
+  const placements = await mapWithConcurrency(posts, GITHUB_FANOUT_LIMIT, async (post) => {
     const { data: blob } = await octokit.git.getBlob({ owner: REPO_OWNER, repo: REPO_NAME, file_sha: post.sha! });
-    const placement = parsePlacement(safeMatter(Buffer.from(blob.content, "base64").toString("utf-8")).data.placement);
+    return parsePlacement(safeMatter(Buffer.from(blob.content, "base64").toString("utf-8")).data.placement);
+  });
+  for (const placement of placements) {
     if (!placement || placement.track !== trackSlug) continue;
     const key = placement.subtopic ? `${placement.topic}/${placement.subtopic}` : placement.topic;
     counts[key] = (counts[key] || 0) + 1;
@@ -2132,6 +2170,7 @@ async function requestTrackDeletion(octokit: Octokit, p: TrackSubmitParams, path
   const { data: refData } = await octokit.git.getRef({ owner: REPO_OWNER, repo: REPO_NAME, ref: `heads/${MAIN_BRANCH}` });
   const branch = `track/${p.vertical}/remove-${p.slug}-${Date.now().toString().slice(-5)}`.slice(0, 120);
   await octokit.git.createRef({ owner: REPO_OWNER, repo: REPO_NAME, ref: `refs/heads/${branch}`, sha: refData.object.sha });
+  try {
   const { data: current } = await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path, ref: branch });
   const sha = !Array.isArray(current) && "sha" in current ? current.sha : undefined;
   if (!sha) throw fail("Couldn't read the track to delete.", 404);
@@ -2156,6 +2195,10 @@ async function requestTrackDeletion(octokit: Octokit, p: TrackSubmitParams, path
     body: `## Delete learning track\n\n@${p.authorUsername} asked to remove the track \`${p.slug}\` from ${p.vertical}.\n\n${placed ? `**${placed} published blog${placed === 1 ? " is" : "s are"} placed in it.** ${placed === 1 ? "It stays published as a normal blog but leaves the track." : "They stay published as normal blogs but leave the track."}` : "No published blogs are placed in it."}\n\nThe track stays live until this request is published by the vertical's Head or a Superadmin.`,
   });
   return { pullNumber: pr.number, prUrl: pr.html_url, branch };
+  } catch (err) {
+    await deleteBranchQuietly(octokit, branch);
+    throw err;
+  }
 }
 
 /** Name of the required CI check on main's ruleset. */

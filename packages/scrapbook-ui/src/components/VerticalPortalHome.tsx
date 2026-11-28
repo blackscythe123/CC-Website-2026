@@ -4,6 +4,7 @@ import {consumeInitialReload,replaceNavigationUrl,rememberVisibleSection,reloadS
 import dynamic from 'next/dynamic';
 import {localSectionPlan} from '../local-section-plan';
 import PlannedSectionPreview from './PlannedSectionPreview';
+import HackathonCalendar from './HackathonCalendar';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'));
 import ClubBroadcast,{type BroadcastItem} from './ClubBroadcast';
@@ -46,6 +47,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  const empty=(id:string,label:string,text:string)=>process.env.NODE_ENV==='development'?<PlannedSectionPreview type={id} title={title(id)} label={category}/>:<section id={'section-'+id} className="community-extra section-empty-panel" aria-label={`${category} ${label}`}><header className="extra-heading"><h2><em>//</em> {(title(id)||label).toUpperCase()}</h2></header><EmptyShelf text={text}/></section>;
  if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;
  const blocks:Record<string,()=>React.ReactNode>={
+  'hackathon-calendar':()=><HackathonCalendar key="hackathon-calendar" entries={data.events.filter(event=>event.registrationUrl).map(event=>({id:event.slug,title:event.title,date:event.date,url:event.registrationUrl!,source:'View organiser details'}))}/>,
   projects:()=>projects.length?<section key="projects" id="section-projects" className="ssn-scroll-panel" aria-label={`${category} projects`}><div className="vertical-project-surface"><ProjectsIsolated projects={projects} heading={title('projects')?.toUpperCase()} settled={arrived}/></div></section>:<div key="projects">{empty('projects','projects','Projects from this vertical will appear here soon.')}</div>,
   events:()=>data.events.length?<section key="events" id="section-events" className="ssn-scroll-panel" aria-label={`${category} events`}><EventsBooks events={toEvents(data.events,category,slug)} heading={title('events')?.toUpperCase()}/></section>:<div key="events">{empty('events','events','No events scheduled yet. Check back soon.')}</div>,
   leaderboard:()=>liveLeaderboardUrl?<LiveLeaderboard key="leaderboard" url={liveLeaderboardUrl} initial={data.leaderboard} title={title('leaderboard')} label={category}/>:<CodingLeaderboard key="leaderboard" title={title('leaderboard')} label={category} boards={data.leaderboard?.boards||[]}/>,

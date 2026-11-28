@@ -45,5 +45,13 @@
     ],
     "open-source": []
   },
-  "pending_requests": []
+  "pending_requests": [],
+  "section_editors": {
+    "full-stack": {
+      "hall-of-fame": [
+        "isha666"
+      ]
+    }
+  },
+  "pr_heads": []
 }

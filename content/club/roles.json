@@ -5,23 +5,39 @@
   ],
   "vertical_heads": {
     "ai-ml": [],
-    "ar-vr-game-dev": [],
+    "ar-vr-game-dev": [
+      "Itz-mehanth"
+    ],
     "competitive-programming": [],
     "cybersecurity": [],
-    "ssnhacks": [],
-    "design-ui-ux": [],
+    "ssnhacks": [
+      "Yukesh-30"
+    ],
+    "design-ui-ux": [
+      "gautham-gln"
+    ],
     "full-stack": [
       "avgeeky"
     ],
-    "open-source": []
+    "open-source": [
+      "Ramcharan-Swaminathan"
+    ]
   },
   "deputies": {
     "ai-ml": [],
-    "ar-vr-game-dev": [],
+    "ar-vr-game-dev": [
+      "Thejaswini-VS",
+      "rohit-sabapathi"
+    ],
     "competitive-programming": [],
     "cybersecurity": [],
-    "ssnhacks": [],
-    "design-ui-ux": [],
+    "ssnhacks": [
+      "sandhyadayanithi"
+    ],
+    "design-ui-ux": [
+      "Sujithasekar1106",
+      "HariniLV-3103"
+    ],
     "full-stack": [
       "amdravidranjan",
       "ruusheka",
@@ -29,7 +45,10 @@
       "blackscythe123",
       "isha666"
     ],
-    "open-source": []
+    "open-source": [
+      "slimycashcodes",
+      "root-sarvesh"
+    ]
   },
   "members": {
     "ai-ml": [],

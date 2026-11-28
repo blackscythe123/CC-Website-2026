@@ -1,7 +1,7 @@
 ---
-name: "@techierahul17"
-role: "Superadmin"
+name: "Rahul V S"
+role: "President"
 github: "techierahul17"
 photo: "https://github.com/techierahul17.png"
-order: 11
+order: 1
 ---

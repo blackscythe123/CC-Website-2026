@@ -12,8 +12,11 @@ const colors:Record<string,string>={Workshop:'#f59abf',Talk:'#83d9b0',Design:'#b
 const EVENT_BOOK_HINT = 'CLICK A BOOK FOR DETAILS';
 function EventBookHint({month,text=EVENT_BOOK_HINT}:{month:string;text?:string}){
  const [typed,setTyped]=useState(0);const hint=useRef<HTMLSpanElement>(null);
- useEffect(()=>{let timer:ReturnType<typeof setInterval>|undefined;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const start=()=>{clearInterval(timer);setTyped(reduced?text.length:0);if(reduced)return;let current=0;timer=setInterval(()=>{current++;setTyped(current);if(current>=text.length)clearInterval(timer)},65)};
-  let visible=false;const observer=new IntersectionObserver(([entry])=>{if(entry.isIntersecting&&!visible)start();visible=entry.isIntersecting},{threshold:.15});if(hint.current)observer.observe(hint.current);const navigate=(event:Event)=>{if((event as CustomEvent<{id:string}>).detail?.id==='events')start()};window.addEventListener('ssn:section-change',navigate);return()=>{clearInterval(timer);observer.disconnect();window.removeEventListener('ssn:section-change',navigate)};
+ useEffect(()=>{let timer:ReturnType<typeof setInterval>|undefined,pause:ReturnType<typeof setTimeout>|undefined,visible=false;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stop=()=>{clearInterval(timer);clearTimeout(pause)};
+  const start=()=>{stop();setTyped(reduced?text.length:0);if(reduced)return;let current=0;timer=setInterval(()=>{current++;setTyped(current);if(current>=text.length){clearInterval(timer);pause=setTimeout(()=>{if(visible)start()},3000)}},65)};
+  const observer=new IntersectionObserver(([entry])=>{const entering=entry.isIntersecting&&!visible;visible=entry.isIntersecting;if(entering)start();else if(!visible)stop()},{threshold:.15});if(hint.current)observer.observe(hint.current);
+  const navigate=(event:Event)=>{if((event as CustomEvent<{id:string}>).detail?.id!=='events')return;const rect=hint.current?.getBoundingClientRect();visible=!!rect&&rect.bottom>0&&rect.top<innerHeight;if(visible)start()};window.addEventListener('ssn:section-change',navigate);return()=>{stop();observer.disconnect();window.removeEventListener('ssn:section-change',navigate)};
  },[month,text]);
  const finished=typed>=text.length;
  return <span ref={hint} className={`calendar-book-hint ${finished?'calendar-book-hint-finished':''}`}>

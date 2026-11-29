@@ -37,3 +37,11 @@
 @media(min-width:701px) and (min-height:781px){.royal-hall .royal-award-slot{max-width:min(310px,calc((100svh - 480px)*.65))}}
 @media(min-width:701px) and (max-height:740px){.royal-hall .royal-award-slot{max-width:200px}.royal-hall .royal-photo{max-height:26svh}.royal-hall .royal-gallery{padding-top:72px}.royal-hall .extra-heading h2{font-size:33px}.royal-hall .royal-invitation>.royal-laurel{width:48px}}
 @media(min-width:701px) and (max-height:740px){.royal-hall .royal-award-slot{max-width:218px}.royal-hall .royal-plaque strong{font-size:16px}.royal-hall .royal-plaque>span{font-size:14px}}
+
+/* Blackened bronze insets give the copper architecture a quieter contrast. */
+.royal-hall .royal-award-slot:before{background:linear-gradient(115deg,#353331,#1d2221 58%,#303332);border-color:#b98155;box-shadow:inset 0 0 0 3px #1b201f,inset 4px 5px 8px #0006,1px 1px 0 #e1b28b;border-radius:5px 5px 0 0}
+.royal-hall .royal-pilaster>span{background:linear-gradient(90deg,#7f553b 0%,#d4a177 9%,#252a28 14%,#414440 26%,#232826 47%,#343a36 70%,#181f1c 85%,#c59369 92%,#875a3d 100%);border-color:#a7754f;box-shadow:inset 3px 0 4px #e8ba8d66,inset -3px 0 4px #0f171a66}
+.royal-hall .royal-pilaster>span:before,.royal-hall .royal-pilaster>span:after{background:linear-gradient(#e2b38a,#a16d49 32%,#272c28 35% 65%,#b68359 68%,#edc29a);border-color:#9d6a46}
+.royal-hall .royal-cornice>i:nth-child(2){background:linear-gradient(#b27b52 0 8%,#e5b58a 10% 17%,#303430 20%,#1d2521 75%,#343a34 82%,#cf9c70 86%,#95623f);box-shadow:inset 0 2px #e4b48a,inset 0 -2px #93603f}
+.royal-hall .royal-base i:nth-child(2){background:linear-gradient(#b07b55 0 12%,#303731 15%,#202923 75%,#394038 84%,#b68057 88%);box-shadow:inset 0 0 0 3px #b27d56,inset 0 0 0 5px #202923}
+@media(max-width:700px){.royal-hall .royal-award-slot:before{border-radius:4px 4px 0 0}.royal-hall .royal-base i:nth-child(2){box-shadow:inset 0 0 0 2px #b27d56,inset 0 0 0 3px #202923}}

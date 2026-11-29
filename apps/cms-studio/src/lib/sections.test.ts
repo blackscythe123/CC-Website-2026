@@ -113,3 +113,53 @@ describe("EGM findings", () => {
     expect(classifySectionFiles([{ filename: "content/verticals/ai-ml/resources/a.md", status: "added" }, { filename: IMG, status: "added" }]).ok).toBe(false);
   });
 });
+
+describe("classifySectionFiles for batches (many items, one request)", () => {
+  const ev = (s: string, status = "added") => ({ filename: `content/verticals/ai-ml/events/${s}.md`, status });
+  const person = (team: string, s: string, status = "added") => ({ filename: `content/club/people/${team}/${s}.md`, status });
+
+  it("accepts many items of one scope and type, returning every item", () => {
+    const r = classifySectionFiles([ev("a"), ev("b", "modified"), ev("c", "removed")]);
+    expect(r).toMatchObject({ ok: true, kind: "content", scope: "ai-ml", type: "events", slug: "a", path: ev("a").filename });
+    expect(r.ok && r.kind === "content" && r.items.map((i) => [i.slug, i.status])).toEqual([["a", "added"], ["b", "modified"], ["c", "removed"]]);
+  });
+
+  it("people may span teams inside the club folder", () => {
+    const r = classifySectionFiles([person("pr", "asha"), person("ai-ml", "ben"), person("full-stack", "chi", "removed")]);
+    expect(r.ok && r.kind === "content" && r.items.map((i) => i.team)).toEqual(["pr", "ai-ml", "full-stack"]);
+  });
+
+  it("refuses mixed types, mixed scopes, and JSON files or sections.json next to items", () => {
+    expect(classifySectionFiles([ev("a"), { filename: "content/verticals/ai-ml/projects/p.md", status: "added" }]).ok).toBe(false);
+    expect(classifySectionFiles([ev("a"), { filename: "content/verticals/full-stack/events/a.md", status: "added" }]).ok).toBe(false);
+    expect(classifySectionFiles([ev("a"), { filename: "content/club/events/a.md", status: "added" }]).ok).toBe(false);
+    expect(classifySectionFiles([ev("a"), { filename: "content/verticals/ai-ml/leaderboard.json", status: "modified" }]).ok).toBe(false);
+    expect(classifySectionFiles([{ filename: "content/verticals/ai-ml/leaderboard.json", status: "modified" }, ev("a")]).ok).toBe(false);
+    expect(classifySectionFiles([ev("a"), { filename: "content/verticals/ai-ml/sections.json", status: "modified" }]).ok).toBe(false);
+    expect(classifySectionFiles([ev("a"), { ...ev("b"), status: "renamed" }]).ok).toBe(false);
+    expect(classifySectionFiles([ev("a"), { filename: "content/club/roles.json", status: "modified" }]).ok).toBe(false);
+  });
+
+  it("images: events and people only, in the scope's folder, added only, never with only removals", () => {
+    const up = (scope: string, n = "x.png", status = "added") => ({ filename: `apps/main-portal/public/uploads/sections/${scope}/${n}`, status });
+    expect(classifySectionFiles([ev("a"), ev("b", "removed"), up("ai-ml")])).toMatchObject({ ok: true, uploads: [up("ai-ml").filename] });
+    expect(classifySectionFiles([person("pr", "a"), person("ai-ml", "b"), up("club")]).ok).toBe(true);
+    expect(classifySectionFiles([ev("a", "removed"), ev("b", "removed"), up("ai-ml")]).ok).toBe(false);
+    expect(classifySectionFiles([ev("a"), ev("b"), up("full-stack")]).ok).toBe(false);
+    expect(classifySectionFiles([ev("a"), ev("b"), up("ai-ml", "x.png", "modified")]).ok).toBe(false);
+    const projects = [1, 2].map((n) => ({ filename: `content/verticals/ai-ml/projects/p${n}.md`, status: "added" }));
+    expect(classifySectionFiles([...projects, up("ai-ml")]).ok).toBe(false);
+  });
+
+  it("allows up to 40 files including images and refuses more", () => {
+    const items = Array.from({ length: 30 }, (_, i) => ev(`e${i}`));
+    const ups = Array.from({ length: 10 }, (_, i) => ({ filename: `apps/main-portal/public/uploads/sections/ai-ml/p${i}.png`, status: "added" }));
+    expect(classifySectionFiles([...items, ...ups]).ok).toBe(true);
+    expect(classifySectionFiles([...items, ...ups, ev("extra")]).ok).toBe(false);
+  });
+
+  it("a single JSON file or sections.json keeps its old shape", () => {
+    expect(classifySectionFiles([{ filename: "content/verticals/ai-ml/leaderboard.json", status: "modified" }])).toMatchObject({ ok: true, kind: "content", type: "leaderboard" });
+    expect(classifySectionFiles([{ filename: "content/verticals/ai-ml/sections.json", status: "modified" }])).toMatchObject({ ok: true, kind: "config" });
+  });
+});

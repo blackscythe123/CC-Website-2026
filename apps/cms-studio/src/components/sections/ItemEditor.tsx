@@ -32,6 +32,8 @@ export default function ItemEditor({
   scope,
   mode,
   initial,
+  initialImages,
+  submitLabel = "Save as a request",
   submitting,
   onSubmit,
   onCancel,
@@ -41,6 +43,9 @@ export default function ItemEditor({
   scope: string;
   mode: "create" | "edit";
   initial?: { slug: string; frontmatter: Record<string, unknown>; body: string };
+  /** Pictures already chosen for this item (when editing a pending change). */
+  initialImages?: ItemSubmit["images"];
+  submitLabel?: string;
   submitting: boolean;
   onSubmit: (s: ItemSubmit) => void;
   onCancel: () => void;
@@ -51,7 +56,9 @@ export default function ItemEditor({
   const [form, setForm] = useState<FormState>(() => (initial ? formFromItem(type, initial.frontmatter, initial.body) : formFromItem(type, {}, "")));
   const [slug, setSlug] = useState(initial?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(false);
-  const [pending, setPending] = useState<Record<string, { filename: string; base64: string }>>({});
+  const [pending, setPending] = useState<Record<string, { filename: string; base64: string }>>(() =>
+    Object.fromEntries((initialImages ?? []).map((i) => [i.field, { filename: i.filename, base64: i.base64 }]))
+  );
   const [imageError, setImageError] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -142,7 +149,7 @@ export default function ItemEditor({
           {p ? (
             <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm">
               <ImagePlus className="h-4 w-4 text-muted" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{p.filename} (uploads when you save)</span>
+              <span className="min-w-0 flex-1 truncate">{p.filename} (saved with the request)</span>
               <IconButton
                 icon={X}
                 label="Remove picture"
@@ -287,7 +294,7 @@ export default function ItemEditor({
         </Button>
         {dirty ? <span className="self-center text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
         <Button variant="primary" loading={submitting} disabled={!dirty} onClick={submit}>
-          Save as a request
+          {submitLabel}
         </Button>
       </div>
     </div>

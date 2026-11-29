@@ -21,7 +21,17 @@ export interface SectionRequest {
   ciMessage: string | null;
   check:
     | { ok: true; kind: "config"; scope: string; status?: string }
-    | { ok: true; kind: "content"; scope: string; type: keyof typeof SECTION_TYPES; slug?: string; team?: string; status?: string }
+    | {
+        ok: true;
+        kind: "content";
+        scope: string;
+        type: keyof typeof SECTION_TYPES;
+        slug?: string;
+        team?: string;
+        status?: string;
+        /** Every changed item: one for a single change, several for a request that holds many. */
+        items?: { path: string; status?: string; slug?: string; team?: string }[];
+      }
     | { ok: false; error: string };
 }
 
@@ -32,6 +42,11 @@ export function requestLabel(r: SectionRequest): string {
   const verb = c.status === "removed" ? "Remove" : c.status === "added" ? "Add" : "Update";
   if (c.kind === "config") return `Change which sections are shown in ${scopeName(c.scope)}`;
   const label = SECTION_TYPES[c.type]?.label ?? c.type;
+  if (c.items && c.items.length > 1) {
+    const n = (st: string) => c.items!.filter((i) => i.status === st).length;
+    const parts = ([[n("added"), "added"], [n("modified"), "edited"], [n("removed"), "removed"]] as const).filter(([k]) => k > 0).map(([k, w]) => `${k} ${w}`);
+    return `Update ${c.items.length} ${label.toLowerCase()} in ${scopeName(c.scope)}${parts.length ? ` (${parts.join(", ")})` : ""}`;
+  }
   return c.slug ? `${verb} ${label.toLowerCase()} “${c.slug}” in ${scopeName(c.scope)}` : `Update ${label.toLowerCase()} in ${scopeName(c.scope)}`;
 }
 

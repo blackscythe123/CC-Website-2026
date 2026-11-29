@@ -141,3 +141,7 @@ From the EGM reviews (adopted):
 13. **Extension rule enforced by tests**: one registry of section types drives the schema, portal renderers and CMS forms; a test fails if a type is registered in one place but not the others, or if `packages/scrapbook-ui` ships hardcoded content arrays.
 14. **Scope of v1**: events, projects, hall-of-fame, leaderboard, resources, people, roadmap (existing editorial), club events. Track-driven roadmap and per-person display-name consent are v2.
 15. **Delivery**: one branch, one PR, one deploy (Vercel limits), committed in the order of item 12 so it can be reviewed step by step.
+
+## Batch requests (2026-11-29)
+
+Item sections can be saved as ONE request: POST /api/sections with a changes list (1 to 30 item saves or removals, same scope and type; people may span teams). Permission is checked per item (per team for people) and everything is validated before anything is written. One commit, one PR, up to 40 files including new images. Publish re-checks every item at the exact head. Merge subject: feat(scope): update type (n changes) (#N), chore when every change is a removal. Leaderboard, roadmap and sections.json stay single-file requests. In the Studio, item changes wait in a Pending changes tray (kept per section in localStorage) until saved as one request.

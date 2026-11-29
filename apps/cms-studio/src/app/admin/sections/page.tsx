@@ -2,16 +2,34 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reconcileRequests, type PendingRequestChanges } from "@/components/sections/reconcile";
-import { LayoutGrid, Pencil, Plus, Trash2 } from "lucide-react";
+import { LayoutGrid, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { CLUB_TEAMS, PEOPLE_TEAMS, SECTION_TYPES, type SectionType } from "@coding-club/content-schema/sections";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
 import { useUnsavedGuard, withQueryParam } from "@/lib/hooks/useStudioState";
-import { Button, Card, ConfirmDialog, EmptyState, Select, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Select, Skeleton } from "@/components/ui";
 import { NoArticles } from "@/components/illustrations";
 import ItemEditor, { type ItemSubmit } from "@/components/sections/ItemEditor";
 import LeaderboardEditor from "@/components/sections/LeaderboardEditor";
 import RoadmapEditor from "@/components/sections/RoadmapEditor";
+import PendingChanges from "@/components/sections/PendingChanges";
+import {
+  parseTray,
+  serializeTray,
+  settleTray,
+  shownItems,
+  stageKey,
+  stageRemove,
+  stageSave,
+  stagedFor,
+  switchNeedsTrayNotice,
+  toRequestChanges,
+  trayProblem,
+  trayStorageKey,
+  unstage,
+  type StagedChange,
+  type Tray,
+} from "@/components/sections/tray";
 import { AccessPanel, ConfigPanel, PrHeadsPanel, type ManagedVertical } from "@/components/sections/ManagePanels";
 import {
   addressReadyToSync,
@@ -46,14 +64,15 @@ interface Item {
   body: string;
 }
 type EditorState =
-  | { kind: "item"; mode: "create" | "edit"; initial?: Item }
+  | { kind: "item"; mode: "create" | "edit"; initial?: Item; initialImages?: StagedChange["images"] }
   | { kind: "json" };
 
 const typeLabel = (t: SectionType) => SECTION_TYPES[t].label;
 
 /**
  * Sections: Heads (and anyone they give access to) manage the portal sections that are driven from the CMS.
- * Every save opens a request; "Publish" merges it once the site checks are green.
+ * Items are staged in a "Pending changes" tray and saved together as one request; "Publish" merges a request
+ * once the site checks are green.
  */
 export default function SectionsPage() {
   const toast = useToast();
@@ -71,21 +90,52 @@ export default function SectionsPage() {
 
   const [content, setContent] = useState<unknown>(undefined); // undefined = loading
   const [config, setConfig] = useState<unknown>(undefined);
-  const [removing, setRemoving] = useState<Item | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Staged item changes for the current section (people: across teams), kept on this device per section.
+  const [trayState, setTrayState] = useState<{ key: string; items: Tray }>({ key: "", items: [] });
+  const [contentFor, setContentFor] = useState("");
   // Unsaved work, reported by the editor and the panels, so nothing is thrown away without asking.
   const [editorDirty, setEditorDirty] = useState(false);
   const [configDirty, setConfigDirty] = useState(false);
   const [accessDirty, setAccessDirty] = useState(false);
   const [prDirty, setPrDirty] = useState(false);
-  const [discardAsk, setDiscardAsk] = useState<{ apply: () => void } | null>(null);
+  const [discardAsk, setDiscardAsk] = useState<{ apply: () => void; keep?: boolean } | null>(null);
   // Just published: the lists are re-read again a few seconds later because GitHub and the site lag behind.
   const [settling, setSettling] = useState(false);
   const rereadTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reread = useRef<() => void>(() => {});
-  useUnsavedGuard(editorDirty || configDirty || accessDirty || prDirty);
+  const trayKey = scope && type ? trayStorageKey(scope, type) : "";
+  const tray: Tray = trayState.key === trayKey ? trayState.items : [];
+  const setTray = (fn: (t: Tray) => Tray) => setTrayState((s) => ({ key: trayKey, items: fn(s.key === trayKey ? s.items : []) }));
+  useUnsavedGuard(editorDirty || configDirty || accessDirty || prDirty || tray.length > 0);
   useEffect(() => () => rereadTimers.current.forEach(clearTimeout), []);
-  const locked = submitting || busy;
+  const locked = submitting;
+  // Kept in a ref so a new toast or re-render can never re-run the loads (and close an open editor).
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  // Load this section's tray when the section changes; write it back whenever it changes.
+  useEffect(() => {
+    if (!trayKey) return;
+    let items: Tray = [];
+    try {
+      items = parseTray(window.localStorage.getItem(trayKey));
+    } catch {
+      // storage unavailable: start empty
+    }
+    setTrayState({ key: trayKey, items });
+  }, [trayKey]);
+  const storageWarned = useRef(false);
+  useEffect(() => {
+    if (!trayState.key) return;
+    try {
+      if (trayState.items.length === 0) window.localStorage.removeItem(trayState.key);
+      else window.localStorage.setItem(trayState.key, serializeTray(trayState.items));
+    } catch {
+      if (!storageWarned.current) {
+        storageWarned.current = true;
+        toastRef.current.info("Your pending changes can't be kept on this device if you refresh. Save them before you leave.");
+      }
+    }
+  }, [trayState]);
   const closeEditor = () => {
     setEditor(null);
     setEditorDirty(false);
@@ -93,6 +143,7 @@ export default function SectionsPage() {
   /** Run `apply`, but first ask when it would throw away unsaved work. */
   const guarded = (kind: "scope" | "type" | "team" | "cancel", apply: () => void) => {
     if (switchLosesWork(kind, { editor: editorDirty, config: configDirty, access: accessDirty })) setDiscardAsk({ apply });
+    else if (switchNeedsTrayNotice(kind, tray.length)) setDiscardAsk({ apply, keep: true });
     else apply();
   };
 
@@ -147,19 +198,20 @@ export default function SectionsPage() {
     if (next !== window.location.href) window.history.replaceState(window.history.state, "", next);
   }, [scope, type, team, needsTeam]);
 
-  // Kept in a ref so a new toast or re-render can never re-run the loads (and close an open editor).
-  const toastRef = useRef(toast);
-  toastRef.current = toast;
   const ckey = contentKey(scope, type, team, needsTeam);
   const loadContent = useCallback(async (silent = false) => {
     if (!scope || !type || (needsTeam && !team)) return;
-    if (!silent) setContent(undefined);
+    if (!silent) {
+      setContent(undefined);
+      setContentFor("");
+    }
     try {
       const qs = new URLSearchParams({ scope, type });
       if (needsTeam) qs.set("team", team);
       const { ok, data } = await readApiJson(await fetch(`/api/sections/content?${qs}`));
       if (!ok) throw new Error(data.error || "Couldn't load this section");
       setContent(data.data ?? null);
+      setContentFor(`${scope}/${type}/${needsTeam ? team : ""}`);
     } catch (err) {
       toastRef.current.error(err instanceof Error ? err.message : "Couldn't load this section");
       if (!silent) setContent(null);
@@ -206,15 +258,15 @@ export default function SectionsPage() {
     );
   };
 
-  /** Send one change; on success show the new request at the top. */
-  const send = async (change: unknown, images?: ItemSubmit["images"]): Promise<boolean> => {
+  /** Send one request; on success show it at the top. */
+  const sendBody = async (payload: Record<string, unknown>): Promise<boolean> => {
     setSubmitting(true);
     try {
       const { ok, data } = await readApiJson(
         await fetch("/api/sections", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ change, images: images?.length ? images : undefined }),
+          body: JSON.stringify(payload),
         })
       );
       if (!ok) throw new Error(data.error || "Couldn't save this change");
@@ -232,21 +284,76 @@ export default function SectionsPage() {
       setSubmitting(false);
     }
   };
+  /** Send one change (JSON editors and "Shown on the portal" keep saving straight away). */
+  const send = (change: unknown, images?: ItemSubmit["images"]) => sendBody({ change, images: images?.length ? images : undefined });
 
   const tgt = () => ({ scope, type: type as SectionType, ...(needsTeam ? { team } : {}) });
+  const itemTeam = needsTeam ? team : undefined;
+  const teamLabel = (t: string) => (CLUB_TEAMS.includes(t) ? teamName(t) : scopeName(t));
 
-  const submitItem = (s: ItemSubmit) =>
-    send({ target: tgt(), mode: "save", slug: s.slug, frontmatter: s.frontmatter, body: s.body, create: editor?.kind === "item" && editor.mode === "create" }, s.images);
+  // Settle the tray against what is really published once this section's list has loaded.
+  useEffect(() => {
+    if (!trayKey || !type || contentFor !== ckey || !Array.isArray(content)) return;
+    const slugs = (content as Item[]).map((i) => i.slug);
+    setTrayState((s) => {
+      if (s.key !== trayKey) return s;
+      const settled = settleTray(s.items, itemTeam, slugs);
+      return JSON.stringify(settled) === JSON.stringify(s.items) ? s : { key: s.key, items: settled };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content, contentFor, ckey, trayKey]);
 
-  const removeItem = async () => {
-    if (!removing) return;
-    setBusy(true);
-    const ok = await send({ target: tgt(), mode: "delete", slug: removing.slug });
-    setBusy(false);
-    if (ok) setRemoving(null);
+  /** Item forms stage into the tray instead of saving a request each time. */
+  const submitItem = (s: ItemSubmit) => {
+    if (!type || editor?.kind !== "item") return;
+    const onMain = Array.isArray(content) && (content as Item[]).some((i) => i.slug === s.slug);
+    if (editor.mode === "create" && (onMain || stagedFor(tray, itemTeam, s.slug))) {
+      toast.error(onMain ? `An item called "${s.slug}" already exists. Pick another short name.` : `"${s.slug}" is already in your pending changes. Pick another short name.`);
+      return;
+    }
+    const staged: Omit<StagedChange, "op"> = {
+      slug: s.slug,
+      ...(itemTeam ? { team: itemTeam } : {}),
+      title: itemTitle(type, s.frontmatter, s.slug),
+      frontmatter: s.frontmatter,
+      body: s.body,
+      ...(s.images.length ? { images: s.images } : {}),
+    };
+    const next = stageSave(tray, staged, onMain);
+    const problem = trayProblem(next);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setTray(() => next);
+    closeEditor();
+    toast.success("Added to your pending changes. Nothing is saved as a request until you save them.");
   };
 
-  const startEdit = (item: Item) => setEditor({ kind: "item", mode: "edit", initial: item });
+  const removeItem = (item: Item) => {
+    if (!type) return;
+    setTray((t) => stageRemove(t, { slug: item.slug, team: itemTeam, title: itemTitle(type, item.frontmatter, item.slug) }, true));
+  };
+
+  const saveTray = async () => {
+    if (!type || tray.length === 0) return;
+    const problem = trayProblem(tray);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    const ok = await sendBody({ changes: toRequestChanges(tray, scope, type) });
+    if (ok) setTray(() => []);
+  };
+
+  /** Editing an item that already has a pending change edits that pending change. */
+  const startEdit = (item: Item) => {
+    const staged = stagedFor(tray, itemTeam, item.slug);
+    if (staged && staged.op !== "remove") startEditStaged(staged);
+    else setEditor({ kind: "item", mode: "edit", initial: item });
+  };
+  const startEditStaged = (c: StagedChange) =>
+    setEditor({ kind: "item", mode: "edit", initial: { slug: c.slug, frontmatter: c.frontmatter ?? {}, body: c.body ?? "" }, initialImages: c.images });
 
   if (loadError && !overview) {
     return (
@@ -291,6 +398,15 @@ export default function SectionsPage() {
   const requests = reconcileRequests(overview.requests, pending);
   const managed = overview.managed.find((m) => m.vertical === scope) ?? null;
   const list = Array.isArray(content) ? (content as Item[]) : null;
+  const rows = type
+    ? shownItems(
+        list ?? [],
+        tray,
+        itemTeam,
+        (item) => ({ title: itemTitle(type, item.frontmatter, item.slug), subtitle: itemSubtitle(type, item.frontmatter) }),
+        (c) => ({ title: itemTitle(type, c.frontmatter ?? {}, c.slug), subtitle: itemSubtitle(type, c.frontmatter ?? {}) })
+      )
+    : [];
   const form = type ? TYPE_FORMS[type] : undefined;
 
   return (
@@ -298,7 +414,7 @@ export default function SectionsPage() {
       <header className="min-w-0">
         <h1 className="hidden text-2xl font-extrabold tracking-tight md:block">Sections</h1>
         <p className="mt-1 text-sm text-muted">
-          The parts of your portal that you manage here: events, projects, leaderboards and more. Every save becomes a request, and you publish it once the site checks pass.
+          The parts of your portal that you manage here: events, projects, leaderboards and more. Add, edit and remove items, then save them together as one request and publish it once the site checks pass.
         </p>
       </header>
 
@@ -376,11 +492,23 @@ export default function SectionsPage() {
                 <Select id="sections-team" value={team} disabled={locked} onChange={(e) => guarded("team", () => setTeam(e.target.value))} className="sm:w-64">
                   {teams.map((t) => (
                     <option key={t} value={t}>
-                      {CLUB_TEAMS.includes(t) ? teamName(t) : scopeName(t)}
+                      {teamLabel(t)}
                     </option>
                   ))}
                 </Select>
               </div>
+            ) : null}
+
+            {def.kind === "items" && content !== undefined ? (
+              <PendingChanges
+                tray={tray}
+                noun={form?.noun ?? "item"}
+                teamLabel={teamLabel}
+                saving={submitting}
+                disabled={locked}
+                onUndo={(key) => setTray((t) => unstage(t, key))}
+                onSave={() => void saveTray()}
+              />
             ) : null}
 
             {content === undefined ? (
@@ -427,7 +555,7 @@ export default function SectionsPage() {
               <Card>
                 <h3 className="mb-3 text-lg font-bold">
                   {editor.mode === "edit" ? `Edit ${form.noun}` : `New ${form.noun}`} · {scopeName(scope)}
-                  {needsTeam ? ` · ${CLUB_TEAMS.includes(team) ? teamName(team) : scopeName(team)}` : ""}
+                  {needsTeam ? ` · ${teamLabel(team)}` : ""}
                 </h3>
                 <ItemEditor
                   key={`${scope}/${type}/${team}/${editor.initial?.slug ?? "new"}`}
@@ -435,6 +563,8 @@ export default function SectionsPage() {
                   scope={scope}
                   mode={editor.mode}
                   initial={editor.initial}
+                  initialImages={editor.initialImages}
+                  submitLabel="Add to pending changes"
                   submitting={submitting}
                   onSubmit={(s) => void submitItem(s)}
                   onCancel={() => guarded("cancel", closeEditor)}
@@ -448,23 +578,42 @@ export default function SectionsPage() {
                     Add {form?.noun ?? "item"}
                   </Button>
                 </div>
-                {list && list.length === 0 ? (
+                {rows.length === 0 ? (
                   <EmptyState illustration={NoArticles} title={`No ${typeLabel(type).toLowerCase()} yet`} body="Add the first one with the button above." />
                 ) : (
-                  (list ?? []).map((item) => (
-                    <Card key={item.slug} className="flex flex-wrap items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold">{itemTitle(type, item.frontmatter, item.slug)}</p>
-                        <p className="truncate text-[13px] text-muted">{itemSubtitle(type, item.frontmatter) || item.slug}</p>
-                      </div>
-                      <Button size="sm" icon={Pencil} disabled={locked} onClick={() => startEdit(item)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="ghost" icon={Trash2} disabled={locked} onClick={() => setRemoving(item)}>
-                        Remove
-                      </Button>
-                    </Card>
-                  ))
+                  rows.map(({ item, row }) => {
+                    const staged = stagedFor(tray, itemTeam, row.slug);
+                    return (
+                      <Card key={row.slug} className={`flex flex-wrap items-center gap-3 ${row.badge === "removed" ? "opacity-70" : ""}`}>
+                        <div className="min-w-0 flex-1">
+                          <p className={`truncate font-semibold ${row.badge === "removed" ? "line-through" : ""}`}>{row.title}</p>
+                          <p className="truncate text-[13px] text-muted">{row.subtitle || row.slug}</p>
+                        </div>
+                        {row.badge === "new" ? <Badge tone="success">New</Badge> : null}
+                        {row.badge === "edited" ? <Badge tone="accent">Edited</Badge> : null}
+                        {row.badge === "removed" ? <Badge tone="danger">Will be removed</Badge> : null}
+                        {row.badge !== "removed" ? (
+                          <Button size="sm" icon={Pencil} disabled={locked} onClick={() => (item ? startEdit(item) : staged && startEditStaged(staged))}>
+                            Edit
+                          </Button>
+                        ) : null}
+                        {row.badge === null && item ? (
+                          <Button size="sm" variant="ghost" icon={Trash2} disabled={locked} onClick={() => removeItem(item)}>
+                            Remove
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="ghost" icon={Undo2} disabled={locked} onClick={() => setTray((t) => unstage(t, stageKey(itemTeam, row.slug)))}>
+                            Undo
+                          </Button>
+                        )}
+                        {row.badge === "edited" && item ? (
+                          <Button size="sm" variant="ghost" icon={Trash2} disabled={locked} onClick={() => removeItem(item)}>
+                            Remove
+                          </Button>
+                        ) : null}
+                      </Card>
+                    );
+                  })
                 )}
               </>
             )}
@@ -474,9 +623,9 @@ export default function SectionsPage() {
 
       <ConfirmDialog
         open={discardAsk !== null}
-        title="Throw away your unsaved changes?"
-        confirmLabel="Throw away"
-        cancelLabel="Keep editing"
+        title={discardAsk?.keep ? "Switch to another section?" : "Throw away your unsaved changes?"}
+        confirmLabel={discardAsk?.keep ? "Switch" : "Throw away"}
+        cancelLabel={discardAsk?.keep ? "Stay here" : "Keep editing"}
         onCancel={() => setDiscardAsk(null)}
         onConfirm={() => {
           const ask = discardAsk;
@@ -486,16 +635,13 @@ export default function SectionsPage() {
           setAccessDirty(false);
           ask?.apply();
         }}
-        message={<p>You have changes that aren&apos;t saved as a request yet. If you carry on, they are lost.</p>}
-      />
-      <ConfirmDialog
-        open={removing !== null}
-        title={`Remove “${removing && type ? itemTitle(type, removing.frontmatter, removing.slug) : ""}”?`}
-        confirmLabel="Request removal"
-        loading={busy}
-        onCancel={() => setRemoving(null)}
-        onConfirm={removeItem}
-        message={<p>This saves a removal request. It stays on the website until you publish the request.</p>}
+        message={
+          discardAsk?.keep ? (
+            <p>You have pending changes that aren&apos;t saved as a request yet. They are kept on this device, and you will see them again when you come back to this section.</p>
+          ) : (
+            <p>You have changes that aren&apos;t saved as a request yet. If you carry on, they are lost.</p>
+          )
+        }
       />
     </div>
   );

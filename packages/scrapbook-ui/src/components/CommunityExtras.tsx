@@ -28,10 +28,11 @@ function useReveal(key:string=''){
   frame=0;const box=root.getBoundingClientRect(),height=innerHeight;
   const entry=clamp((height*.78-box.top)/(height*.68));
   const exit=clamp((box.bottom-height*.20)/(height*.56));
-  const arrival=replayStart===null?1:clamp((performance.now()-replayStart)/950);
+  const royal=root.classList.contains('royal-hall');
+  const arrival=replayStart===null?1:clamp((performance.now()-replayStart)/(royal?2400:950));
   if(arrival===1)replayStart=null;else schedule();
   const progress=Math.min(entry,exit,arrival);
-  drawerAssembly?.progress(progress).pause();hallAssembly?.progress(root.classList.contains('royal-hall')?clamp(progress*5):progress).pause();leagueAssembly?.progress(progress).pause();
+  drawerAssembly?.progress(progress).pause();hallAssembly?.progress(royal?clamp(Math.min(entry,exit)*5):progress).pause();leagueAssembly?.progress(progress).pause();
   if(root.classList.contains('royal-hall'))root.style.setProperty('--curtain-open',String(clamp((progress-.22)/.68)));
   const grid=root.querySelector<HTMLElement>('.resource-card-grid');
   const drawer=root.querySelector<HTMLElement>('.resource-drawer-slot.is-chosen');
@@ -46,7 +47,7 @@ function useReveal(key:string=''){
   }
  };
  function schedule(){if(!frame)frame=requestAnimationFrame(render)}
- const navigate=(event:Event)=>{const id=(event as CustomEvent<{id:string}>).detail?.id;if(root.id==='section-'+id){replayStart=performance.now();render()}};
+ const navigate=(event:Event)=>{const id=(event as CustomEvent<{id:string}>).detail?.id;if(root.id==='section-'+id){replayStart=performance.now();if(root.classList.contains('royal-hall'))root.style.setProperty('--curtain-open','0');render()}};
  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);window.addEventListener('ssn:section-change',navigate);
  const observer=new ResizeObserver(schedule);observer.observe(root);
  const changes=new MutationObserver(schedule);changes.observe(root,{childList:true,subtree:true});

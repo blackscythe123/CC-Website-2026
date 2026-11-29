@@ -48,3 +48,12 @@
 .is-together .fyp-person .fyp-smile{animation:fyp-speaking-smile 12s ease-in-out infinite;animation-delay:calc(var(--index)*2.4s)}
 @keyframes fyp-speaking-smile{0%,18%,100%{transform:scale(1);background:transparent;border-radius:50%;box-shadow:none}3%,15%{transform:scale(1.18,1.3);background:#8b4f47;border-radius:3px 3px 12px 12px;box-shadow:inset 0 2px #fff4df}}
 @media(prefers-reduced-motion:reduce){.is-together .fyp-person .fyp-smile{animation:none}}
+/* Walking follows scroll progress; reversing scroll reverses the same footsteps. */
+.is-walking-out .fyp-person .fyp-figure{animation:none!important;transform:translateY(calc(-1*var(--walk-lift,0px)))}
+.is-walking-out .fyp-person .fyp-leg{transform-origin:50% 0}
+.is-walking-out .fyp-person .fyp-leg.left{transform:rotate(var(--walk-angle,0deg))}
+.is-walking-out .fyp-person .fyp-leg.right{transform:rotate(calc(-1*var(--walk-angle,0deg)))}
+.is-walking-out .fyp-person .fyp-shoe.left{translate:var(--walk-lift,0px) 0}
+.is-walking-out .fyp-person .fyp-shoe.right{translate:calc(-1*var(--walk-lift,0px)) 0}
+.is-walking-out .fyp-person .fyp-chat,.is-walking-out .fyp-person .fyp-hello{visibility:hidden}
+@media(prefers-reduced-motion:reduce){.is-walking-out .fyp-person .fyp-figure,.is-walking-out .fyp-person .fyp-leg{transform:none}.is-walking-out .fyp-person .fyp-shoe{translate:none}}

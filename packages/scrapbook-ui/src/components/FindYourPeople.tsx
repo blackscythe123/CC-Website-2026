@@ -13,21 +13,25 @@ export default function FindYourPeople(){
   const section=root.current;if(!section)return;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const figures=Array.from(section.querySelectorAll<HTMLElement>('.fyp-person'));
   const bubble=section.querySelector<HTMLElement>('.fyp-bubble'),cast=section.querySelector<HTMLElement>('.fyp-cast');let frame=0;
-  const clock={value:0};let sequence:gsap.core.Tween|null=null,started=false;
+  const clock={value:0};let sequence:gsap.core.Tween|null=null,started=false,settled=false;
   const clamp=gsap.utils.clamp(0,1);
-  const reset=()=>{sequence?.kill();sequence=null;clock.value=0;started=false;section.classList.remove('is-together');figures.forEach(f=>f.classList.remove('is-arriving'));};
+  const reset=()=>{sequence?.kill();sequence=null;clock.value=0;started=false;settled=false;section.classList.remove('is-together','is-walking-out');figures.forEach(f=>f.classList.remove('is-arriving'));};
   const update=()=>{frame=0;const box=section.getBoundingClientRect(),h=innerHeight,team=cast?.getBoundingClientRect();
    const entry=clamp((h*.95-box.top)/(h*.55)),exit=clamp((box.bottom-h*.15)/(h*.4));
-   if(!reduced&&!started&&team&&team.top<h*.92&&team.bottom>h*.25){started=true;sequence=gsap.to(clock,{value:people.length,duration:people.length*.88,ease:'none',onUpdate:schedule,onComplete:()=>{section.classList.add('is-together');schedule()}});}
-   if(started&&(box.bottom<0||box.top>h)){reset();}
    const visibility=reduced?1:Math.min(entry,exit);
-   figures.forEach((figure,i)=>{const local=reduced?1:clock.value-i,p=clamp(local/.32),ease=1-Math.pow(1-p,3);gsap.set(figure,{y:(1-ease*visibility)*100,opacity:p*visibility,scale:.65+ease*.35,rotation:(i%2?9:-9)*(1-ease)});figure.style.setProperty('--reach',String(clamp((local-.25)/.25)*visibility));figure.classList.toggle('is-arriving',!reduced&&local>.35&&local<.95&&visibility>.8);});
+   if(!reduced&&visibility<=.015){reset();}
+   if(!reduced&&!started&&visibility>.03&&team&&team.top<h*.92&&team.bottom>h*.25){started=true;sequence=gsap.to(clock,{value:people.length,duration:people.length*.88,ease:'none',onUpdate:schedule,onComplete:()=>{section.classList.add('is-together');schedule()}});}
+   if(started&&entry>=.97)settled=true;
+   const departure=!reduced&&settled?1-visibility:0;
+   section.classList.toggle('is-walking-out',departure>.005);
+   if(cast)gsap.set(cast,{x:departure*(section.clientWidth+180)});
+   figures.forEach((figure,i)=>{const local=reduced?1:clock.value-i,p=clamp(local/.32),ease=1-Math.pow(1-p,3);gsap.set(figure,{y:(1-ease)*100,opacity:p*(settled?1:visibility),scale:.65+ease*.35,rotation:(i%2?9:-9)*(1-ease)});figure.style.setProperty('--reach',String(clamp((local-.25)/.25)*(settled?1:visibility)));figure.style.setProperty('--walk-angle',`${Math.sin(departure*Math.PI*14+i*.5)*16}deg`);figure.style.setProperty('--walk-lift',`${Math.abs(Math.sin(departure*Math.PI*14+i*.5))*4}px`);figure.classList.toggle('is-arriving',!reduced&&local>.35&&local<.95&&visibility>.8);});
    const b=visibility;if(bubble)gsap.set(bubble,{opacity:b,y:(1-b)*25,scale:.95+b*.05});
   };
   function schedule(){if(!frame)frame=requestAnimationFrame(update)}
   const navigate=(event:Event)=>{if((event as CustomEvent<{id:string}>).detail?.id==='find-people'){reset();schedule()}};
   window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);window.addEventListener('ssn:section-change',navigate);schedule();
-  return()=>{sequence?.kill();cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('ssn:section-change',navigate);gsap.set([...figures,...(bubble?[bubble]:[])],{clearProps:'transform,opacity'});};
+  return()=>{sequence?.kill();cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('ssn:section-change',navigate);section.classList.remove('is-together','is-walking-out');gsap.set([...figures,...(bubble?[bubble]:[]),...(cast?[cast]:[])],{clearProps:'transform,opacity'});};
  },[]);
  return <section ref={root} id="section-find-people" className="find-your-people" aria-label="Find your people">
   <header className="fyp-heading"><p>ssn@codingclub:~$ <b>find-your-people_</b></p><h2><em>//</em> <SectionHeadingText text="FIND YOUR PEOPLE"/></h2><p>Big ideas start with a little “hey”. Find your next hackathon team.</p></header>

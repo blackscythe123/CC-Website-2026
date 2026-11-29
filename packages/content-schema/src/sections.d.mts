@@ -39,6 +39,7 @@ export interface ResourceItem {
   slug: string;
   title: string;
   url: string;
+  thumbnail?: string;
   description: string;
   type: "article" | "video";
   level?: "beginner" | "intermediate" | "advanced";

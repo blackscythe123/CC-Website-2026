@@ -80,6 +80,7 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
     fields: [
       { key: "title", label: "Title", kind: "text", required: true, max: 100 },
       { key: "url", label: "Link", kind: "url", required: true, placeholder: "https://" },
+      { key: "thumbnail", label: "Thumbnail URL (optional)", kind: "image", hint: "Paste an https image link. Senior Tapes displays it on the cassette label." },
       { key: "description", label: "Description", kind: "textarea", required: true, max: 240 },
       { key: "type", label: "Type", kind: "select", required: true, options: opts("article", "video") },
       { key: "level", label: "Level", kind: "select", options: opts("beginner", "intermediate", "advanced") },

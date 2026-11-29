@@ -90,6 +90,7 @@ const ResourceSchema = z
   .object({
     title: text(100),
     url: https,
+    thumbnail: image.optional(),
     description: text(240),
     type: z.enum(["article", "video"]).default("article"),
     level: z.enum(["beginner", "intermediate", "advanced"]).optional(),

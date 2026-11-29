@@ -103,7 +103,7 @@ export interface PortalSections {
   roadmap: Roadmap | null;
 }
 
-/** Everything a vertical portal's home page needs. Only enabled sections are read. */
+/** Enabled section content, plus SSN Hacks resources used by its built-in Senior Tapes browser. */
 export function loadPortalSections(contentRoot: string, vertical: string): PortalSections {
   const sections = loadSectionsConfig(contentRoot, vertical);
   const on = new Set(sections.map((s) => s.type));
@@ -114,7 +114,7 @@ export function loadPortalSections(contentRoot: string, vertical: string): Porta
     hallOfFame: on.has("hall-of-fame")
       ? loadItems<HallOfFameItem>(contentRoot, vertical, "hall-of-fame").sort((a, b) => b.year.localeCompare(a.year) || a.team.localeCompare(b.team))
       : [],
-    resources: on.has("resources") ? loadItems<ResourceItem>(contentRoot, vertical, "resources").sort((a, b) => a.title.localeCompare(b.title)) : [],
+    resources: (on.has("resources") || vertical === "ssnhacks") ? loadItems<ResourceItem>(contentRoot, vertical, "resources").sort((a, b) => a.title.localeCompare(b.title)) : [],
     leaderboard: on.has("leaderboard") ? loadJsonSection<Leaderboard>(contentRoot, vertical, "leaderboard") : null,
     roadmap: on.has("roadmap") ? loadJsonSection<Roadmap>(contentRoot, vertical, "roadmap") : null,
   };

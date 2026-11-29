@@ -104,3 +104,29 @@ test("no sample content ships in the shared UI package", () => {
   }
   assert.ok(!fs.existsSync(path.join(src, "data")), "packages/scrapbook-ui/src/data must not come back");
 });
+
+
+test("resource thumbnails are optional and accept only valid image references", () => {
+  const resource = { title: "Interview", url: "https://example.org/interview", description: "A conversation", type: "video", source: "Club" };
+  const schema = SECTION_TYPES.resources.schema;
+  assert.equal(schema.safeParse(resource).success, true);
+  assert.equal(schema.safeParse({ ...resource, thumbnail: "https://example.org/preview.webp" }).success, true);
+  assert.equal(schema.safeParse({ ...resource, thumbnail: "/uploads/preview.jpg" }).success, true);
+  assert.equal(schema.safeParse({ ...resource, thumbnail: "javascript:alert(1)" }).success, false);
+  assert.equal(schema.safeParse({ ...resource, thumbnail: "http://example.org/preview.png" }).success, false);
+});
+
+test("SSN Hacks loads tape resources without enabling a separate Resource Room", async () => {
+  const { loadPortalSections } = await import("../../packages/content-render/src/sections.ts");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-tape-resources-"));
+  try {
+    const resources = path.join(root, "verticals", "ssnhacks", "resources");
+    fs.mkdirSync(resources, { recursive: true });
+    fs.writeFileSync(path.join(resources, "interview.md"), '---\ntitle: "Interview"\nurl: "https://example.org/interview"\nthumbnail: "https://example.org/preview.webp"\ndescription: "A conversation"\ntype: "video"\nsource: "Club"\n---\n');
+    const portal = loadPortalSections(root, "ssnhacks");
+    assert.equal(portal.sections.length, 0);
+    assert.equal(portal.resources.length, 1);
+    assert.equal(portal.resources[0].thumbnail, "https://example.org/preview.webp");
+    assert.equal(loadPortalSections(root, "ai-ml").resources.length, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

@@ -7,7 +7,7 @@ import type {ClubEvent,Project} from '../types';
 import '../../styles/section-preview.css';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'),{ssr:false});
 /** Explicitly empty local design objects, rendered by the actual production components. */
-export default function PlannedSectionPreview({type,title,label}:{type:string;title?:string;label:string}){
+export default function PlannedSectionPreview({type,title,label,upcomingLimit}:{type:string;title?:string;label:string;upcomingLimit?:number}){
  const explanation='Content coming soon. This is an empty design preview, not a published entry.';
  let content:React.ReactNode;
  if(type==='projects'){
@@ -16,7 +16,7 @@ export default function PlannedSectionPreview({type,title,label}:{type:string;ti
  }else if(type==='events'){
   const today=new Date();const date=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
   const events:ClubEvent[]=Array.from({length:3},(_,i)=>({id:'empty-event-'+i,title:'Coming soon',date:new Date(today.getFullYear(),today.getMonth(),today.getDate()+i*3).toLocaleDateString('en-CA'),time:'To be announced',venue:'To be announced',type:'Community',vertical:label,description:explanation,story:'The next event will take its place here once published.',image:'',accent:['#e6abc2','#9bc5af','#c7b6db'][i]}));
-  content=<section id="section-events" className="ssn-scroll-panel" aria-label={label+' events coming soon'}><EventsBooks events={events} heading={title?.toUpperCase()} designPreview/></section>;
+  content=<section id="section-events" className="ssn-scroll-panel" aria-label={label+' events coming soon'}><EventsBooks events={events} heading={title?.toUpperCase()} upcomingLimit={upcomingLimit} designPreview/></section>;
  }else if(type==='hall-of-fame'){
   content=<HallOfFame title={title} label={label} entries={Array.from({length:3},(_,i)=>({id:'empty-award-'+i,team:'Coming soon',title:'Awaiting an achievement',event:'To be announced',year:'Coming soon',members:'',portraits:Array.from({length:2},()=>({name:'Your place here',image:''})),story:explanation,detail:'Published achievements and their photos will replace these empty frames.'}))}/>;
  }else if(type==='leaderboard'){

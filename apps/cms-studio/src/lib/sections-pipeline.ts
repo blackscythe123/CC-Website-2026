@@ -28,6 +28,7 @@ import {
   changedOnMainSinceBranchingMany,
   ciProblem,
   getOctokit,
+  listOpenPulls,
 } from "./github";
 import { getLiveClubRoles, type ClubRoles } from "./roles";
 import { itemFingerprint } from "./itemFingerprint";
@@ -170,7 +171,7 @@ async function readBase64At(octokit: Octokit, path: string, ref: string): Promis
 }
 
 /** An item file as the content API shows it (dates as YYYY-MM-DD, trimmed body). */
-function itemFromText(text: string): { frontmatter: Record<string, unknown>; body: string } {
+export function itemFromText(text: string): { frontmatter: Record<string, unknown>; body: string } {
   const parsed = safeMatter(text);
   const data = Object.fromEntries(Object.entries(parsed.data).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v]));
   return { frontmatter: data, body: parsed.content.trim() };
@@ -537,19 +538,40 @@ export interface SectionRequest {
   ciMessage: string | null;
 }
 
-/** Open section requests the user may see: their own, plus any they could publish. */
-export async function listSectionRequests(token: string, login: string, roles: ClubRoles): Promise<SectionRequest[]> {
+/**
+ * A cheap, safe-side guess made from the branch name alone (section/<scope>/<type>-<id>): could `login` possibly be
+ * allowed to see a request for this scope? False means they surely can't, so no file list is read for it.
+ */
+export function couldSeeSectionScope(roles: ClubRoles, login: string, scope: string): boolean {
+  const me = login.toLowerCase();
+  const has = (list: string[] | undefined) => (list || []).some((u) => u.toLowerCase() === me);
+  if (has(roles.superadmins)) return true;
+  if (scope === "club") return has(roles.pr_heads) || Object.values(roles.vertical_heads || {}).some(has);
+  if (has(roles.vertical_heads?.[scope])) return true;
+  return Object.values(roles.section_editors?.[scope] || {}).some(has);
+}
+
+/**
+ * Open section requests the user may see: their own, plus any they could publish. Pass `openPulls` when the pull
+ * request list was already read (the watchers share one list call). A request only gets its file list read when it
+ * is the user's own or its scope could be theirs; the per-request reads run a few at a time.
+ */
+export async function listSectionRequests(token: string, login: string, roles: ClubRoles, openPulls?: Awaited<ReturnType<typeof listOpenPulls>>): Promise<SectionRequest[]> {
   const octokit = getOctokit(token);
-  const prs = await octokit.paginate(octokit.pulls.list, { owner: OWNER, repo: REPO, state: "open", base: MAIN, per_page: 100 });
-  const out: SectionRequest[] = [];
-  for (const pr of prs) {
-    if (!SECTION_BRANCH_RE.test(pr.head.ref) || pr.head.repo?.full_name !== `${OWNER}/${REPO}`) continue;
+  const prs = openPulls ?? (await listOpenPulls(token));
+  const candidates = prs.filter((pr) => {
+    const m = SECTION_BRANCH_RE.exec(pr.head.ref);
+    if (!m || pr.head.repo?.full_name !== `${OWNER}/${REPO}`) return false;
+    const mine = (pr.user?.login || "").toLowerCase() === login.toLowerCase();
+    return mine || couldSeeSectionScope(roles, login, m[1]);
+  });
+  const found = await mapWithConcurrency(candidates, GITHUB_FANOUT_LIMIT, async (pr): Promise<SectionRequest | null> => {
     const files = await octokit.paginate(octokit.pulls.listFiles, { owner: OWNER, repo: REPO, pull_number: pr.number, per_page: 100 });
     const check = classifySectionFiles(files);
     const mine = (pr.user?.login || "").toLowerCase() === login.toLowerCase();
-    if (!mine && !(check.ok && roleFor(roles, login, check))) continue;
+    if (!mine && !(check.ok && roleFor(roles, login, check))) return null;
     const ciMessage = await ciProblem(octokit, pr.head.sha);
-    out.push({
+    return {
       ci: ciStateFromMessage(ciMessage),
       ciMessage,
       pullNumber: pr.number,
@@ -560,9 +582,9 @@ export async function listSectionRequests(token: string, login: string, roles: C
       url: pr.html_url,
       createdAt: pr.created_at,
       check,
-    });
-  }
-  return out;
+    };
+  });
+  return found.filter((r): r is SectionRequest => r !== null);
 }
 
 /** Publish a section request. Every check runs again here; see the file header. */

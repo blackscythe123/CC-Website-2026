@@ -9,6 +9,7 @@ import { readApiJson } from "@/lib/hooks/apiClient";
 import { useConfirmed, useUnsavedGuard } from "@/lib/hooks/useStudioState";
 import { scopeName } from "./sectionForms";
 import { useReportDirty } from "./useReportDirty";
+import { everyoneHas, hasAccess, setAccess, setPersonAccess, setSectionAccess, strayLogins } from "./accessGrid";
 import { accessChanged, configSaveState, nextDraft, prHeadsChanged, stageLogin } from "./sectionsState";
 export { accessChanged };
 
@@ -146,6 +147,74 @@ async function postEditors(body: Record<string, unknown>) {
   return data as { message?: string; sectionEditors?: Record<string, Record<string, string[]>> };
 }
 
+/** People by sections: one checkbox per person and section. It edits the same draft as the list view. */
+function AccessGrid({ people, draft, onChange }: { people: { login: string; role: string }[]; draft: Record<string, string[]>; onChange: (next: Record<string, string[]>) => void }) {
+  const types = VERTICAL_SECTION_TYPES as readonly string[];
+  const stray = strayLogins(draft, types, people);
+  const rows = [...people.map((p) => ({ login: p.login, role: p.role })), ...stray.map((login) => ({ login, role: "no longer listed" }))];
+  const logins = rows.map((r) => r.login);
+  if (rows.length === 0) return <p className="text-sm text-muted">There are no Members or Deputies in this vertical yet.</p>;
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border">
+      <table className="w-full min-w-max text-sm">
+        <thead>
+          <tr className="border-b border-border bg-surface-2 text-left">
+            <th scope="col" className="px-3 py-2 font-semibold">
+              Person
+            </th>
+            {types.map((t) => (
+              <th key={t} scope="col" className="px-3 py-2 text-center font-semibold">
+                <label className="flex flex-col items-center gap-1">
+                  {SECTION_TYPES[t as ConfigType].label}
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    aria-label={`Give everyone access to ${SECTION_TYPES[t as ConfigType].label}`}
+                    checked={everyoneHas(draft, t, logins)}
+                    onChange={(e) => onChange(setSectionAccess(draft, t, logins, e.target.checked))}
+                  />
+                </label>
+              </th>
+            ))}
+            <th scope="col" className="px-3 py-2 text-center font-semibold">
+              All
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.login} className="border-b border-border last:border-0">
+              <th scope="row" className="px-3 py-2 text-left font-medium">
+                @{r.login} <span className="text-[12px] font-normal text-muted">({r.role})</span>
+              </th>
+              {types.map((t) => (
+                <td key={t} className="px-3 py-2 text-center">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    aria-label={`@${r.login} can edit ${SECTION_TYPES[t as ConfigType].label}`}
+                    checked={hasAccess(draft, t, r.login)}
+                    onChange={(e) => onChange(setAccess(draft, t, r.login, e.target.checked))}
+                  />
+                </td>
+              ))}
+              <td className="px-3 py-2 text-center">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  aria-label={`@${r.login} can edit every section`}
+                  checked={types.every((t) => hasAccess(draft, t, r.login))}
+                  onChange={(e) => onChange(setPersonAccess(draft, types, r.login, e.target.checked))}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /**
  * Who may edit which section of a vertical, and (for Superadmins) the PR Heads.
  * Owner request (2026-11-29): no popups. Add and remove change the list on screen; "Save access" stores it on GitHub.
@@ -162,6 +231,7 @@ export function AccessPanel({
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [picks, setPicks] = useState<Record<string, string>>({});
+  const [view, setView] = useState<"list" | "grid">("list");
   // What the last save returned; shown until the (possibly lagging) re-read from GitHub catches up.
   const fromServer = managed.editors || {};
   const [saved, setConfirmed] = useConfirmed(fromServer, managed.vertical, (a, b) => !accessChanged(a, b));
@@ -202,6 +272,17 @@ export function AccessPanel({
               Give Members and Deputies of {scopeName(managed.vertical)} access to a section, then press Save access.
             </p>
           </div>
+          <div className="flex gap-2" role="group" aria-label="How to show access">
+            <Button size="sm" aria-pressed={view === "list"} variant={view === "list" ? "primary" : "secondary"} onClick={() => setView("list")}>
+              List by section
+            </Button>
+            <Button size="sm" aria-pressed={view === "grid"} variant={view === "grid" ? "primary" : "secondary"} onClick={() => setView("grid")}>
+              Grid of people
+            </Button>
+          </div>
+          {view === "grid" ? (
+            <AccessGrid people={managed.people} draft={draft} onChange={setDraft} />
+          ) : (
           <ul className="space-y-3">
             {VERTICAL_SECTION_TYPES.map((t) => {
               const granted = draft[t] || [];
@@ -256,6 +337,7 @@ export function AccessPanel({
               );
             })}
           </ul>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-3">
             {dirty ? <span className="text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
             {dirty ? (

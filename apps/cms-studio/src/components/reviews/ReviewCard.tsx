@@ -29,15 +29,33 @@ export interface ReviewCardProps {
   onRequestChanges: () => void;
   /** Close this request without publishing (author or Superadmin). */
   onWithdraw?: () => void;
+  /** Bulk selection: when given, a checkbox is shown on the card. */
+  selection?: { checked: boolean; onChange: (checked: boolean) => void };
 }
 
-export default function ReviewCard({ pr, progress, isMine, canReview, hasApproved, approving, previewing, onPreview, onApprove, onRequestChanges, onWithdraw }: ReviewCardProps) {
+/** Which actions the card shows directly (phones and larger screens alike). Publishing your own work stays in the preview. */
+export function cardActions(o: { isMine: boolean; canReview: boolean }): "publish" | "review" | "none" {
+  if (o.isMine && o.canReview) return "publish";
+  return o.canReview ? "review" : "none";
+}
+
+export default function ReviewCard({ pr, progress, isMine, canReview, hasApproved, approving, previewing, onPreview, onApprove, onRequestChanges, onWithdraw, selection }: ReviewCardProps) {
   // Superadmins and the vertical's Head may publish their own requests directly.
-  const selfPublish = isMine && canReview;
+  const actions = cardActions({ isMine, canReview });
+  const selfPublish = actions === "publish";
   const badge = selfPublish ? { text: "you can publish", tone: "success" as const, title: "Superadmins and the vertical's head can publish their own work" } : progress;
   return (
     <article className="rounded-xl border border-border bg-bg p-4 shadow-card sm:p-5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        {selection ? (
+          <input
+            type="checkbox"
+            checked={selection.checked}
+            onChange={(e) => selection.onChange(e.target.checked)}
+            aria-label={`Select request #${pr.number}`}
+            className="h-4 w-4 shrink-0 accent-[var(--color-primary,currentColor)]"
+          />
+        ) : null}
         <Badge tone="info">
           <VerticalIcon slug={pr.vertical} className="h-3 w-3" />
           {verticalLabel(pr.vertical)}
@@ -56,7 +74,7 @@ export default function ReviewCard({ pr, progress, isMine, canReview, hasApprove
         </Badge>
       </div>
 
-      {/* On phones the title opens the review drawer, where the actions live */}
+      {/* On phones the title opens the preview; Approve and Request changes are on the card itself */}
       <h3 className="mt-2.5 text-base font-bold leading-snug tracking-tight sm:text-[17px]">
         <button type="button" onClick={onPreview} className="text-left hover:underline sm:pointer-events-none sm:no-underline">
           {pr.title}
@@ -90,6 +108,16 @@ export default function ReviewCard({ pr, progress, isMine, canReview, hasApprove
             <GitPullRequestArrow className="h-4 w-4" aria-hidden />
             Load &amp; revise
           </Link>
+        ) : null}
+        {actions === "review" ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" onClick={onRequestChanges}>
+              Request changes
+            </Button>
+            <Button size="sm" variant="primary" icon={ShieldCheck} loading={approving} disabled={hasApproved} onClick={onApprove}>
+              {hasApproved ? "Approved" : "Approve"}
+            </Button>
+          </div>
         ) : null}
         {onWithdraw ? (
           <Button size="sm" variant="ghost" block icon={Undo2} onClick={onWithdraw}>

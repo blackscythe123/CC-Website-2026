@@ -764,3 +764,133 @@ export async function writeRolesAndSyncCodeowners(
   // Only cache after the write succeeded, so a failed commit never grants uncommitted roles
   setCachedRoles(roles);
 }
+
+/**
+ * The refusal text when giving `role` in `vertical` would lower what the person already holds there (approving a
+ * Member application for a current Deputy would silently demote them), or null when it is fine.
+ */
+export function higherRoleHeldMessage(roles: ClubRoles, login: string, role: "member" | "deputy" | "vertical_head", vertical: string): string | null {
+  const has = (list: Record<string, string[]> | undefined) => (list?.[vertical] || []).some((u) => u.toLowerCase() === login.toLowerCase());
+  const held = has(roles.vertical_heads) ? "vertical_head" : has(roles.deputies) ? "deputy" : null;
+  if (held && ROLE_RANK[held] > ROLE_RANK[role]) return `@${login} already has a higher role in this vertical (${held.replace("_", " ")}), so this would lower it. Reject the application instead.`;
+  return null;
+}
+
+export interface BulkRoleRow {
+  login: string;
+  vertical: string;
+  role: "vertical_head" | "deputy" | "member";
+  /**
+   * The reviewer saw "would replace the current Head (@login)" and agreed. Must equal the Head on main right now,
+   * else the row is refused (the Head changed since the preview). The replaced Head becomes a Deputy.
+   */
+  replaces?: string;
+}
+
+export interface BulkRoleOutcome {
+  login: string;
+  vertical: string;
+  role: BulkRoleRow["role"];
+  result: "applied" | "noop" | "skipped";
+  message: string;
+  /** True when the row was refused because the person running the import is not allowed to make this change. */
+  denied?: boolean;
+}
+
+/**
+ * Apply many role rows to one copy of the roles, for ONE commit. Every row is checked again here against the
+ * actor's authority at that moment (never the screen's preview). Rows that change nothing or are refused are
+ * reported and left out; the rest are applied.
+ */
+export function applyBulkRoles(roles: ClubRoles, actor: string, rows: BulkRoleRow[]): { roles: ClubRoles; outcomes: BulkRoleOutcome[] } {
+  let current = cloneRoles(roles);
+  const outcomes: BulkRoleOutcome[] = [];
+  const headRows = new Map<string, number>();
+  for (const r of rows) if (r.role === "vertical_head") headRows.set(r.vertical, (headRows.get(r.vertical) || 0) + 1);
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const out = (result: BulkRoleOutcome["result"], message: string, denied = false) =>
+      outcomes.push({ login: r.login, vertical: r.vertical, role: r.role, result, message, ...(denied ? { denied: true } : {}) });
+    const login = r.login.trim().replace(/^@/, "");
+    if (!GITHUB_USERNAME_REGEX.test(login)) {
+      out("skipped", "Not a valid GitHub username.");
+      continue;
+    }
+    if (!ALL_VERTICAL_SLUGS.includes(r.vertical) || !["vertical_head", "deputy", "member"].includes(r.role)) {
+      out("skipped", "Unknown vertical or role.");
+      continue;
+    }
+    const seatKey = `${login.toLowerCase()}|${r.vertical}`;
+    if (seen.has(seatKey)) {
+      out("skipped", "Listed twice for this vertical.");
+      continue;
+    }
+    seen.add(seatKey);
+    if (r.role === "vertical_head" && (headRows.get(r.vertical) || 0) > 1) {
+      out("skipped", "More than one Head for this vertical in the list.");
+      continue;
+    }
+    if (current.superadmins.some((u) => u.toLowerCase() === login.toLowerCase())) {
+      out("skipped", "Already a Superadmin, who covers every vertical.");
+      continue;
+    }
+    const denied = checkRoleChangeAllowed(current, actor, login, "assign", r.role, r.vertical);
+    if (denied) {
+      out("skipped", denied, true);
+      continue;
+    }
+    let replacedHead: string | null = null;
+    const others = r.role === "vertical_head" ? (current.vertical_heads[r.vertical] || []).filter((u) => u.toLowerCase() !== login.toLowerCase()) : [];
+    if (r.role === "vertical_head") {
+      if (r.replaces !== undefined) {
+        if (others.length !== 1 || others[0].toLowerCase() !== r.replaces.trim().replace(/^@/, "").toLowerCase()) {
+          out("skipped", "The Head changed since your preview. Check the list again.");
+          continue;
+        }
+        replacedHead = others[0];
+      } else if (others.length) {
+        out("skipped", `${r.vertical} already has a Head (@${others.join(", @")}). Confirm the replacement to continue.`);
+        continue;
+      }
+    } else if (r.replaces !== undefined) {
+      out("skipped", "Only a Head row can replace a Head.");
+      continue;
+    }
+    let next = assignRole(current, login, r.role, r.vertical);
+    // The replaced Head stays on the team as a Deputy of that vertical.
+    if (replacedHead) next = assignRole(next, replacedHead, "deputy", r.vertical);
+    if (JSON.stringify(next) === JSON.stringify(current)) {
+      out("noop", "Already has that role.");
+      continue;
+    }
+    current = next;
+    out("applied", replacedHead ? `Role added. @${replacedHead} is now a Deputy of ${r.vertical}.` : "Role added.");
+  }
+  return { roles: current, outcomes };
+}
+
+/** Move someone's role from one vertical to another (remove + assign) as one change to the roles. */
+export function moveRole(
+  roles: ClubRoles,
+  actor: string,
+  target: string,
+  role: UserRoleType,
+  fromVertical: string,
+  toVertical: string
+): { roles: ClubRoles } | { error: string; status: number } {
+  if (role === "superadmin") return { error: "Superadmins cover every vertical, so there is nothing to move.", status: 400 };
+  if (!ALL_VERTICAL_SLUGS.includes(fromVertical) || !ALL_VERTICAL_SLUGS.includes(toVertical)) return { error: "Pick two real verticals.", status: 400 };
+  if (fromVertical === toVertical) return { error: "Pick a different vertical to move them to.", status: 400 };
+  const holds = (roles[role === "vertical_head" ? "vertical_heads" : role === "deputy" ? "deputies" : "members"][fromVertical] || []).some(
+    (u) => u.toLowerCase() === target.toLowerCase()
+  );
+  if (!holds) return { error: `@${target} doesn't have that role in the vertical you're moving them from.`, status: 400 };
+  const outDenied = checkRoleChangeAllowed(roles, actor, target, "remove", role, fromVertical);
+  if (outDenied) return { error: outDenied, status: 403 };
+  const inDenied = checkRoleChangeAllowed(roles, actor, target, "assign", role, toVertical);
+  if (inDenied) return { error: inDenied, status: 403 };
+  if (role === "vertical_head" && (roles.vertical_heads[toVertical] || []).some((u) => u.toLowerCase() !== target.toLowerCase())) {
+    return { error: "That vertical already has a Head. Remove or move them first.", status: 409 };
+  }
+  return { roles: assignRole(removeRole(roles, target, role, fromVertical), target, role, toVertical) };
+}

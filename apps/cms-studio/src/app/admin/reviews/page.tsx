@@ -10,11 +10,23 @@ import { isStaleReviewResponse, readApiJson } from "@/lib/hooks/apiClient";
 import { shouldOpenFromAddress, useQueryState } from "@/lib/hooks/useStudioState";
 import { REVIEW_TABS, afterApproval, afterChangesRequested, afterWithdraw, effectiveTab, type ReviewTab } from "@/components/reviews/reviewState";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
-import { Button, ConfirmDialog, EmptyState, Skeleton, TabPanel, Tabs } from "@/components/ui";
+import { Button, ConfirmDialog, EmptyState, Select, Skeleton, TabPanel, Tabs } from "@/components/ui";
+import { verticalLabel } from "@/lib/verticals";
 import { AllCaughtUp, NoDrafts } from "@/components/illustrations";
 import ReviewCard from "@/components/reviews/ReviewCard";
 import ReviewPreviewDrawer, { type PreviewArticle } from "@/components/reviews/ReviewPreviewDrawer";
 import RequestChangesDialog from "@/components/reviews/RequestChangesDialog";
+import {
+  DEFAULT_FILTERS,
+  KIND_LABELS,
+  REVIEW_KINDS,
+  REVIEW_SORTS,
+  filterOptions,
+  filterReviews,
+  hasActiveFilters,
+  type ReviewSort,
+} from "@/components/reviews/reviewFilters";
+import { bulkEligible, runBulkReview, summarizeBulk, type BulkAction, type BulkResponse, type BulkResult } from "@/components/reviews/reviewBulk";
 
 const STALE_MESSAGE = "This article changed since you opened it — reopen the preview to review the latest version";
 
@@ -39,6 +51,18 @@ export default function ReviewsPage() {
   const tab: ReviewTab = effectiveTab(requestedTab, isReviewer);
   const [prParam, setPrParam] = useQueryState("pr", "");
   const openedFromAddress = useRef<string | null>(null);
+
+  // Filters and sort live in the address too.
+  const [vertical, setVertical] = useQueryState("vertical", "all");
+  const [author, setAuthor] = useQueryState("author", "all");
+  const [kind, setKind] = useQueryState("kind", "all", ["all", ...REVIEW_KINDS]);
+  const [sort, setSort] = useQueryState("sort", DEFAULT_FILTERS.sort, REVIEW_SORTS);
+
+  // Bulk selection (request numbers) and the report of the last bulk action.
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkChangesOpen, setBulkChangesOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState<BulkAction | null>(null);
+  const [bulkReport, setBulkReport] = useState<{ action: BulkAction; results: BulkResult[] } | null>(null);
 
   const [refreshing, setRefreshing] = useState(false);
   const [approving, setApproving] = useState<number | null>(null);
@@ -193,7 +217,56 @@ export default function ReviewsPage() {
     { id: "changes", label: "Changes requested", shortLabel: "Changes", count: lists.changes.length },
     { id: "mine", label: "Mine", count: lists.mine.length },
   ];
-  const current = lists[tab];
+  const filters = { vertical, author, kind, sort: sort as ReviewSort };
+  const options = useMemo(() => filterOptions(lists[tab]), [lists, tab]);
+  const current = useMemo(() => filterReviews(lists[tab], filters), [lists, tab, vertical, author, kind, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Bulk actions only apply to "Needs my review": requests the viewer may act on and did not write.
+  const bulkable = useMemo(
+    () => (tab === "needs" ? current.filter((p) => bulkEligible(p, login, canReview(p))) : []),
+    [tab, current, login, queue.roles] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const selectedPrs = bulkable.filter((p) => selected.has(p.number));
+  const toggle = (n: number, on: boolean) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (on) next.add(n);
+      else next.delete(n);
+      return next;
+    });
+
+  const sendBulk = async (action: BulkAction, reason = "") => {
+    const targets = selectedPrs;
+    if (!targets.length) return;
+    setBulkBusy(action);
+    setBulkReport(null);
+    try {
+      const results = await runBulkReview(targets, action, async (pr): Promise<BulkResponse> => {
+        // Each request is sent on its own with the version the list showed; the server decides every one.
+        const res = await fetch("/api/posts/reviews", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pullNumber: pr.number, action, expectedHeadSha: pr.headSha, ...(action === "reject" ? { reason } : {}) }),
+        });
+        return readApiJson(res);
+      });
+      setBulkReport({ action, results });
+      queue.patch((prs) => {
+        let next = prs;
+        for (const r of results) {
+          if (r.outcome === "published") next = afterApproval(next, r.number, user.login, true);
+          else if (r.outcome === "recorded") next = afterApproval(next, r.number, user.login, false);
+          else if (r.outcome === "changes_sent") next = afterChangesRequested(next, r.number, reason);
+        }
+        return next;
+      });
+      const refusedNumbers = new Set(results.filter((r) => r.outcome === "refused").map((r) => r.number));
+      setSelected((cur) => new Set([...cur].filter((n) => refusedNumbers.has(n))));
+      (refusedNumbers.size ? toast.info : toast.success)(summarizeBulk(results));
+    } finally {
+      setBulkBusy(null);
+      setBulkChangesOpen(false);
+    }
+  };
   const previewPr = preview ? queue.prs.find((p) => p.number === preview.pullNumber) : undefined;
   // The queue moved on (new commits) while the preview was open: reviewing it would be reviewing an old version.
   const previewStale = Boolean(preview?.headSha && previewPr?.headSha && preview.headSha !== previewPr.headSha);
@@ -226,6 +299,93 @@ export default function ReviewsPage() {
       <div className="mt-5">
         {isReviewer ? <Tabs ariaLabel="Review lists" idPrefix="reviews" value={tab} onChange={(id) => setTab(id)} tabs={tabs} /> : null}
         <TabPanel id={tab} idPrefix="reviews">
+          {!queue.loading && lists[tab].length > 0 ? (
+            <div className="mb-3 space-y-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Select aria-label="Vertical" value={vertical} onChange={(e) => setVertical(e.target.value)}>
+                  <option value="all">All verticals</option>
+                  {options.verticals.map((v) => (
+                    <option key={v} value={v}>
+                      {verticalLabel(v)}
+                    </option>
+                  ))}
+                </Select>
+                <Select aria-label="Author" value={author} onChange={(e) => setAuthor(e.target.value)}>
+                  <option value="all">All authors</option>
+                  {options.authors.map((a) => (
+                    <option key={a} value={a}>
+                      @{a}
+                    </option>
+                  ))}
+                </Select>
+                <Select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+                  <option value="all">All kinds</option>
+                  {options.kinds.map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABELS[k]}
+                    </option>
+                  ))}
+                </Select>
+                <Select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}>
+                  <option value="oldest">Oldest first</option>
+                  <option value="newest">Newest first</option>
+                </Select>
+              </div>
+              {hasActiveFilters(filters) ? (
+                <p className="text-[13px] text-muted">
+                  Showing {current.length} of {lists[tab].length}.{" "}
+                  <button
+                    type="button"
+                    className="font-semibold underline"
+                    onClick={() => {
+                      setVertical("all");
+                      setAuthor("all");
+                      setKind("all");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </p>
+              ) : null}
+              {bulkable.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-2.5 text-sm">
+                  <label className="flex items-center gap-2 font-medium">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={selectedPrs.length === bulkable.length}
+                      onChange={(e) => setSelected(e.target.checked ? new Set(bulkable.map((p) => p.number)) : new Set())}
+                    />
+                    {selectedPrs.length ? `${selectedPrs.length} selected` : "Select all"}
+                  </label>
+                  <span className="flex-1" />
+                  <Button size="sm" disabled={!selectedPrs.length || bulkBusy !== null} onClick={() => setBulkChangesOpen(true)}>
+                    Request changes on selected
+                  </Button>
+                  <Button size="sm" variant="primary" loading={bulkBusy === "approve"} disabled={!selectedPrs.length || bulkBusy !== null} onClick={() => sendBulk("approve")}>
+                    Approve selected
+                  </Button>
+                </div>
+              ) : null}
+              {bulkReport ? (
+                <div role="status" className="rounded-xl border border-border bg-bg p-3 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-semibold">{summarizeBulk(bulkReport.results)}</p>
+                    <button type="button" className="text-[13px] font-semibold text-muted underline" onClick={() => setBulkReport(null)}>
+                      Dismiss
+                    </button>
+                  </div>
+                  <ul className="mt-2 space-y-1">
+                    {bulkReport.results.map((r) => (
+                      <li key={r.number} className={r.outcome === "refused" ? "text-danger" : "text-muted"}>
+                        <span className="font-medium text-text">#{r.number}</span> {r.title}: {r.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {queue.loading ? (
             <div className="space-y-3">
               <Skeleton className="h-36 w-full" />
@@ -238,6 +398,8 @@ export default function ReviewsPage() {
                 Retry
               </Button>
             </div>
+          ) : current.length === 0 && lists[tab].length > 0 ? (
+            <EmptyState illustration={AllCaughtUp} title="No requests match" body="Try different filters." />
           ) : current.length === 0 ? (
             empty
           ) : (
@@ -256,6 +418,7 @@ export default function ReviewsPage() {
                   onApprove={() => approve(pr)}
                   onRequestChanges={() => setChangesFor(pr)}
                   onWithdraw={canWithdraw(pr) ? () => setWithdrawing(pr) : undefined}
+                  selection={bulkable.some((b) => b.number === pr.number) ? { checked: selected.has(pr.number), onChange: (on) => toggle(pr.number, on) } : undefined}
                 />
               ))}
             </div>
@@ -279,7 +442,14 @@ export default function ReviewsPage() {
         onApprove={() => previewPr && approve(previewPr)}
         onRequestChanges={() => previewPr && setChangesFor(previewPr)}
       />
-      <RequestChangesDialog pr={changesFor} submitting={sendingChanges} onCancel={() => setChangesFor(null)} onSubmit={sendChanges} />
+      <RequestChangesDialog
+        pr={changesFor}
+        bulkCount={bulkChangesOpen ? selectedPrs.length : 0}
+        login={login}
+        submitting={sendingChanges || bulkBusy === "reject"}
+        onCancel={() => (bulkChangesOpen ? setBulkChangesOpen(false) : setChangesFor(null))}
+        onSubmit={(reason) => (bulkChangesOpen ? void sendBulk("reject", reason) : void sendChanges(reason))}
+      />
       <ConfirmDialog
         open={withdrawing !== null}
         title={`Withdraw request #${withdrawing?.number ?? ""}?`}

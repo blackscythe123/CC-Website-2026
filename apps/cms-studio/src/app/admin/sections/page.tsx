@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reconcileRequests, type PendingRequestChanges } from "@/components/sections/reconcile";
 import { LayoutGrid, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
@@ -477,6 +478,12 @@ export default function SectionsPage() {
         </p>
       </header>
 
+      {scope === "club" && type === "people" ? (
+        <p className="mt-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
+          Who is a Head, Deputy or Member (and their access) is set in <Link href="/admin/roles" className="font-semibold underline">Team &amp; roles</Link>.
+        </p>
+      ) : null}
+
       <RequestsList
         requests={requests}
         highlight={highlight}
@@ -592,6 +599,7 @@ export default function SectionsPage() {
                     />
                   ) : (
                     <RoadmapEditor
+                      scope={scope}
                       initial={content as never}
                       submitting={submitting}
                       onSubmit={(data) => void send({ target: tgt(), mode: "json", data })}

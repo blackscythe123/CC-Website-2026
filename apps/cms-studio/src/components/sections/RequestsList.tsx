@@ -9,6 +9,7 @@ import { readApiJson } from "@/lib/hooks/apiClient";
 import { CLUB_TEAMS } from "@coding-club/content-schema/sections";
 import { scopeName, teamName } from "./sectionForms";
 import { PUBLISHED_NOTICE, REQUESTS_AUTO_REFRESH_MS, shouldAutoRefresh } from "./sectionsState";
+import { canPublishRequest, pruneSelection, publishSelected, summarizeBatch, toggleAll, toggleSelected, type BatchCandidate, type BatchResult } from "./publishBatch";
 
 export interface SectionRequest {
   pullNumber: number;
@@ -95,6 +96,9 @@ export default function RequestsList({
   const [withdrawing, setWithdrawing] = useState<SectionRequest | null>(null);
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState<Record<number, boolean>>({});
+  const [selected, setSelected] = useState<number[]>([]);
+  const [batchRunning, setBatchRunning] = useState(false);
+  const [batchResults, setBatchResults] = useState<BatchResult[] | null>(null);
 
   // While any request waits for the site checks, look again every ~20 seconds; stop when none is waiting.
   const refreshNow = useRef(onRefresh);
@@ -159,6 +163,38 @@ export default function RequestsList({
   };
 
   const sorted = [...requests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const candidates: BatchCandidate[] = requests.map((r) => ({
+    pullNumber: r.pullNumber,
+    headSha: r.headSha,
+    ci: r.ci,
+    check: { ok: r.check.ok },
+    createdAt: r.createdAt,
+    label: requestLabel(r),
+  }));
+  const readyCount = candidates.filter(canPublishRequest).length;
+  const chosen = pruneSelection(selected, candidates);
+
+  const publishChosen = async () => {
+    if (!chosen.length || batchRunning) return;
+    setBatchRunning(true);
+    setBatchResults([]);
+    const seen: BatchResult[] = [];
+    try {
+      await publishSelected(
+        candidates,
+        chosen,
+        async (c) => readApiJson(await fetch("/api/sections/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pullNumber: c.pullNumber, expectedHeadSha: c.headSha }) })),
+        (res) => {
+          seen.push(res);
+          setBatchResults([...seen]);
+          setSelected((cur) => cur.filter((n) => n !== res.pullNumber));
+          if (res.outcome === "published") onChanged(res.pullNumber, "published");
+        }
+      );
+    } finally {
+      setBatchRunning(false);
+    }
+  };
 
   return (
     <section className="mt-6 space-y-2" aria-labelledby="section-requests">
@@ -170,10 +206,49 @@ export default function RequestsList({
           Refresh
         </Button>
       </div>
+      {readyCount > 1 || chosen.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm">
+          <label className="flex items-center gap-2 font-semibold">
+            <input type="checkbox" className="h-4 w-4" checked={readyCount > 0 && chosen.length === readyCount} disabled={disabled || batchRunning || readyCount === 0} onChange={() => setSelected(toggleAll(chosen, candidates))} />
+            Select all ready
+          </label>
+          <span className="flex-1 text-[13px] text-muted">{chosen.length ? `${chosen.length} selected. Each one is checked again as it is published.` : `${readyCount} ready to publish.`}</span>
+          <Button size="sm" variant="primary" icon={Send} loading={batchRunning} disabled={disabled || chosen.length === 0} onClick={() => void publishChosen()}>
+            Publish selected{chosen.length ? ` (${chosen.length})` : ""}
+          </Button>
+        </div>
+      ) : null}
+      {batchResults ? (
+        <div className="space-y-1 rounded-lg border border-border px-3 py-2 text-[13px]" role="status" aria-live="polite">
+          <p className="font-semibold">{batchRunning ? "Publishing one after another..." : summarizeBatch(batchResults)}</p>
+          <ul className="space-y-0.5">
+            {batchResults.map((res) => (
+              <li key={res.pullNumber} className={res.outcome === "published" ? "" : res.outcome === "failed" ? "text-danger" : "text-warning"}>
+                {res.outcome === "published" ? "Published" : res.outcome === "failed" ? "Failed" : res.outcome === "waiting" ? "Waiting" : "Not tried"}: {res.label}
+                {res.outcome === "published" ? "" : `. ${res.message}`}
+              </li>
+            ))}
+          </ul>
+          {!batchRunning ? (
+            <Button size="sm" variant="ghost" onClick={() => setBatchResults(null)}>
+              Dismiss
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {sorted.length === 0 ? <p className="text-sm text-muted">Nothing is waiting. Changes you save show up here until they are published.</p> : null}
       {sorted.map((r) => (
         <Card key={r.pullNumber} className={`space-y-2 ${highlight === r.pullNumber ? "ring-2 ring-accent" : ""}`}>
           <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              aria-label={`Select “${requestLabel(r)}” to publish`}
+              checked={chosen.includes(r.pullNumber)}
+              disabled={disabled || batchRunning || !canPublishRequest(r)}
+              title={canPublishRequest(r) ? undefined : "Only requests that are ready can be selected."}
+              onChange={(e) => setSelected((cur) => toggleSelected(cur, candidates.find((c) => c.pullNumber === r.pullNumber)!, e.target.checked))}
+            />
             <p className="min-w-0 flex-1 font-semibold">{requestLabel(r)}</p>
             {highlight === r.pullNumber ? <Badge tone="accent">New</Badge> : null}
             {r.ci === "ready" ? <Badge tone="success">Ready to publish</Badge> : r.ci === "failed" ? <Badge tone="danger">Site checks failed</Badge> : <Badge tone="warning">Waiting for site checks</Badge>}
@@ -196,7 +271,7 @@ export default function RequestsList({
           {r.ci !== "ready" && r.ciMessage && !waiting[r.pullNumber] ? <p className={`text-[13px] ${r.ci === "failed" ? "text-danger" : "text-muted"}`}>{r.ciMessage}</p> : null}
           {r.ci === "waiting" && !waiting[r.pullNumber] ? <p className="text-[13px] text-muted">Publish turns on when the site checks pass. This list refreshes by itself.</p> : null}
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="primary" icon={Send} loading={publishing === r.pullNumber} disabled={disabled || !r.check.ok || r.ci !== "ready"} onClick={() => void publish(r)}>
+            <Button size="sm" variant="primary" icon={Send} loading={publishing === r.pullNumber} disabled={disabled || batchRunning || !r.check.ok || r.ci !== "ready"} onClick={() => void publish(r)}>
               Publish
             </Button>
             <Button size="sm" variant="ghost" icon={Undo2} disabled={disabled} onClick={() => setWithdrawing(r)}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, RotateCcw, Search } from "lucide-react";
+import { RefreshCw, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useStudio } from "@/components/shell/StudioContext";
 import { useToast } from "@/components/toast/ToastProvider";
 import { ALL_VERTICALS, CLUB_VERTICAL } from "@/lib/verticals";
@@ -11,6 +11,7 @@ import { readApiJson } from "@/lib/hooks/apiClient";
 import { useQueryState } from "@/lib/hooks/useStudioState";
 import { pendingRequests, postKey, requestSentMessage, restoreKey, type PendingRequests } from "@/components/articles/articleState";
 import ArticleRow, { type PublishedPost } from "@/components/articles/ArticleRow";
+import { canSelectForUnpublish, filterUnpublished, runBulkUnpublish, summarizeUnpublish, type UnpublishResult } from "@/components/articles/articlesBulk";
 import RepurposeDrawer, { type RepurposePack } from "@/components/articles/RepurposeDrawer";
 
 export default function ArticlesPage() {
@@ -28,6 +29,13 @@ export default function ArticlesPage() {
 
   const [unpublishing, setUnpublishing] = useState<PublishedPost | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Bulk unpublish: ticked articles (`vertical/slug`), the confirm dialog and the per-article report.
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkReport, setBulkReport] = useState<UnpublishResult[] | null>(null);
+  const [unpubQuery, setUnpubQuery] = useQueryState("uq", "");
 
   const [unpublished, setUnpublished] = useState<{ vertical: string; slug: string; title: string; removedAt: string }[]>([]);
   const [restoring, setRestoring] = useState<{ vertical: string; slug: string; title: string } | null>(null);
@@ -76,6 +84,36 @@ export default function ArticlesPage() {
         (!q || p.title.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q) || p.author.toLowerCase().includes(q))
     );
   }, [posts, query, vertical]);
+
+  const selectable = useMemo(() => filtered.filter((p) => canSelectForUnpublish(p, pending.unpublish)), [filtered, pending]);
+  const tickedPosts = useMemo(() => selectable.filter((p) => ticked.has(postKey(p.vertical, p.slug))), [selectable, ticked]);
+  const shownUnpublished = useMemo(() => filterUnpublished(unpublished, unpubQuery, vertical), [unpublished, unpubQuery, vertical]);
+
+  const bulkUnpublish = async () => {
+    const targets = tickedPosts;
+    if (!targets.length) return;
+    setBulkBusy(true);
+    try {
+      const results = await runBulkUnpublish(targets, async (p) =>
+        readApiJson(
+          await fetch("/api/posts/manage", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ vertical: p.vertical, slug: p.slug }),
+          })
+        )
+      );
+      setBulkReport(results);
+      const sent = results.filter((r) => r.outcome === "sent");
+      setSentHere((p) => ({ ...p, unpublish: new Set([...p.unpublish, ...sent.map((r) => postKey(r.vertical, r.slug))]) }));
+      setTicked(new Set(results.filter((r) => r.outcome === "refused").map((r) => postKey(r.vertical, r.slug))));
+      (sent.length === results.length ? toast.success : toast.info)(summarizeUnpublish(results));
+      setBulkConfirm(false);
+      await load();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const openRepurpose = async (post: PublishedPost) => {
     setRepurposeFor(post);
@@ -182,6 +220,41 @@ export default function ArticlesPage() {
         {loading ? "Loading…" : `${filtered.length} of ${posts.length} articles`}
       </p>
 
+      {selectable.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-2.5 text-sm">
+          <label className="flex items-center gap-2 font-medium">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={tickedPosts.length === selectable.length}
+              onChange={(e) => setTicked(e.target.checked ? new Set(selectable.map((p) => postKey(p.vertical, p.slug))) : new Set())}
+            />
+            {tickedPosts.length ? `${tickedPosts.length} selected` : "Select all you can unpublish"}
+          </label>
+          <span className="flex-1" />
+          <Button size="sm" variant="danger" icon={Trash2} disabled={!tickedPosts.length || bulkBusy} onClick={() => setBulkConfirm(true)}>
+            Unpublish selected
+          </Button>
+        </div>
+      ) : null}
+      {bulkReport ? (
+        <div role="status" className="mt-3 rounded-xl border border-border bg-bg p-3 text-sm">
+          <div className="flex items-start justify-between gap-2">
+            <p className="font-semibold">{summarizeUnpublish(bulkReport)}</p>
+            <button type="button" className="text-[13px] font-semibold text-muted underline" onClick={() => setBulkReport(null)}>
+              Dismiss
+            </button>
+          </div>
+          <ul className="mt-2 space-y-1">
+            {bulkReport.map((r) => (
+              <li key={postKey(r.vertical, r.slug)} className={r.outcome === "refused" ? "text-danger" : "text-muted"}>
+                <span className="font-medium text-text">{r.title}</span>: {r.outcome === "sent" ? `request${r.pullNumber ? ` #${r.pullNumber}` : ""} sent, it stays live until approved` : r.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <div className="mt-3 space-y-3">
         {loading ? (
           <>
@@ -210,7 +283,22 @@ export default function ArticlesPage() {
           />
         ) : (
           filtered.map((post) => (
-            <ArticleRow key={`${post.vertical}-${post.slug}`} post={post} pending={pending.unpublish.has(postKey(post.vertical, post.slug)) ? "unpublish" : null} onRepurpose={() => openRepurpose(post)} onUnpublish={() => setUnpublishing(post)} />
+            <ArticleRow key={`${post.vertical}-${post.slug}`} post={post} pending={pending.unpublish.has(postKey(post.vertical, post.slug)) ? "unpublish" : null} onRepurpose={() => openRepurpose(post)} onUnpublish={() => setUnpublishing(post)}
+              selection={
+                canSelectForUnpublish(post, pending.unpublish)
+                  ? {
+                      checked: ticked.has(postKey(post.vertical, post.slug)),
+                      onChange: (on) =>
+                        setTicked((cur) => {
+                          const next = new Set(cur);
+                          if (on) next.add(postKey(post.vertical, post.slug));
+                          else next.delete(postKey(post.vertical, post.slug));
+                          return next;
+                        }),
+                    }
+                  : undefined
+              }
+            />
           ))
         )}
       </div>
@@ -220,7 +308,15 @@ export default function ArticlesPage() {
           <h2 id="unpublished-heading" className="text-[13px] font-bold uppercase tracking-wide text-muted">
             Recently unpublished
           </h2>
-          {unpublished.map((p) => (
+          <label htmlFor="unpublished-search" className="sr-only">
+            Search recently unpublished
+          </label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+            <Input id="unpublished-search" type="search" value={unpubQuery} onChange={(e) => setUnpubQuery(e.target.value)} placeholder="Search recently unpublished" className="pl-9" />
+          </div>
+          {shownUnpublished.length === 0 ? <p className="text-sm text-muted">Nothing matches. Try a different search or vertical.</p> : null}
+          {shownUnpublished.map((p) => (
             <div key={`${p.vertical}/${p.slug}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-bg p-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{p.title}</p>
@@ -253,6 +349,25 @@ export default function ArticlesPage() {
           <p>
             “{restoring?.title}” is put back exactly as it was (same address, author and date, so its comments return). It goes live after the request is approved.
           </p>
+        }
+      />
+
+      <ConfirmDialog
+        open={bulkConfirm}
+        title={`Request to unpublish ${tickedPosts.length} articles?`}
+        loading={bulkBusy}
+        confirmLabel="Send unpublish requests"
+        onConfirm={bulkUnpublish}
+        onCancel={() => setBulkConfirm(false)}
+        message={
+          <>
+            <p>One unpublish request is sent for each article below, under your GitHub account (@{user.login}). Each needs its own approval and stays live until then.</p>
+            <ul className="max-h-40 list-disc space-y-0.5 overflow-auto pl-5 text-text">
+              {tickedPosts.map((p) => (
+                <li key={postKey(p.vertical, p.slug)}>{p.title}</li>
+              ))}
+            </ul>
+          </>
         }
       />
 

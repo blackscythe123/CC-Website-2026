@@ -23,15 +23,27 @@ export default function ArticleRow({
   pending = null,
   onRepurpose,
   onUnpublish,
+  selection,
 }: {
   post: PublishedPost;
   /** An unpublish request is already open for this article. */
   pending?: "unpublish" | null;
   onRepurpose: () => void;
   onUnpublish: () => void;
+  /** Bulk unpublish: when given, a checkbox is shown on the row. */
+  selection?: { checked: boolean; onChange: (checked: boolean) => void };
 }) {
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-border bg-bg p-4 shadow-card sm:flex-row sm:items-center sm:gap-5">
+      {selection ? (
+        <input
+          type="checkbox"
+          checked={selection.checked}
+          onChange={(e) => selection.onChange(e.target.checked)}
+          aria-label={`Select ${post.title}`}
+          className="h-4 w-4 shrink-0 self-start sm:self-center"
+        />
+      ) : null}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Badge tone={post.vertical === "club" ? "accent" : "info"}>

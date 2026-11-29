@@ -10,3 +10,8 @@ it("member with a vertical sees articles and a join entry", () => expect(ids("me
 it("unassigned member gets a join entry", () => expect(ids("member", [])).toEqual(["write", "reviews", "sections", "join"]));
 it("signed-out gets nothing", () => expect(navItemsFor(null, [])).toEqual([]));
 it("join points at the people page", () => expect(navItemsFor("member", []).find((i) => i.id === "join")?.href).toBe("/admin/roles"));
+it("the_people_item_is_called_team_and_roles_and_still_opens_the_roles_screen", () => {
+  const item = navItemsFor("vertical_head", ["ai-ml"]).find((i) => i.id === "people");
+  expect(item?.label).toBe("Team & roles");
+  expect(item?.href).toBe("/admin/roles");
+});

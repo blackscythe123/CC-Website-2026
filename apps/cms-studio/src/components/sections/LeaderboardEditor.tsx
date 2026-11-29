@@ -1,12 +1,31 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ClipboardPaste, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarPlus, ClipboardPaste, Download, FileSpreadsheet, GripVertical, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { rankEntries, validateJsonSection, type Leaderboard } from "@coding-club/content-schema/sections";
 import { Badge, Button, Card, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
 import { fingerprint } from "@/lib/hooks/useStudioState";
 import { slugify } from "./sectionForms";
 import { useReportDirty } from "./useReportDirty";
+import {
+  csvFileName,
+  CSV_TEMPLATE,
+  diffSummary,
+  downloadText,
+  entriesToCsv,
+  mergeChangesAnything,
+  mergeScores,
+  moveEntry,
+  parseScoreLines,
+  sortEntries,
+  isHeaderRow,
+  splitCsv,
+  splitRecords,
+  startNextPeriod,
+  suggestNextPeriod,
+  uniqueId,
+  MAX_BOARDS,
+} from "./leaderboardTools";
 
 interface EntryDraft {
   id: string;
@@ -42,15 +61,6 @@ export function fromData(data: Leaderboard | null): BoardDraft[] {
     csvMessage: null,
     entries: b.entries.map((e) => ({ id: e.id, name: e.name, scoreText: String(e.score), github: e.github ?? "", note: e.note ?? "" })),
   }));
-}
-
-function uniqueId(base: string, taken: Set<string>): string {
-  const root = base || "item";
-  let id = root.slice(0, 40);
-  let n = 2;
-  while (taken.has(id)) id = `${root.slice(0, 36)}-${n++}`;
-  taken.add(id);
-  return id;
 }
 
 /** Drafts to the JSON the schema expects. Ids are kept for existing rows and made from the name for new ones. */
@@ -103,46 +113,181 @@ export function withCsvRows(board: BoardDraft): { board: BoardDraft } | null {
   };
 }
 
-/** Split one CSV line, with simple "quoted, values" support. */
-function splitCsv(line: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let q = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (q) {
-      if (c === '"' && line[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else if (c === '"') q = false;
-      else cur += c;
-    } else if (c === '"') q = true;
-    else if (c === ",") {
-      out.push(cur.trim());
-      cur = "";
-    } else cur += c;
-  }
-  out.push(cur.trim());
-  return out;
-}
-
 export function parseCsv(text: string): { entries: EntryDraft[]; skipped: number } {
   const entries: EntryDraft[] = [];
   let skipped = 0;
-  text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .forEach((line, i) => {
-      const [name = "", score = "", github = "", note = ""] = splitCsv(line);
-      const isNum = score !== "" && Number.isFinite(Number(score));
-      if (!name || !isNum) {
-        if (i !== 0) skipped++; // a first line that isn't data is a header row
-        return;
-      }
-      entries.push({ id: "", name, scoreText: score, github, note });
-    });
+  splitRecords(text).forEach((rec, i) => {
+    const cells = splitCsv(rec.text.trim());
+    const [name = "", score = "", github = "", note = ""] = cells;
+    const isNum = score !== "" && Number.isFinite(Number(score));
+    if (!name || !isNum) {
+      if (i !== 0 || !isHeaderRow(cells)) skipped++; // a first line of column titles is a header row
+      return;
+    }
+    entries.push({ id: "", name, scoreText: score, github, note });
+  });
   return { entries, skipped };
+}
+
+/** A number box that moves a row to that position when you press Enter or leave the box. */
+function PositionInput({ index, count, label, onMove }: { index: number; count: number; label: string; onMove: (to: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = () => {
+    const n = Math.round(Number(text));
+    setText(null);
+    if (Number.isFinite(n) && n >= 1) onMove(Math.min(count, n) - 1);
+  };
+  return (
+    <Input
+      aria-label={label}
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={count}
+      className="w-16"
+      value={text ?? String(index + 1)}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => text !== null && commit()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        }
+      }}
+    />
+  );
+}
+
+/** Update-by-name, download, sort and next-period tools for one board. */
+function BoardTools({
+  board,
+  index,
+  canAddBoard,
+  onEntries,
+  onNextPeriod,
+}: {
+  board: BoardDraft;
+  index: number;
+  canAddBoard: boolean;
+  onEntries: (entries: EntryDraft[], undoLabel: string | null) => void;
+  onNextPeriod: (opts: { title: string; period: string; keepScores: boolean }) => void;
+}) {
+  const [panel, setPanel] = useState<"none" | "merge" | "next">("none");
+  const [text, setText] = useState("");
+  const [nextTitle, setNextTitle] = useState(board.title);
+  const [nextPeriod, setNextPeriod] = useState(() => suggestNextPeriod(board.period));
+  const [keepScores, setKeepScores] = useState(false);
+  const parsed = useMemo(() => parseScoreLines(text), [text]);
+  const merged = useMemo(() => mergeScores(board.entries, parsed.rows), [board.entries, parsed.rows]);
+  const id = `lb-${index}`;
+  const toggle = (p: "merge" | "next") => setPanel((cur) => (cur === p ? "none" : p));
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" icon={RefreshCw} aria-pressed={panel === "merge"} onClick={() => toggle("merge")}>
+          Update scores by name
+        </Button>
+        <Button size="sm" icon={Download} disabled={!board.entries.length} onClick={() => downloadText(csvFileName(board.title), entriesToCsv(board.entries))}>
+          Download CSV
+        </Button>
+        <Button size="sm" icon={FileSpreadsheet} onClick={() => downloadText("leaderboard-template.csv", CSV_TEMPLATE)}>
+          Download template
+        </Button>
+        <Button size="sm" variant="ghost" disabled={board.entries.length < 2} onClick={() => onEntries(sortEntries(board.entries, "score"), "Rows sorted by score.")}>
+          Sort by score
+        </Button>
+        <Button size="sm" variant="ghost" disabled={board.entries.length < 2} onClick={() => onEntries(sortEntries(board.entries, "name"), "Rows sorted by name.")}>
+          Sort by name
+        </Button>
+        <Button size="sm" variant="ghost" icon={CalendarPlus} disabled={!canAddBoard} title={canAddBoard ? undefined : "A leaderboard can have up to 12 boards."} aria-pressed={panel === "next"} onClick={() => toggle("next")}>
+          Start next period
+        </Button>
+      </div>
+
+      {panel === "merge" ? (
+        <div className="space-y-2 rounded-lg border border-border bg-surface-2 p-3">
+          <label htmlFor={`${id}-merge`} className="block text-[13px] font-semibold">
+            One row per line: name,score,github,note
+          </label>
+          <Textarea id={`${id}-merge`} rows={5} placeholder={"Asha,140\nNew Person,20,newperson"} value={text} onChange={(e) => setText(e.target.value)} />
+          <p className="text-xs text-muted">
+            People are matched by GitHub name first, then by name. Matches get the new score, new people are added and everyone else stays as they are. To replace every row instead, use Replace all rows.
+          </p>
+          {text.trim() ? (
+            <div className="space-y-1 text-[13px]" aria-live="polite">
+              <p className="font-semibold">{diffSummary(merged.diff)}</p>
+              {merged.diff.updated.length ? (
+                <ul className="list-disc pl-5">
+                  {merged.diff.updated.map((u) => (
+                    <li key={u.name}>
+                      {u.name}: {u.from} to {u.to}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {merged.diff.added.length ? <p>Added: {merged.diff.added.map((a) => `${a.name} (${a.score})`).join(", ")}</p> : null}
+              {merged.diff.unchanged.length ? <p className="text-muted">Same score already: {merged.diff.unchanged.join(", ")}</p> : null}
+              {merged.diff.untouched ? <p className="text-muted">{merged.diff.untouched} other row{merged.diff.untouched === 1 ? "" : "s"} stay as they are.</p> : null}
+              {merged.diff.overflow ? <p className="text-danger">{merged.diff.overflow} new row{merged.diff.overflow === 1 ? "" : "s"} can not be added: a board holds up to 200 rows.</p> : null}
+              {parsed.bad.length ? (
+                <div className="text-danger">
+                  <p className="font-semibold">Skipped {parsed.bad.length} line{parsed.bad.length === 1 ? "" : "s"}:</p>
+                  <ul className="list-disc pl-5">
+                    {parsed.bad.map((b) => (
+                      <li key={b.line}>
+                        Line {b.line} ({b.text}): {b.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!mergeChangesAnything(merged.diff)}
+            onClick={() => {
+              onEntries(merged.entries, "Scores were updated.");
+              setText("");
+              setPanel("none");
+            }}
+          >
+            Apply these changes
+          </Button>
+        </div>
+      ) : null}
+
+      {panel === "next" ? (
+        <div className="space-y-2 rounded-lg border border-border bg-surface-2 p-3">
+          <p className="text-[13px] text-muted">Makes a copy of this board for the new period and archives this one. You can undo it right after.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="New board title" htmlFor={`${id}-next-title`}>
+              <Input id={`${id}-next-title`} value={nextTitle} maxLength={80} onChange={(e) => setNextTitle(e.target.value)} />
+            </Field>
+            <Field label="New period" htmlFor={`${id}-next-period`}>
+              <Input id={`${id}-next-period`} value={nextPeriod} maxLength={40} onChange={(e) => setNextPeriod(e.target.value)} />
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4" checked={keepScores} onChange={(e) => setKeepScores(e.target.checked)} />
+            Keep the current scores (otherwise every score starts at 0)
+          </label>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!nextTitle.trim() || !nextPeriod.trim()}
+            onClick={() => {
+              onNextPeriod({ title: nextTitle, period: nextPeriod, keepScores });
+              setPanel("none");
+            }}
+          >
+            Start the new period
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export default function LeaderboardEditor({
@@ -162,6 +307,7 @@ export default function LeaderboardEditor({
   const [showErrors, setShowErrors] = useState(false);
   // The last change that replaced or removed data, so it can be taken back.
   const [undo, setUndo] = useState<{ label: string; before: BoardDraft[] } | null>(null);
+  const [drag, setDrag] = useState<{ bi: number; ei: number } | null>(null);
   const baseline = useRef<string | null>(null);
   if (baseline.current === null) baseline.current = boardsSnapshot(boards);
   const dirty = boardsSnapshot(boards) !== baseline.current;
@@ -216,9 +362,24 @@ export default function LeaderboardEditor({
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-[13px] font-bold uppercase tracking-wide text-muted">Entries ({b.entries.length})</h4>
                 <Button size="sm" icon={ClipboardPaste} onClick={() => update(bi, { csvOpen: !b.csvOpen, csvMessage: null })}>
-                  Paste CSV
+                  Replace all rows
                 </Button>
               </div>
+              <BoardTools
+                board={b}
+                index={bi}
+                canAddBoard={boards.length < MAX_BOARDS}
+                onEntries={(entries, label) => {
+                  if (label) setUndo({ label, before: boards });
+                  update(bi, { entries });
+                }}
+                onNextPeriod={(opts) => {
+                  const next = startNextPeriod(boards, bi, opts);
+                  if (!next) return;
+                  setUndo({ label: `Started “${opts.title.trim()}”. The old board is archived.`, before: boards });
+                  setBoards(next);
+                }}
+              />
               {b.csvOpen ? (
                 <div className="space-y-2 rounded-lg border border-border bg-surface-2 p-3">
                   <label htmlFor={`lb-${bi}-csv`} className="block text-[13px] font-semibold">
@@ -231,7 +392,7 @@ export default function LeaderboardEditor({
                     value={b.csv}
                     onChange={(e) => update(bi, { csv: e.target.value })}
                   />
-                  <p className="text-xs text-muted">This replaces the rows below. GitHub and note are optional.</p>
+                  <p className="text-xs text-muted">This replaces every row below. To keep rows and only change scores, use Update scores by name. GitHub and note are optional.</p>
                   <Button size="sm" variant="primary" onClick={() => fillFromCsv(bi)}>
                     Fill the board
                   </Button>
@@ -240,7 +401,31 @@ export default function LeaderboardEditor({
               {b.csvMessage ? <p className="text-xs text-muted">{b.csvMessage}</p> : null}
 
               {b.entries.map((e, ei) => (
-                <div key={ei} className="flex flex-wrap items-center gap-2">
+                <div
+                  key={ei}
+                  className={`flex flex-wrap items-center gap-2 ${drag && drag.bi === bi && drag.ei === ei ? "opacity-50" : ""}`}
+                  onDragOver={(ev) => drag && drag.bi === bi && ev.preventDefault()}
+                  onDrop={(ev) => {
+                    ev.preventDefault();
+                    if (drag && drag.bi === bi && drag.ei !== ei) update(bi, { entries: moveEntry(b.entries, drag.ei, ei) });
+                    setDrag(null);
+                  }}
+                >
+                  <span
+                    draggable
+                    role="img"
+                    aria-label={`Drag row ${ei + 1} to move it`}
+                    title="Drag to move"
+                    className="cursor-grab text-muted"
+                    onDragStart={(ev) => {
+                      ev.dataTransfer.effectAllowed = "move";
+                      ev.dataTransfer.setData("text/plain", String(ei));
+                      setDrag({ bi, ei });
+                    }}
+                    onDragEnd={() => setDrag(null)}
+                  >
+                    <GripVertical className="h-4 w-4" aria-hidden />
+                  </span>
                   <Badge tone="neutral" className="w-9 justify-center" title="Rank (ties share a rank)">
                     #{rankOf.get(ei)}
                   </Badge>
@@ -256,6 +441,9 @@ export default function LeaderboardEditor({
                   />
                   <Input aria-label={`Row ${ei + 1} GitHub`} placeholder="GitHub (optional)" className="min-w-0 flex-1 basis-32" value={e.github} onChange={(ev) => updateEntry(bi, ei, { github: ev.target.value })} />
                   <Input aria-label={`Row ${ei + 1} note`} placeholder="Note (optional)" className="min-w-0 flex-1 basis-32" value={e.note} onChange={(ev) => updateEntry(bi, ei, { note: ev.target.value })} />
+                  <PositionInput index={ei} count={b.entries.length} label={`Row ${ei + 1} position`} onMove={(to) => update(bi, { entries: moveEntry(b.entries, ei, to) })} />
+                  <IconButton icon={ArrowUp} size="sm" label={`Move row ${ei + 1} up`} disabled={ei === 0} onClick={() => update(bi, { entries: moveEntry(b.entries, ei, ei - 1) })} />
+                  <IconButton icon={ArrowDown} size="sm" label={`Move row ${ei + 1} down`} disabled={ei === b.entries.length - 1} onClick={() => update(bi, { entries: moveEntry(b.entries, ei, ei + 1) })} />
                   <IconButton
                     icon={Trash2}
                     tone="danger"

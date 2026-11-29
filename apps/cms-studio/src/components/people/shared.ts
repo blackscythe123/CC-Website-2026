@@ -61,3 +61,29 @@ export function mergeConfirmedReviews<T extends { id: string; status: string; re
     return c && r.status === "pending" ? { ...r, status: c.status, reviewedBy: c.reviewedBy } : r;
   });
 }
+
+export type RoleFilter = "all" | UserRoleType;
+
+/**
+ * The team list narrowed by a search box (login or name, any case) and a role filter. Returns the same shape so the
+ * cards render it unchanged; a vertical with no match shows "None yet".
+ */
+export function filterTeam(roles: ClubRoles, query: string, role: RoleFilter, names: Record<string, string> = {}): ClubRoles {
+  const q = query.trim().replace(/^@/, "").toLowerCase();
+  const hit = (login: string) => !q || login.toLowerCase().includes(q) || (names[login.toLowerCase()] || "").toLowerCase().includes(q);
+  const keepRole = (r: UserRoleType) => role === "all" || role === r;
+  const narrow = (m: Record<string, string[]> | undefined, r: UserRoleType) =>
+    Object.fromEntries(Object.entries(m || {}).map(([v, list]) => [v, keepRole(r) ? (list || []).filter(hit) : []]));
+  return {
+    ...roles,
+    superadmins: keepRole("superadmin") ? (roles.superadmins || []).filter(hit) : [],
+    vertical_heads: narrow(roles.vertical_heads, "vertical_head"),
+    deputies: narrow(roles.deputies, "deputy"),
+    members: narrow(roles.members, "member"),
+  };
+}
+
+/** Applications shown by the Pending / All switch (default Pending): resolved ones are tucked away. */
+export function visibleApplications<T extends { status: string }>(requests: T[], filter: "pending" | "all"): T[] {
+  return filter === "all" ? requests : requests.filter((r) => r.status === "pending");
+}

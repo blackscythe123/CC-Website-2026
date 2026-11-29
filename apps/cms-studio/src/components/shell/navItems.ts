@@ -13,7 +13,7 @@ const REVIEWS: NavItem = { id: "reviews", href: "/admin/reviews", label: "Review
 const ARTICLES: NavItem = { id: "articles", href: "/admin/posts", label: "Articles", icon: FileText };
 const TRACKS: NavItem = { id: "tracks", href: "/admin/tracks", label: "Tracks", icon: ListTree };
 const SECTIONS: NavItem = { id: "sections", href: "/admin/sections", label: "Sections", icon: LayoutGrid };
-const PEOPLE: NavItem = { id: "people", href: "/admin/roles", label: "People", icon: Users };
+const PEOPLE: NavItem = { id: "people", href: "/admin/roles", label: "Team & roles", icon: Users };
 const JOIN: NavItem = { id: "join", href: "/admin/roles", label: "Join a vertical", icon: UserPlus };
 
 /** Sections a role can open (same permissions the old top bar used). */

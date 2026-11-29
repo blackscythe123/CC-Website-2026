@@ -7,32 +7,118 @@ import { ALL_VERTICALS, verticalLabel } from "@/lib/verticals";
 import { assignableRoles } from "@/lib/governance";
 import { Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Select, Textarea, VerticalIcon } from "@/components/ui";
 import { NoApplications } from "@/components/illustrations";
-import { ROLE_LABEL, actorRoleIn } from "./shared";
+import { ROLE_LABEL, actorRoleIn, visibleApplications } from "./shared";
+
+/** The Apply form starts with no vertical chosen: nobody applies to AI / ML by accident. */
+export const APPLY_DEFAULT_VERTICAL = "";
+export const applicationReady = (vertical: string) => vertical !== "" && ALL_VERTICALS.some((v) => v.slug === vertical);
 
 type RequestRole = "member" | "deputy" | "vertical_head";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" } as const;
+
+export interface BulkDecision {
+  requestId: string;
+  action: "approve" | "reject";
+  assignedRole: RequestRole;
+  expectedRole: RequestRole;
+  expectedVertical: string;
+}
+
+export interface DecisionOutcome {
+  requestId: string;
+  ok: boolean;
+  message: string;
+  invite?: "invited" | "already_collaborator" | "failed";
+}
+
+const INVITE_WORDS = { invited: "invite sent", already_collaborator: "already on the repository", failed: "invite failed" } as const;
 
 export function ApplicationsList({
   requests,
   roleInfo,
   saving,
   onReview,
+  onReviewMany,
+  outcomes,
 }: {
   requests: RoleRequest[];
   roleInfo: UserRoleInfo | null;
   saving: boolean;
   onReview: (id: string, action: "approve" | "reject", role?: RequestRole) => void;
+  onReviewMany?: (decisions: BulkDecision[]) => void;
+  /** What happened to each application in the last bulk review. */
+  outcomes?: DecisionOutcome[];
 }) {
   const [assigned, setAssigned] = useState<Record<string, RequestRole>>({});
+  const [filter, setFilter] = useState<"pending" | "all">("pending");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
 
   if (requests.length === 0) {
     return <EmptyState illustration={NoApplications} title="No applications yet" body="Requests to join a vertical or move up a role show up here." />;
   }
 
+  const shown = visibleApplications(requests, filter);
+  const resolvedCount = requests.length - visibleApplications(requests, "pending").length;
+  const canEvaluateReq = (req: RoleRequest) => {
+    const options = assignableRoles(actorRoleIn(roleInfo, req.vertical)).filter((r): r is RequestRole => r !== "superadmin");
+    return req.status === "pending" && options.length > 0 && (actorRoleIn(roleInfo, req.vertical) === "superadmin" || options.includes(req.requestedRole));
+  };
+  const reviewable = shown.filter(canEvaluateReq);
+  const pickedNow = reviewable.filter((r) => picked.has(r.id));
+  const decide = (action: "approve" | "reject") =>
+    onReviewMany?.(
+      pickedNow.map((r) => ({ requestId: r.id, action, assignedRole: assigned[r.id] || r.requestedRole, expectedRole: r.requestedRole, expectedVertical: r.vertical }))
+    );
+
   return (
     <div className="space-y-3">
-      {requests.map((req) => {
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Show applications" className="inline-flex rounded-lg border border-border p-0.5 text-[13px]">
+          {(["pending", "all"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+              className={`rounded-md px-2.5 py-1 font-medium ${filter === f ? "bg-surface text-text" : "text-muted"}`}
+            >
+              {f === "pending" ? "Pending" : `All (${requests.length})`}
+            </button>
+          ))}
+        </div>
+        {filter === "pending" && resolvedCount > 0 ? <span className="text-xs text-muted">{resolvedCount} resolved, hidden</span> : null}
+        {onReviewMany && reviewable.length > 0 ? (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[13px]">
+              <input
+                type="checkbox"
+                checked={pickedNow.length === reviewable.length}
+                onChange={(e) => setPicked(e.target.checked ? new Set(reviewable.map((r) => r.id)) : new Set())}
+              />
+              Select all
+            </label>
+            <Button size="sm" disabled={saving || pickedNow.length === 0} onClick={() => decide("reject")}>
+              Reject selected ({pickedNow.length})
+            </Button>
+            <Button size="sm" variant="primary" disabled={saving || pickedNow.length === 0} onClick={() => decide("approve")}>
+              Approve selected ({pickedNow.length})
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {outcomes && outcomes.length > 0 ? (
+        <ul aria-label="Results of the last review" className="space-y-1 rounded-lg border border-border bg-surface p-3 text-[13px]">
+          {outcomes.map((o) => (
+            <li key={o.requestId} className={o.ok ? "" : "text-danger"}>
+              #{o.requestId}: {o.message}
+              {o.invite ? ` (${INVITE_WORDS[o.invite]})` : ""}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {shown.length === 0 ? <p className="py-6 text-center text-sm text-muted">Nothing is waiting for review.</p> : null}
+      {shown.map((req) => {
         const options = assignableRoles(actorRoleIn(roleInfo, req.vertical)).filter((r): r is RequestRole => r !== "superadmin");
         const chosen = assigned[req.id] || req.requestedRole;
         const adjusted = chosen !== req.requestedRole;
@@ -40,6 +126,22 @@ export function ApplicationsList({
         const canEvaluate = actorRoleIn(roleInfo, req.vertical) === "superadmin" || options.includes(req.requestedRole);
         return (
           <Card key={req.id} className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            {onReviewMany && canEvaluateReq(req) ? (
+              <input
+                type="checkbox"
+                aria-label={`Select the application from @${req.username}`}
+                className="mt-2"
+                checked={picked.has(req.id)}
+                onChange={(e) =>
+                  setPicked((s) => {
+                    const n = new Set(s);
+                    if (e.target.checked) n.add(req.id);
+                    else n.delete(req.id);
+                    return n;
+                  })
+                }
+              />
+            ) : null}
             <Avatar src={req.avatarUrl} login={req.username} size={36} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -116,12 +218,12 @@ export function ApplyDialog({
   onClose: () => void;
   onSubmit: (input: { vertical: string; requestedRole: RequestRole; note: string }) => void;
 }) {
-  const [vertical, setVertical] = useState("ai-ml");
+  const [vertical, setVertical] = useState(APPLY_DEFAULT_VERTICAL);
   const [role, setRole] = useState<RequestRole>("member");
   const [note, setNote] = useState("");
   useEffect(() => {
     if (resetKey === 0) return;
-    setVertical("ai-ml");
+    setVertical(APPLY_DEFAULT_VERTICAL);
     setRole("member");
     setNote("");
   }, [resetKey]);
@@ -137,7 +239,7 @@ export function ApplyDialog({
           <Button onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="primary" icon={Send} loading={submitting} onClick={() => onSubmit({ vertical, requestedRole: role, note: note.trim() })}>
+          <Button variant="primary" icon={Send} loading={submitting} disabled={!applicationReady(vertical)} onClick={() => onSubmit({ vertical, requestedRole: role, note: note.trim() })}>
             Send application
           </Button>
         </>
@@ -146,6 +248,9 @@ export function ApplyDialog({
       <div className="space-y-4">
         <Field label="Vertical" htmlFor="apply-vertical">
           <Select id="apply-vertical" value={vertical} onChange={(e) => setVertical(e.target.value)}>
+            <option value="" disabled>
+              Choose a vertical
+            </option>
             {ALL_VERTICALS.map((v) => (
               <option key={v.slug} value={v.slug}>
                 {v.name}

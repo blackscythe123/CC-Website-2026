@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, X } from "lucide-react";
+import { ArrowRightLeft, Crown, X } from "lucide-react";
 import type { ClubRoles, UserRoleInfo, UserRoleType } from "@/lib/roles";
 import { ALL_VERTICALS } from "@/lib/verticals";
 import { canRemoveRole } from "@/lib/governance";
@@ -13,11 +13,22 @@ export interface RemoveTarget {
   vertical?: string;
 }
 
-function PersonChip({ login, removable, onRemove, roleLabel }: { login: string; removable: boolean; onRemove: () => void; roleLabel: string }) {
+function PersonChip({ login, removable, onRemove, onMove, roleLabel }: { login: string; removable: boolean; onRemove: () => void; onMove?: () => void; roleLabel: string }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-bg py-0.5 pl-0.5 pr-1 text-[13px]">
       <Avatar login={login} size={22} />
       <span className="truncate pr-1">@{login}</span>
+      {removable && onMove ? (
+        <button
+          type="button"
+          onClick={onMove}
+          aria-label={`Move @${login} to another vertical`}
+          title="Move to another vertical"
+          className="rounded-full p-0.5 text-muted transition hover:bg-surface hover:text-text"
+        >
+          <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      ) : null}
       {removable ? (
         <button
           type="button"
@@ -33,7 +44,7 @@ function PersonChip({ login, removable, onRemove, roleLabel }: { login: string; 
   );
 }
 
-function Row({ label, people, role, vertical, actorRole, superadminCount, onRemove }: {
+function Row({ label, people, role, vertical, actorRole, superadminCount, onRemove, onMove }: {
   label: string;
   people: string[];
   role: UserRoleType;
@@ -41,6 +52,7 @@ function Row({ label, people, role, vertical, actorRole, superadminCount, onRemo
   actorRole: UserRoleType | null;
   superadminCount: number;
   onRemove: (t: RemoveTarget) => void;
+  onMove?: (t: RemoveTarget) => void;
 }) {
   return (
     <div className="grid gap-1.5 sm:grid-cols-[6.5rem_1fr] sm:items-start">
@@ -56,6 +68,7 @@ function Row({ label, people, role, vertical, actorRole, superadminCount, onRemo
               roleLabel={ROLE_LABEL[role]}
               removable={canRemoveRole(actorRole, role, superadminCount)}
               onRemove={() => onRemove({ username: p, role, vertical })}
+              onMove={onMove && role !== "superadmin" ? () => onMove({ username: p, role, vertical }) : undefined}
             />
           ))
         )}
@@ -84,7 +97,7 @@ export function SuperadminsCard({ roles, roleInfo, onRemove }: { roles: ClubRole
   );
 }
 
-export function VerticalTeams({ roles, roleInfo, onRemove }: { roles: ClubRoles; roleInfo: UserRoleInfo | null; onRemove: (t: RemoveTarget) => void }) {
+export function VerticalTeams({ roles, roleInfo, onRemove, onMove }: { roles: ClubRoles; roleInfo: UserRoleInfo | null; onRemove: (t: RemoveTarget) => void; onMove?: (t: RemoveTarget) => void }) {
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       {ALL_VERTICALS.map((v) => {
@@ -106,9 +119,9 @@ export function VerticalTeams({ roles, roleInfo, onRemove }: { roles: ClubRoles;
                 </p>
               </div>
             </div>
-            <Row label="Head" people={heads} role="vertical_head" vertical={v.slug} actorRole={actorRole} superadminCount={roles.superadmins.length} onRemove={onRemove} />
-            <Row label="Deputies" people={deputies} role="deputy" vertical={v.slug} actorRole={actorRole} superadminCount={roles.superadmins.length} onRemove={onRemove} />
-            <Row label="Members" people={members} role="member" vertical={v.slug} actorRole={actorRole} superadminCount={roles.superadmins.length} onRemove={onRemove} />
+            <Row label="Head" people={heads} role="vertical_head" vertical={v.slug} actorRole={actorRole} superadminCount={roles.superadmins.length} onRemove={onRemove} onMove={onMove} />
+            <Row label="Deputies" people={deputies} role="deputy" vertical={v.slug} actorRole={actorRole} superadminCount={roles.superadmins.length} onRemove={onRemove} onMove={onMove} />
+            <Row label="Members" people={members} role="member" vertical={v.slug} actorRole={actorRole} superadminCount={roles.superadmins.length} onRemove={onRemove} onMove={onMove} />
           </Card>
         );
       })}

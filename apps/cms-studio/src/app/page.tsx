@@ -14,7 +14,7 @@ const STEPS = [
 const LINKS = [
   { href: "/admin", icon: PenLine, title: "Write", body: "Start or continue an article" },
   { href: "/admin/reviews", icon: SquareCheck, title: "Reviews", body: "Approve posts or see feedback on yours" },
-  { href: "/admin/roles", icon: Users, title: "People", body: "Roles, applications and joining a vertical" },
+  { href: "/admin/roles", icon: Users, title: "Team & roles", body: "Roles, applications and joining a vertical" },
 ];
 
 export default function CmsStudioHome() {

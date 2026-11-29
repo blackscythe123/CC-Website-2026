@@ -10,6 +10,7 @@ import { AccessRequestScreen, PendingInviteScreen, SignInScreen, StudioLoadingSc
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
 import { IconButton } from "@/components/ui";
 import AccountMenu from "./AccountMenu";
+import ChecksChip from "./ChecksChip";
 import { StudioContext } from "./StudioContext";
 import { isActive, navItemsFor, type NavItem } from "./navItems";
 
@@ -66,7 +67,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin": "Write",
   "/admin/reviews": "Reviews",
   "/admin/posts": "Articles",
-  "/admin/roles": "People",
+  "/admin/roles": "Team & roles",
 };
 
 export default function StudioShell({ children }: { children: React.ReactNode }) {
@@ -194,6 +195,7 @@ export default function StudioShell({ children }: { children: React.ReactNode })
           id="studio-main"
           className={`pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0 md:pl-16 ${collapsed ? "" : "lg:pl-[232px]"}`}
         >
+          <ChecksChip />
           {children}
         </main>
 

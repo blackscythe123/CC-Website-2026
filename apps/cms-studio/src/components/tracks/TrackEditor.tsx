@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Eye, Link2, ListPlus, Plus, Send, SquarePlay, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Eye, Link2, ListPlus, Plus, Send, SquarePlay, Trash2, Undo2, X } from "lucide-react";
 import TrackView from "@coding-club/content-render/track-view";
 import { parseYouTubeUrl } from "@coding-club/content-render";
 import { validateTrack } from "@coding-club/content-schema/tracks";
 import { Button, ConfirmDialog, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
 import { useUnsavedGuard } from "@/lib/hooks/useStudioState";
+import BulkTools, { PositionBox } from "./BulkTools";
+import { allTopicKeys, duplicateSubtopic, duplicateTopic, listSections, moveItemsTo, moveItemToPosition, pruneKeys, toggleKey } from "./trackTools";
 import { clearDraftAfterSuccess, nothingChanged, removalNeedsConfirm, removeAt, type RemovedItem } from "./trackState";
 import { clearTrackDraft, getTrackDraft, saveTrackDraft } from "@/lib/draftStorage";
 import {
@@ -55,6 +57,8 @@ function ItemsEditor({
   idPrefix,
   moveTargets = [],
   onMoveTo,
+  selected = [],
+  onSelect,
 }: {
   items: EditItem[];
   onChange: (items: EditItem[]) => void;
@@ -62,6 +66,9 @@ function ItemsEditor({
   /** Other topics/subtopics this resource can be moved to (keeps its id, so readers' ticks survive). */
   moveTargets?: { key: string; label: string }[];
   onMoveTo?: (index: number, targetKey: string) => void;
+  /** Row keys ticked for "Move selected". */
+  selected?: string[];
+  onSelect?: (key: string, on: boolean) => void;
 }) {
   const [undo, setUndo] = useState<RemovedItem<EditItem> | null>(null);
   const update = (index: number, patch: Partial<EditItem>) => onChange(items.map((it, i) => (i === index ? { ...it, ...patch } : it)));
@@ -73,11 +80,15 @@ function ItemsEditor({
         return (
           <div key={it.key} className="rounded-lg border border-border bg-bg p-3">
             <div className="flex items-center gap-2">
+              {onSelect ? (
+                <input type="checkbox" className="h-4 w-4" aria-label={`Select “${it.title.trim() || "this resource"}” to move`} checked={selected.includes(it.key)} onChange={(e) => onSelect(it.key, e.target.checked)} />
+              ) : null}
               <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
                 {it.type === "video" ? <SquarePlay className="h-3 w-3" aria-hidden /> : <Link2 className="h-3 w-3" aria-hidden />}
                 {it.type === "video" ? "Video" : "Link"}
               </span>
               <span className="flex-1" />
+              <PositionBox index={i} count={items.length} label={`${base}-position`} onMove={(to) => onChange(moveItemToPosition(items, i, to))} />
               <IconButton size="sm" icon={ArrowUp} label="Move up" disabled={i === 0} onClick={() => onChange(moved(items, i, -1))} />
               <IconButton size="sm" icon={ArrowDown} label="Move down" disabled={i === items.length - 1} onClick={() => onChange(moved(items, i, 1))} />
               {onMoveTo && moveTargets.length ? (
@@ -211,6 +222,10 @@ export default function TrackEditor({
   const loaded = useRef(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [moveTarget, setMoveTarget] = useState("");
+  const [moveAt, setMoveAt] = useState("");
 
   // Offer unsaved local changes for this track, then autosave edits to this device.
   useEffect(() => {
@@ -282,6 +297,12 @@ export default function TrackEditor({
         ),
       };
     });
+
+  const picked = pruneKeys(edit, selected);
+  const allSections = listSections(edit);
+  const pickTarget = allSections.some((x) => x.key === moveTarget) ? moveTarget : "";
+  const select = (key: string, on: boolean) => setSelected((cur) => toggleKey(cur, key, on));
+  const duplicate = (r: { edit: EditTrack; newKey: string } | null) => r && setEdit(r.edit);
 
   const askRemove = (section: EditTopic | EditSubtopic, label: string, placed: number, run: () => void) => {
     if (!removalNeedsConfirm(section, placed)) return run();
@@ -390,15 +411,75 @@ export default function TrackEditor({
             </Field>
           </section>
 
+          <BulkTools edit={edit} onChange={setEdit} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setCollapsed(allTopicKeys(edit))}>
+              Collapse all topics
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setCollapsed([])}>
+              Expand all topics
+            </Button>
+          </div>
+          {picked.length ? (
+            <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface-2 p-3" role="region" aria-label="Move selected resources">
+              <p className="basis-full text-[13px] font-semibold">
+                {picked.length} resource{picked.length === 1 ? "" : "s"} selected
+              </p>
+              <Field label="Move to" htmlFor="move-selected-target" className="w-64">
+                <Select id="move-selected-target" value={pickTarget} onChange={(e) => setMoveTarget(e.target.value)}>
+                  <option value="">Pick a topic or subtopic...</option>
+                  {allSections.map((x) => (
+                    <option key={x.key} value={x.key}>
+                      {x.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Place (blank = at the end)" htmlFor="move-selected-at" className="w-44">
+                <Input id="move-selected-at" type="number" inputMode="numeric" min={1} value={moveAt} onChange={(e) => setMoveAt(e.target.value)} />
+              </Field>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!pickTarget}
+                onClick={() => {
+                  const n = Math.round(Number(moveAt));
+                  setEdit((e) => moveItemsTo(e, picked, pickTarget, moveAt.trim() !== "" && Number.isFinite(n) && n >= 1 ? n - 1 : undefined));
+                  setSelected([]);
+                  setMoveAt("");
+                }}
+              >
+                Move selected
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
+                Clear selection
+              </Button>
+            </div>
+          ) : null}
+
           {edit.topics.map((topic, ti) => {
             const tp = `topic-${topic.key}`;
             const placed = placedIn(topic);
+            const folded = collapsed.includes(topic.key);
             return (
               <section key={topic.key} aria-label={`Topic ${ti + 1}`} className="space-y-3 rounded-xl border border-border-strong bg-surface p-4">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold">Topic {ti + 1}</h3>
+                  <IconButton
+                    size="sm"
+                    icon={folded ? ChevronRight : ChevronDown}
+                    label={folded ? `Expand topic ${ti + 1}` : `Collapse topic ${ti + 1}`}
+                    aria-expanded={!folded}
+                    onClick={() => setCollapsed((c) => (folded ? c.filter((k) => k !== topic.key) : [...c, topic.key]))}
+                  />
+                  <h3 className="text-sm font-bold">Topic {ti + 1}{folded && topic.title.trim() ? `: ${topic.title.trim()}` : ""}</h3>
+                  {folded ? (
+                    <span className="text-[12px] text-muted">
+                      · {topic.items.length + topic.subtopics.reduce((n, s) => n + s.items.length, 0)} resources, {topic.subtopics.length} subtopics
+                    </span>
+                  ) : null}
                   {placed ? <span className="text-[12px] text-muted">· {placed} blog{placed === 1 ? "" : "s"} placed here</span> : null}
                   <span className="flex-1" />
+                  <IconButton size="sm" icon={Copy} label="Duplicate topic" onClick={() => duplicate(duplicateTopic(edit, topic.key))} />
                   <IconButton size="sm" icon={ArrowUp} label="Move topic up" disabled={ti === 0} onClick={() => setEdit((e) => ({ ...e, topics: moved(e.topics, ti, -1) }))} />
                   <IconButton size="sm" icon={ArrowDown} label="Move topic down" disabled={ti === edit.topics.length - 1} onClick={() => setEdit((e) => ({ ...e, topics: moved(e.topics, ti, 1) }))} />
                   <IconButton
@@ -410,8 +491,12 @@ export default function TrackEditor({
                     onClick={() => askRemove(topic, topic.title || `Topic ${ti + 1}`, placed, () => setEdit((e) => ({ ...e, topics: e.topics.filter((_, i) => i !== ti) })))}
                   />
                 </div>
+                {folded ? null : (
+                <>
                 <SectionFields section={topic} idPrefix={tp} label="Topic" onChange={(patch) => setTopic(ti, patch)} />
                 <ItemsEditor
+                  selected={picked}
+                  onSelect={select}
                   items={topic.items}
                   idPrefix={tp}
                   onChange={(items) => setTopic(ti, { items })}
@@ -428,6 +513,7 @@ export default function TrackEditor({
                         <h4 className="text-[13px] font-bold">Subtopic {si + 1}</h4>
                         {subPlaced ? <span className="text-[12px] text-muted">· {subPlaced} blog{subPlaced === 1 ? "" : "s"} placed here</span> : null}
                         <span className="flex-1" />
+                        <IconButton size="sm" icon={Copy} label="Duplicate subtopic" onClick={() => duplicate(duplicateSubtopic(edit, topic.key, sub.key))} />
                         <IconButton size="sm" icon={ArrowUp} label="Move subtopic up" disabled={si === 0} onClick={() => setTopic(ti, { subtopics: moved(topic.subtopics, si, -1) })} />
                         <IconButton size="sm" icon={ArrowDown} label="Move subtopic down" disabled={si === topic.subtopics.length - 1} onClick={() => setTopic(ti, { subtopics: moved(topic.subtopics, si, 1) })} />
                         <IconButton
@@ -440,6 +526,8 @@ export default function TrackEditor({
                       </div>
                       <SectionFields section={sub} idPrefix={sp} label="Subtopic" onChange={(patch) => setSub(ti, si, patch)} />
                       <ItemsEditor
+                        selected={picked}
+                        onSelect={select}
                         items={sub.items}
                         idPrefix={sp}
                         onChange={(items) => setSub(ti, si, { items })}
@@ -452,6 +540,8 @@ export default function TrackEditor({
                 <Button size="sm" icon={ListPlus} variant="ghost" onClick={() => setTopic(ti, { subtopics: [...topic.subtopics, emptySubtopic()] })}>
                   Add subtopic
                 </Button>
+                </>
+                )}
               </section>
             );
           })}

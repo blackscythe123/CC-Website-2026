@@ -2317,3 +2317,41 @@ export async function ciProblem(octokit: Octokit, sha: string, opts: { requireSu
   }
   return null;
 }
+
+/** An open article or learning-track request and the state of its site checks (counts-only watcher). */
+export interface CheckWatchEntry {
+  pullNumber: number;
+  kind: "article" | "track";
+  vertical: string;
+  title: string;
+  mine: boolean;
+  ci: "ready" | "waiting" | "failed";
+}
+
+/**
+ * Open article / track requests the user opened, plus ones they could publish (`canPublish(vertical)`),
+ * each with the state of the required site check on its current version. One list call plus one check read
+ * per request; nothing is written.
+ */
+export async function listCheckWatchEntries(token: string, login: string, canPublish: (vertical: string) => boolean): Promise<CheckWatchEntry[]> {
+  const octokit = getOctokit(token);
+  const pulls = await octokit.paginate(octokit.pulls.list, { owner: REPO_OWNER, repo: REPO_NAME, state: "open", base: MAIN_BRANCH, per_page: 100 });
+  const wanted: { pr: (typeof pulls)[number]; kind: "article" | "track"; vertical: string; mine: boolean }[] = [];
+  for (const pr of pulls) {
+    const m = /^(draft|track)\/([a-z0-9-]+)\//.exec(pr.head.ref);
+    if (!m || pr.head.repo?.full_name !== `${REPO_OWNER}/${REPO_NAME}`) continue;
+    const mine = (pr.user?.login || "").toLowerCase() === login.toLowerCase();
+    if (!mine && !canPublish(m[2])) continue;
+    wanted.push({ pr, kind: m[1] === "track" ? "track" : "article", vertical: m[2], mine });
+  }
+  return mapWithConcurrency(wanted, GITHUB_FANOUT_LIMIT, async ({ pr, kind, vertical, mine }) => {
+    let message: string | null;
+    try {
+      message = await ciProblem(octokit, pr.head.sha);
+    } catch {
+      message = "The site checks haven't started for this version yet. Try again in a minute.";
+    }
+    const ci: CheckWatchEntry["ci"] = message === null ? "ready" : /failed|cancelled/.test(message) ? "failed" : "waiting";
+    return { pullNumber: pr.number, kind, vertical, title: pr.title.replace(/^\[.*?\]\s*/, ""), mine, ci };
+  });
+}

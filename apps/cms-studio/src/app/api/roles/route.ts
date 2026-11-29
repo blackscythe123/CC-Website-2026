@@ -10,6 +10,7 @@ import {
   removeRole,
   checkRoleChangeAllowed,
   getLiveClubRolesForWrite,
+  moveRole,
   ALL_VERTICAL_SLUGS,
   GITHUB_USERNAME_REGEX,
 } from "@/lib/roles";
@@ -152,16 +153,17 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
     }
-    const { action, targetUsername, role, vertical } = body as {
-      action?: "assign" | "remove";
+    const { action, targetUsername, role, vertical, fromVertical } = body as {
+      action?: "assign" | "remove" | "move";
+      fromVertical?: string;
       targetUsername?: string;
       role?: UserRoleType;
       vertical?: string;
     };
 
-    if (!action || !["assign", "remove"].includes(action)) {
+    if (!action || !["assign", "remove", "move"].includes(action)) {
       return NextResponse.json(
-        { error: "action must be either 'assign' or 'remove'." },
+        { error: "action must be 'assign', 'remove' or 'move'." },
         { status: 400 }
       );
     }
@@ -200,6 +202,23 @@ export async function POST(request: NextRequest) {
 
     // Role Allocation Governance Check (per-vertical authority + target rank), on the LIVE file only.
     const { roles: liveRoles, sha: rolesSha } = await getLiveClubRolesForWrite(token);
+
+    if (action === "move") {
+      // Remove from one vertical and assign in another: ONE commit, checked on both sides.
+      const moved = moveRole(liveRoles, userData.login, cleanUsername, role, String(fromVertical || ""), String(vertical || ""));
+      if ("error" in moved) return NextResponse.json({ error: moved.error }, { status: moved.status });
+      await writeRolesAndSyncCodeowners(
+        moved.roles,
+        token,
+        {
+          name: userData.name || userData.login,
+          email: `${userData.login}@users.noreply.github.com`,
+          message: `chore(governance): @${userData.login} moved @${cleanUsername} from ${fromVertical} to ${vertical} as ${role}`,
+        },
+        rolesSha
+      );
+      return NextResponse.json({ success: true, message: `Moved @${cleanUsername} to ${vertical}.`, roles: moved.roles, inviteDispatched: false });
+    }
     const governanceError = checkRoleChangeAllowed(liveRoles, userData.login, cleanUsername, action, role, vertical);
     if (governanceError) {
       return NextResponse.json({ error: governanceError }, { status: 403 });

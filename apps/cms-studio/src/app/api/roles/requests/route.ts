@@ -366,6 +366,9 @@ export async function PATCH(request: NextRequest) {
     } catch {
       return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
     }
+    if (Array.isArray(body.decisions)) {
+      return await reviewMany({ token, userData, reviewerRole: reviewerRoleInfo.role, decisions: body.decisions });
+    }
     const { requestId, action, assignedRole, expectedRole, expectedVertical } = body;
     if (typeof requestId !== "string" && typeof requestId !== "number") {
       return NextResponse.json({ error: "requestId and valid action ('approve' | 'reject') are required." }, { status: 400 });
@@ -624,4 +627,200 @@ export async function PATCH(request: NextRequest) {
     const status = (err as { status?: number }).status;
     return NextResponse.json({ error: errorMsg }, { status: status === 409 || status === 503 ? status : 500 });
   }
+}
+
+type Decision = {
+  requestId?: unknown;
+  action?: unknown;
+  assignedRole?: unknown;
+  expectedRole?: unknown;
+  expectedVertical?: unknown;
+};
+export interface DecisionResult {
+  requestId: string;
+  ok: boolean;
+  /** What happened, in plain words. */
+  message: string;
+  action?: "approve" | "reject";
+  invite?: "invited" | "already_collaborator" | "failed";
+}
+const MAX_DECISIONS = 40;
+
+/**
+ * PATCH { decisions: [{ requestId, action, assignedRole?, expectedRole, expectedVertical }] }: review many
+ * applications at once. Every decision is checked exactly like a single review; all the approvals go into ONE
+ * roles commit (every roles change redeploys the main site). Results are reported per application.
+ */
+async function reviewMany(p: { token: string; userData: { login: string; name?: string }; reviewerRole: string; decisions: Decision[] }) {
+  const { token, userData, decisions } = p;
+  if (decisions.length === 0) return NextResponse.json({ error: "Nothing selected." }, { status: 400 });
+  if (decisions.length > MAX_DECISIONS) return NextResponse.json({ error: `Review at most ${MAX_DECISIONS} applications at a time.` }, { status: 400 });
+  const octokit = new Octokit({ auth: token });
+  const { roles: live, sha: rolesSha } = await getLiveClubRolesForWrite(token);
+  let roles = cloneRoles(live);
+  const results: DecisionResult[] = [];
+  const approved: { requestId: string; req: RoleRequest; role: "member" | "deputy" | "vertical_head"; issueNumber: number; adjusted: boolean }[] = [];
+  const rejected: { requestId: string; req: RoleRequest; issueNumber: number }[] = [];
+  let legacyRejectChanged = false;
+  const seenIds = new Set<string>();
+
+  for (const d of decisions) {
+    const id = typeof d?.requestId === "string" || typeof d?.requestId === "number" ? String(d.requestId) : "";
+    const fail = (message: string) => results.push({ requestId: id || "?", ok: false, message });
+    if (!id || (d.action !== "approve" && d.action !== "reject")) {
+      fail("Needs an application and a decision.");
+      continue;
+    }
+    if (seenIds.has(id)) {
+      fail("Listed twice.");
+      continue;
+    }
+    seenIds.add(id);
+    const action = d.action as "approve" | "reject";
+    const issueNumber = parseInt(id, 10);
+    let req: RoleRequest | null = null;
+    if (!isNaN(issueNumber)) {
+      try {
+        const { data: issue } = await octokit.issues.get({ owner: REPO_OWNER, repo: REPO_NAME, issue_number: issueNumber });
+        if (issue.pull_request || !/^\[Role Application\]/i.test(issue.title || "")) {
+          fail("This isn't a role application.");
+          continue;
+        }
+        req = parseRoleRequestIssue(issue);
+        if (req.requestedRole !== d.expectedRole || req.vertical !== d.expectedVertical) {
+          fail("This application changed since you opened it. Refresh and review it again.");
+          continue;
+        }
+      } catch (err) {
+        console.warn("Could not fetch issue:", err);
+      }
+    }
+    if (!req) req = roles.pending_requests?.find((r) => r.id === id) || null;
+    if (!req) {
+      fail("Application not found.");
+      continue;
+    }
+    if (req.status !== "pending") {
+      fail(`Already ${req.status}.`);
+      continue;
+    }
+    if (userData.login.toLowerCase() === req.username.toLowerCase()) {
+      fail("You can't review your own application.");
+      continue;
+    }
+    if (!ALL_VERTICAL_SLUGS.includes(req.vertical)) {
+      fail("Unknown vertical.");
+      continue;
+    }
+    if (!canApproveRoleRequest(userData.login, req.requestedRole, req.vertical, roles)) {
+      fail(`You don't have the level to review a ${req.requestedRole.replace("_", " ")} application in this vertical.`);
+      continue;
+    }
+    const target = req;
+    if (action === "reject") {
+      const legacy = roles.pending_requests?.find((r) => r.id === target.id);
+      if (legacy) {
+        legacy.status = "rejected";
+        legacy.reviewedBy = userData.login;
+        legacyRejectChanged = true;
+      }
+      rejected.push({ requestId: id, req: target, issueNumber });
+      continue;
+    }
+    const assigned = d.assignedRole;
+    if (assigned !== undefined && assigned !== null && !["member", "deputy", "vertical_head"].includes(String(assigned))) {
+      fail("Unknown role to approve as.");
+      continue;
+    }
+    const effective = (assigned as "member" | "deputy" | "vertical_head" | undefined | null) || target.requestedRole;
+    if (!canApproveRoleRequest(userData.login, effective, target.vertical, roles)) {
+      fail(`You don't have the level to give ${effective.replace("_", " ")} in this vertical.`);
+      continue;
+    }
+    if (roles.superadmins.some((u) => u.toLowerCase() === target.username.toLowerCase())) {
+      fail("Already a Superadmin, who covers every vertical.");
+      continue;
+    }
+    roles = assignRole(roles, target.username, effective, target.vertical);
+    if (roles.pending_requests) roles.pending_requests = roles.pending_requests.filter((r) => r.id !== target.id);
+    approved.push({ requestId: id, req: target, role: effective, issueNumber, adjusted: effective !== target.requestedRole });
+  }
+
+  // ONE commit for every approval (and any legacy rejection kept in the file).
+  const committed = approved.length > 0 || legacyRejectChanged;
+  if (committed) {
+    await writeRolesAndSyncCodeowners(
+      roles,
+      token,
+      {
+        name: userData.name || userData.login,
+        email: `${userData.login}@users.noreply.github.com`,
+        message: `chore(governance): @${userData.login} approved ${approved.length} ${approved.length === 1 ? "application" : "applications"} in bulk`,
+      },
+      rolesSha
+    );
+  }
+
+  const adminToken = process.env.GITHUB_ADMIN_TOKEN || token;
+  const inviteFor = new Map<string, DecisionResult["invite"]>();
+  for (const a of approved) {
+    const login = a.req.username.toLowerCase();
+    if (!inviteFor.has(login)) {
+      try {
+        const res = await new Octokit({ auth: adminToken }).repos.addCollaborator({ owner: REPO_OWNER, repo: REPO_NAME, username: a.req.username, permission: "push" });
+        inviteFor.set(login, (res.status as number) === 204 ? "already_collaborator" : "invited");
+      } catch (err) {
+        console.warn("Could not dispatch repo collaborator invite:", err);
+        inviteFor.set(login, "failed");
+      }
+    }
+    results.push({ requestId: a.requestId, ok: true, action: "approve", invite: inviteFor.get(login), message: `@${a.req.username} is now ${a.role.replace("_", " ")} of ${a.req.vertical}.` });
+    if (!isNaN(a.issueNumber)) {
+      try {
+        await octokit.issues.createComment({
+          owner: REPO_OWNER,
+          repo: REPO_NAME,
+          issue_number: a.issueNumber,
+          body: [
+            "**Official Governance Audit Log**",
+            `- **Applicant:** @${a.req.username}`,
+            `- **Requested Role:** \`${a.req.requestedRole}\``,
+            `- **Assigned Role:** \`${a.role}\`${a.adjusted ? " *(adjusted by reviewer)*" : ""}`,
+            `- **Vertical:** \`${a.req.vertical}\``,
+            `- **Approved By:** @${userData.login} (Role: \`${p.reviewerRole}\`)`,
+            `- **Audit Timestamp:** \`${new Date().toISOString()}\``,
+          ].join("\n"),
+        });
+        await octokit.issues.update({ owner: REPO_OWNER, repo: REPO_NAME, issue_number: a.issueNumber, state: "closed" });
+      } catch (closeErr) {
+        console.warn("Failed to close issue:", closeErr);
+      }
+    }
+  }
+  for (const r of rejected) {
+    results.push({ requestId: r.requestId, ok: true, action: "reject", message: `Rejected @${r.req.username}'s application.` });
+    if (!isNaN(r.issueNumber)) {
+      try {
+        await octokit.issues.createComment({
+          owner: REPO_OWNER,
+          repo: REPO_NAME,
+          issue_number: r.issueNumber,
+          body: ["**Application Rejected**", `- **Applicant:** @${r.req.username}`, `- **Rejected By:** @${userData.login} (Role: \`${p.reviewerRole}\`)`, `- **Timestamp:** \`${new Date().toISOString()}\``].join("\n"),
+        });
+        await octokit.issues.update({ owner: REPO_OWNER, repo: REPO_NAME, issue_number: r.issueNumber, state: "closed", state_reason: "not_planned" });
+      } catch (closeErr) {
+        console.warn("Failed to close issue:", closeErr);
+      }
+    }
+  }
+
+  return NextResponse.json({
+    success: true,
+    results,
+    approvedCount: approved.length,
+    rejectedCount: rejected.length,
+    failedCount: results.filter((r) => !r.ok).length,
+    committed,
+    roles,
+  });
 }

@@ -22,7 +22,7 @@ export default function SeniorTapes({resources}:{resources:ResourceItem[]}){
   const update=()=>{frame=0;const b=section.getBoundingClientRect(),h=innerHeight,nav=document.querySelector<HTMLElement>('.vertical-nav')?.offsetHeight||64,usable=h-nav;
    // Normal entry follows scroll; explicit navbar navigation also replays the entrance.
    // hold through a little more travel, and reverse the same tape phases on either exit.
-   const entrance=clamp((h-usable*.18-b.top)/(usable*.82));
+   const entrance=clamp((h-usable*.24-b.top)/(usable*.88));
    const exit=clamp((b.bottom-nav-usable*.12)/(usable*.62));
    assembly.current.value=reduced?1:Math.min(entrance,exit,replay.value);
   };function schedule(){if(!frame)frame=requestAnimationFrame(update)}

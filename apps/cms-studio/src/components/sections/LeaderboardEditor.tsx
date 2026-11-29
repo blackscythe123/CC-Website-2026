@@ -18,7 +18,9 @@ import {
   moveEntry,
   parseScoreLines,
   sortEntries,
+  isHeaderRow,
   splitCsv,
+  splitRecords,
   startNextPeriod,
   suggestNextPeriod,
   uniqueId,
@@ -114,19 +116,16 @@ export function withCsvRows(board: BoardDraft): { board: BoardDraft } | null {
 export function parseCsv(text: string): { entries: EntryDraft[]; skipped: number } {
   const entries: EntryDraft[] = [];
   let skipped = 0;
-  text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .forEach((line, i) => {
-      const [name = "", score = "", github = "", note = ""] = splitCsv(line);
-      const isNum = score !== "" && Number.isFinite(Number(score));
-      if (!name || !isNum) {
-        if (i !== 0) skipped++; // a first line that isn't data is a header row
-        return;
-      }
-      entries.push({ id: "", name, scoreText: score, github, note });
-    });
+  splitRecords(text).forEach((rec, i) => {
+    const cells = splitCsv(rec.text.trim());
+    const [name = "", score = "", github = "", note = ""] = cells;
+    const isNum = score !== "" && Number.isFinite(Number(score));
+    if (!name || !isNum) {
+      if (i !== 0 || !isHeaderRow(cells)) skipped++; // a first line of column titles is a header row
+      return;
+    }
+    entries.push({ id: "", name, scoreText: score, github, note });
+  });
   return { entries, skipped };
 }
 

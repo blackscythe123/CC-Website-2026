@@ -765,12 +765,26 @@ export async function writeRolesAndSyncCodeowners(
   setCachedRoles(roles);
 }
 
+/**
+ * The refusal text when giving `role` in `vertical` would lower what the person already holds there (approving a
+ * Member application for a current Deputy would silently demote them), or null when it is fine.
+ */
+export function higherRoleHeldMessage(roles: ClubRoles, login: string, role: "member" | "deputy" | "vertical_head", vertical: string): string | null {
+  const has = (list: Record<string, string[]> | undefined) => (list?.[vertical] || []).some((u) => u.toLowerCase() === login.toLowerCase());
+  const held = has(roles.vertical_heads) ? "vertical_head" : has(roles.deputies) ? "deputy" : null;
+  if (held && ROLE_RANK[held] > ROLE_RANK[role]) return `@${login} already has a higher role in this vertical (${held.replace("_", " ")}), so this would lower it. Reject the application instead.`;
+  return null;
+}
+
 export interface BulkRoleRow {
   login: string;
   vertical: string;
   role: "vertical_head" | "deputy" | "member";
-  /** The reviewer saw "would replace the current Head" and agreed. */
-  replaceHead?: boolean;
+  /**
+   * The reviewer saw "would replace the current Head (@login)" and agreed. Must equal the Head on main right now,
+   * else the row is refused (the Head changed since the preview). The replaced Head becomes a Deputy.
+   */
+  replaces?: string;
 }
 
 export interface BulkRoleOutcome {
@@ -779,6 +793,8 @@ export interface BulkRoleOutcome {
   role: BulkRoleRow["role"];
   result: "applied" | "noop" | "skipped";
   message: string;
+  /** True when the row was refused because the person running the import is not allowed to make this change. */
+  denied?: boolean;
 }
 
 /**
@@ -793,7 +809,8 @@ export function applyBulkRoles(roles: ClubRoles, actor: string, rows: BulkRoleRo
   for (const r of rows) if (r.role === "vertical_head") headRows.set(r.vertical, (headRows.get(r.vertical) || 0) + 1);
   const seen = new Set<string>();
   for (const r of rows) {
-    const out = (result: BulkRoleOutcome["result"], message: string) => outcomes.push({ login: r.login, vertical: r.vertical, role: r.role, result, message });
+    const out = (result: BulkRoleOutcome["result"], message: string, denied = false) =>
+      outcomes.push({ login: r.login, vertical: r.vertical, role: r.role, result, message, ...(denied ? { denied: true } : {}) });
     const login = r.login.trim().replace(/^@/, "");
     if (!GITHUB_USERNAME_REGEX.test(login)) {
       out("skipped", "Not a valid GitHub username.");
@@ -819,23 +836,35 @@ export function applyBulkRoles(roles: ClubRoles, actor: string, rows: BulkRoleRo
     }
     const denied = checkRoleChangeAllowed(current, actor, login, "assign", r.role, r.vertical);
     if (denied) {
-      out("skipped", denied);
+      out("skipped", denied, true);
       continue;
     }
+    let replacedHead: string | null = null;
+    const others = r.role === "vertical_head" ? (current.vertical_heads[r.vertical] || []).filter((u) => u.toLowerCase() !== login.toLowerCase()) : [];
     if (r.role === "vertical_head") {
-      const others = (current.vertical_heads[r.vertical] || []).filter((u) => u.toLowerCase() !== login.toLowerCase());
-      if (others.length && !r.replaceHead) {
+      if (r.replaces !== undefined) {
+        if (others.length !== 1 || others[0].toLowerCase() !== r.replaces.trim().replace(/^@/, "").toLowerCase()) {
+          out("skipped", "The Head changed since your preview. Check the list again.");
+          continue;
+        }
+        replacedHead = others[0];
+      } else if (others.length) {
         out("skipped", `${r.vertical} already has a Head (@${others.join(", @")}). Confirm the replacement to continue.`);
         continue;
       }
+    } else if (r.replaces !== undefined) {
+      out("skipped", "Only a Head row can replace a Head.");
+      continue;
     }
-    const next = assignRole(current, login, r.role, r.vertical);
+    let next = assignRole(current, login, r.role, r.vertical);
+    // The replaced Head stays on the team as a Deputy of that vertical.
+    if (replacedHead) next = assignRole(next, replacedHead, "deputy", r.vertical);
     if (JSON.stringify(next) === JSON.stringify(current)) {
       out("noop", "Already has that role.");
       continue;
     }
     current = next;
-    out("applied", "Role added.");
+    out("applied", replacedHead ? `Role added. @${replacedHead} is now a Deputy of ${r.vertical}.` : "Role added.");
   }
   return { roles: current, outcomes };
 }

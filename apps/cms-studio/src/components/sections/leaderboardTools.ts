@@ -51,19 +51,63 @@ export function splitCsv(rawLine: string): string[] {
     } else cur += c;
   }
   out.push(cur.trim());
+  return out.map(unprotectCell);
+}
+
+/** A cell that a spreadsheet would run as a formula starts with one of these. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+/** Undo the single quote csvCell puts in front of a formula-looking cell. */
+export function unprotectCell(cell: string): string {
+  return /^'[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell;
+}
+
+/**
+ * Split text into CSV records. A line break inside "quotes" stays inside its record, so a quoted multi-line cell
+ * round-trips. `line` is the 1-based line the record starts on. Empty records are dropped.
+ */
+export function splitRecords(text: string): { text: string; line: number }[] {
+  const out: { text: string; line: number }[] = [];
+  let cur = "";
+  let q = false;
+  let line = 1;
+  let startLine = 1;
+  const flush = () => {
+    if (cur.trim()) out.push({ text: cur, line: startLine });
+    cur = "";
+  };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') q = !q;
+    if (!q && (c === "\n" || c === "\r")) {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      line++;
+      flush();
+      startLine = line;
+      continue;
+    }
+    if (q && c === "\n") line++;
+    cur += c;
+  }
+  flush();
   return out;
 }
 
-/** One CSV cell: quoted when it holds a comma, a quote or a line break. */
-export function csvCell(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+/**
+ * One CSV cell: quoted when it holds a comma, a quote or a line break. A cell a spreadsheet would run as a formula
+ * (starts with = + - @ tab or CR) gets a single quote in front, except a plain number when `numeric` is set.
+ */
+export function csvCell(value: string, numeric = false): string {
+  const isNumber = numeric && value.trim() !== "" && Number.isFinite(Number(value));
+  const safe = FORMULA_START.test(value) && !isNumber ? `'${value}` : value;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 export const CSV_HEADER = "name,score,github,note";
 
 /** The board's rows as CSV text with a header line (ends with a line break). */
 export function entriesToCsv(entries: EntryRow[]): string {
-  const lines = entries.map((e) => [e.name, e.scoreText, e.github, e.note].map((c) => csvCell(c.trim())).join(","));
+  const lines = entries.map((e) => [e.name, e.scoreText, e.github, e.note].map((c, i) => csvCell(c.trim(), i === 1)).join(","));
   return `${[CSV_HEADER, ...lines].join("\n")}\n`;
 }
 
@@ -86,6 +130,8 @@ export interface ScoreLine {
   scoreText: string;
   github: string;
   note: string;
+  /** True when the line had a note column (even an empty one): an empty note then clears the old note. */
+  noteGiven?: boolean;
 }
 export interface BadLine {
   line: number;
@@ -93,24 +139,43 @@ export interface BadLine {
   reason: string;
 }
 
-/** Lines of `name,score[,github][,note]`. A first line whose score is not a number is a header and is ignored. */
+const HEADER_WORDS = /^(name|names|player|participant|score|scores|points|pts|total|marks|rank)$/i;
+
+/** True when a first line is a header row: it has no score, or its cells are column titles, not data. */
+export function isHeaderRow(cells: string[]): boolean {
+  const [name = "", score = ""] = cells;
+  if (score === "") return true;
+  return HEADER_WORDS.test(score) || HEADER_WORDS.test(name);
+}
+
+/** Lines of `name,score[,github][,note]`. A first line that is a header (column titles) is ignored; one that looks like data but has a bad score is reported. */
 export function parseScoreLines(text: string): { rows: ScoreLine[]; bad: BadLine[] } {
   const rows: ScoreLine[] = [];
   const bad: BadLine[] = [];
   let seen = 0;
-  text.split(/\r?\n/).forEach((raw, n) => {
-    const line = raw.trim();
-    if (!line) return;
+  for (const rec of splitRecords(text)) {
+    const line = rec.text.trim();
     const first = seen++ === 0;
-    const [name = "", score = "", github = "", note = ""] = splitCsv(line);
+    const cells = splitCsv(line);
+    const [name = "", score = "", github = "", note = ""] = cells;
     const isNum = score !== "" && Number.isFinite(Number(score));
-    if (!isNum && first) return; // header row
-    if (!name) return void bad.push({ line: n + 1, text: line.slice(0, 80), reason: "no name" });
-    if (!isNum) return void bad.push({ line: n + 1, text: line.slice(0, 80), reason: "the score isn't a number" });
+    if (!isNum && first && isHeaderRow(cells)) continue;
+    const shown = line.replace(/\s+/g, " ").slice(0, 80);
+    if (!name) {
+      bad.push({ line: rec.line, text: shown, reason: "no name" });
+      continue;
+    }
+    if (!isNum) {
+      bad.push({ line: rec.line, text: shown, reason: "the score isn't a number" });
+      continue;
+    }
     const gh = github.replace(/^@/, "");
-    if (gh && !/^[A-Za-z0-9-]{1,39}$/.test(gh)) return void bad.push({ line: n + 1, text: line.slice(0, 80), reason: "the GitHub name isn't valid" });
-    rows.push({ name, scoreText: String(Number(score)), github: gh, note });
-  });
+    if (gh && !/^[A-Za-z0-9-]{1,39}$/.test(gh)) {
+      bad.push({ line: rec.line, text: shown, reason: "the GitHub name isn't valid" });
+      continue;
+    }
+    rows.push({ name, scoreText: String(Number(score)), github: gh, note, noteGiven: cells.length >= 4 });
+  }
   return { rows, bad };
 }
 
@@ -141,7 +206,8 @@ export function mergeScores(entries: EntryRow[], rows: ScoreLine[], max = MAX_EN
   for (const r of rows) {
     let at = -1;
     if (r.github) at = next.findIndex((e) => e.github && low(e.github) === low(r.github));
-    if (at < 0) at = next.findIndex((e) => low(e.name) === low(r.name));
+    // A login that matched nobody is a new person, unless the same name has no login yet; never take over someone else's login.
+    if (at < 0) at = next.findIndex((e) => low(e.name) === low(r.name) && (!r.github || !e.github));
     if (at < 0) {
       if (next.length >= max) {
         overflow++;
@@ -157,7 +223,7 @@ export function mergeScores(entries: EntryRow[], rows: ScoreLine[], max = MAX_EN
     if (!changedFrom.has(at) && !addedIdx.has(at)) changedFrom.set(at, `${e.scoreText}|${e.github}|${e.note}`);
     e.scoreText = r.scoreText;
     if (r.github) e.github = r.github;
-    if (r.note) e.note = r.note;
+    if (r.note || r.noteGiven) e.note = r.note;
     if (addedIdx.has(at)) e.name = e.name || r.name;
   }
 

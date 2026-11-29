@@ -267,7 +267,7 @@ export function previewRows(rows: ParsedRow[], roles: ClubRoles, actor: BulkActo
     if (r.role === "vertical_head") {
       const existing = (roles.vertical_heads?.[r.vertical] || []).filter((u) => u.toLowerCase() !== r.login.toLowerCase());
       if (existing.length) {
-        return { blocked: false, changesRole: true, status: "replace_head", replaces: existing, message: `Would replace the current Head (@${existing.join(", @")}).` };
+        return { blocked: false, changesRole: true, status: "replace_head", replaces: existing, message: `Would replace the current Head (@${existing.join(", @")}), who becomes a Deputy.` };
       }
     }
     return {

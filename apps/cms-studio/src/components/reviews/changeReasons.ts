@@ -34,20 +34,38 @@ export function parseRecent(raw: string | null): string[] {
   }
 }
 
-export function loadRecentReasons(): string[] {
+type ReasonStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/** One list per person: a shared browser must not show one reviewer's saved feedback to the next. */
+export function recentReasonsKey(login: string): string {
+  return `${RECENT_REASONS_KEY}:${login.trim().toLowerCase()}`;
+}
+
+export function loadRecentReasons(login: string, storage?: ReasonStorage): string[] {
   try {
-    return parseRecent(localStorage.getItem(RECENT_REASONS_KEY));
+    return parseRecent((storage ?? localStorage).getItem(recentReasonsKey(login)));
   } catch {
     return [];
   }
 }
 
-export function saveRecentReason(reason: string): string[] {
-  const next = rememberReason(loadRecentReasons(), reason);
+export function saveRecentReason(login: string, reason: string, storage?: ReasonStorage): string[] {
+  const next = rememberReason(loadRecentReasons(login, storage), reason);
   try {
-    localStorage.setItem(RECENT_REASONS_KEY, JSON.stringify(next));
+    (storage ?? localStorage).setItem(recentReasonsKey(login), JSON.stringify(next));
   } catch {
     // storage unavailable: the reason is simply not remembered
   }
   return next;
+}
+
+/** Sign out: forget this person's saved reasons (and the older list that had no owner) on this device. */
+export function clearRecentReasons(login: string, storage?: ReasonStorage): void {
+  try {
+    const s = storage ?? localStorage;
+    s.removeItem(recentReasonsKey(login));
+    s.removeItem(RECENT_REASONS_KEY);
+  } catch {
+    // nothing to clear
+  }
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { makeWorld, CODEOWNERS_PATH, type World } from "./harness";
 import * as bulkRoute from "@/app/api/roles/bulk/route";
+import { applyBulkRoles } from "@/lib/roles";
 import * as rolesRoute from "@/app/api/roles/route";
 import * as requestsRoute from "@/app/api/roles/requests/route";
 
@@ -110,9 +111,30 @@ describe("bulk role import: one commit for many people", () => {
     const refused = await bulk("sa1", [row("new-head", "ai-ml", "vertical_head")]);
     expect(refused.json.results[0].role).toBe("skipped");
     expect(w.rolesOnMain().vertical_heads["ai-ml"]).toEqual(["h1"]);
-    const ok = await bulk("sa1", [row("new-head", "ai-ml", "vertical_head", { replaceHead: true })]);
+    const bare = await bulk("sa1", [row("new-head", "ai-ml", "vertical_head", { replaceHead: true })]);
+    expect(bare.json.results[0].role).toBe("skipped"); // the old bare flag no longer confirms anything
+    const ok = await bulk("sa1", [row("new-head", "ai-ml", "vertical_head", { replaces: { "ai-ml": "h1" } })]);
     expect(ok.json.results[0].role).toBe("applied");
     expect(w.rolesOnMain().vertical_heads["ai-ml"]).toEqual(["new-head"]);
+  });
+
+  it("a_replaced_head_becomes_a_deputy_of_that_vertical_and_is_not_dropped", async () => {
+    await bulk("sa1", [row("new-head", "ai-ml", "vertical_head", { replaces: { "ai-ml": "H1" } })]);
+    const roles = w.rolesOnMain();
+    expect(roles.deputies["ai-ml"]).toContain("h1");
+    expect(roles.vertical_heads["ai-ml"]).toEqual(["new-head"]);
+  });
+
+  it("a_replacement_is_refused_when_the_head_changed_since_the_preview", async () => {
+    const before = commits();
+    const r = await bulk("sa1", [row("new-head", "ai-ml", "vertical_head", { replaces: { "ai-ml": "someone-else" } })]);
+    expect(r.json.results[0]).toMatchObject({ role: "skipped" });
+    expect(r.json.results[0].message).toMatch(/Head changed since your preview/i);
+    expect(commits()).toBe(before);
+    expect(w.rolesOnMain().vertical_heads["ai-ml"]).toEqual(["h1"]);
+    // a confirmation for a vertical that has no Head any more is stale too
+    const none = await bulk("sa1", [row("new-head", "open-source", "vertical_head", { replaces: { "open-source": "h1" } })]);
+    expect(none.json.results[0].role).toBe("skipped");
   });
 
   it("a_vertical_head_can_only_add_deputies_and_members_in_their_own_vertical", async () => {
@@ -295,5 +317,116 @@ describe("bulk review of applications: one commit for all approvals", () => {
     const r = await decide("h1", [{ requestId: id, action: "reject", expectedRole: "member", expectedVertical: "ai-ml" }]);
     expect(r.json).toMatchObject({ rejectedCount: 1, committed: false });
     expect(commits()).toBe(before);
+  });
+});
+
+describe("bulk role import: duplicates, existing People entries and refusals", () => {
+  const peopleBulk = (login: string, rows: unknown[]) => bulk(login, rows, { includePeople: true });
+  const person = (name: string, role: string, extra: string[] = []) => ["---", `name: "${name}"`, `role: "${role}"`, `github: "${name.toLowerCase().split(" ")[0]}"`, ...extra, "---", ""].join("\n");
+  const seedPerson = (team: string, slug: string, text: string) => w.fake.push("main", { [`content/club/people/${team}/${slug}.md`]: text });
+
+  it("a_person_listed_twice_keeps_the_first_outcome_and_still_gets_their_people_entry", async () => {
+    const r = await peopleBulk("sa1", [row("asha", "ai-ml", "member", { name: "Asha K" }), row("asha", "ai-ml", "deputy", { name: "Asha K" })]);
+    const mine = r.json.results.filter((x: any) => x.login === "asha");
+    expect(mine.map((x: any) => x.role).sort()).toEqual(["applied", "skipped"]);
+    expect(mine.find((x: any) => x.role === "applied").people).toBe("requested");
+    expect(mine.find((x: any) => x.role === "skipped").message).toMatch(/Listed twice/);
+    expect(w.rolesOnMain().members["ai-ml"]).toContain("asha");
+    expect(w.rolesOnMain().deputies["ai-ml"] || []).not.toContain("asha");
+    const pr = w.fake.pull(r.json.peopleRequest.pullNumber);
+    expect(w.fake.changedFiles(pr.headRef).map((f) => f.filename)).toEqual(["content/club/people/ai-ml/asha.md"]);
+  });
+
+  it("an_existing_people_entry_keeps_its_other_fields_and_only_the_title_changes", async () => {
+    seedPerson("ai-ml", "asha", person("Asha Kumar", "Member", ['photo: "/uploads/sections/club/asha-own.png"', "order: 7"]));
+    const r = await peopleBulk("sa1", [row("asha", "ai-ml", "deputy", { name: "ASHA", designation: "Sub Lead" })]);
+    expect(r.status).toBe(200);
+    expect(r.json.results[0]).toMatchObject({ people: "requested", peopleMode: "update" });
+    const pr = w.fake.pull(r.json.peopleRequest.pullNumber);
+    const text = w.fake.readText(pr.headRef, "content/club/people/ai-ml/asha.md")!;
+    expect(text).toContain("Asha Kumar"); // the existing name stays
+    expect(text).toContain("/uploads/sections/club/asha-own.png"); // the existing photo stays
+    expect(text).toMatch(/order:\s*7/);
+    expect(text).toContain("Sub Lead");
+    expect(text).not.toContain("github.com/asha.png");
+  });
+
+  it("an_existing_entry_already_having_that_title_is_reported_not_requested", async () => {
+    seedPerson("ai-ml", "ben", person("Ben", "Member", ["order: 100"]));
+    const r = await peopleBulk("sa1", [row("ben", "ai-ml", "member")]);
+    expect(r.json.results[0]).toMatchObject({ people: "skipped" });
+    expect(r.json.results[0].peopleNote).toMatch(/Already on the People page/);
+    expect(r.json.peopleRequest).toBeNull();
+  });
+
+  it("an_existing_entry_edited_by_someone_else_meanwhile_makes_the_request_refuse", async () => {
+    const path = "content/club/people/ai-ml/chi.md";
+    seedPerson("ai-ml", "chi", person("Chi", "Member", ["order: 100"]));
+    let fired = false;
+    const off = w.fake.afterRequest((c) => {
+      if (!fired && c.method === "GET" && c.path.includes("/contents/") && decodeURIComponent(c.path).includes(path)) {
+        fired = true;
+        w.fake.push("main", { [path]: person("Chi Z", "Member", ["order: 5"]) });
+      }
+    });
+    const r = await peopleBulk("sa1", [row("chi", "ai-ml", "deputy", { name: "Chi", designation: "Sub Lead" })]);
+    off();
+    expect(fired).toBe(true);
+    expect(r.json.peopleRequest).toBeNull();
+    expect(r.json.peopleError).toMatch(/changed on the live site/i);
+    expect(w.fake.readText("main", path)).toContain("Chi Z");
+  });
+
+  it("a_refusal_is_a_403_only_when_the_permission_flag_says_so", async () => {
+    const mixed = applyBulkRoles(w.rolesOnMain(), "h1", [
+      { login: "chi", vertical: "full-stack", role: "member" },
+      { login: "sa2", vertical: "ai-ml", role: "member" },
+    ]);
+    expect(mixed.outcomes.map((o) => [o.result, o.denied === true])).toEqual([
+      ["skipped", true],
+      ["skipped", false], // "Already a Superadmin..." is not a permission refusal
+    ]);
+    const r = await bulk("h1", [row("sa2", "ai-ml", "member")]);
+    expect(r.status).toBe(200);
+  });
+});
+
+describe("approving an application never lowers someone's role", () => {
+  async function apply(login: string, vertical: string, role: string) {
+    const req = new NextRequest("http://localhost:3001/api/roles/requests", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${w.fake.tokenFor(login)}` },
+      body: JSON.stringify({ vertical, requestedRole: role, note: "hi" }),
+    });
+    const res = await requestsRoute.POST(req);
+    expect(res.status).toBe(200);
+    return String(((await res.json()) as any).request.id);
+  }
+  const decide = (login: string, decisions: unknown[]) => call(requestsRoute.PATCH as never, login, "PATCH", { decisions });
+  const approve = (id: string, role: string, vertical: string) => ({ requestId: id, action: "approve", expectedRole: role, expectedVertical: vertical });
+
+  it("a_member_application_from_someone_who_is_already_a_deputy_there_is_refused_in_a_batch_and_alone", async () => {
+    const id = await apply("asha", "ai-ml", "member");
+    await w.roles("sa1", { action: "assign", targetUsername: "asha", role: "deputy", vertical: "ai-ml" });
+    const before = commits();
+    const r = await decide("h1", [approve(id, "member", "ai-ml")]);
+    expect(r.json.results[0].ok).toBe(false);
+    expect(r.json.results[0].message).toMatch(/already has a higher role/i);
+    expect(commits()).toBe(before);
+    expect(w.rolesOnMain().deputies["ai-ml"]).toContain("asha");
+    const single = await call(requestsRoute.PATCH as never, "h1", "PATCH", { requestId: id, action: "approve", expectedRole: "member", expectedVertical: "ai-ml" });
+    expect(single.status).toBe(409);
+    expect(w.rolesOnMain().deputies["ai-ml"]).toContain("asha");
+  });
+
+  it("two_head_applications_for_one_vertical_in_one_batch_apply_only_the_first", async () => {
+    const a = await apply("asha", "open-source", "vertical_head");
+    const b = await apply("ben", "open-source", "vertical_head");
+    const r = await decide("sa1", [approve(a, "vertical_head", "open-source"), approve(b, "vertical_head", "open-source")]);
+    const by = Object.fromEntries(r.json.results.map((x: any) => [x.requestId, x]));
+    expect(by[a].ok).toBe(true);
+    expect(by[b].ok).toBe(false);
+    expect(by[b].message).toMatch(/Another Head was already approved/);
+    expect(w.rolesOnMain().vertical_heads["open-source"]).toEqual(["asha"]);
   });
 });

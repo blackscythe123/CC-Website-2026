@@ -8,6 +8,7 @@ import { Avatar, ConfirmDialog, Menu } from "@/components/ui";
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
 import { clearLocalDraftOnSignOut, hasUnsyncedWork } from "@/lib/draftStorage";
 import { clearUserTrays } from "@/components/sections/tray";
+import { clearRecentReasons } from "@/components/reviews/changeReasons";
 import type { UserProfile } from "@/lib/hooks/useStudioSession";
 import type { InboxItem } from "@/lib/hooks/useReviewQueue";
 import type { UserRoleInfo } from "@/lib/roles";
@@ -64,6 +65,7 @@ export default function AccountMenu({
     } catch {
       // ignore
     }
+    clearRecentReasons(user.login);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {

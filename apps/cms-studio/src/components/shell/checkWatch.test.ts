@@ -49,3 +49,20 @@ describe("site checks watcher decisions", () => {
     expect(chip).toContain("visibilitychange");
   });
 });
+
+describe("a 401 stops the polling", () => {
+  it("a_signed_out_answer_stops_timer_reads_until_the_tab_is_focused_again", async () => {
+    const { isSignedOutStatus, shouldTick } = await import("./checkWatch");
+    expect(isSignedOutStatus(401)).toBe(true);
+    expect(isSignedOutStatus(502)).toBe(false);
+    expect(shouldTick("visible", false)).toBe(true);
+    expect(shouldTick("visible", true)).toBe(false);
+    expect(shouldTick("hidden", false)).toBe(false);
+  });
+  it("the_chip_marks_itself_signed_out_on_a_401_and_only_the_timer_honours_it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/components/shell/ChecksChip.tsx", "utf8");
+    expect(src).toContain("isSignedOutStatus(res.status)");
+    expect(src).toContain("shouldTick(document.visibilityState, signedOut.current)");
+  });
+});

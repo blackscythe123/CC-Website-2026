@@ -445,6 +445,7 @@ export default function ReviewsPage() {
       <RequestChangesDialog
         pr={changesFor}
         bulkCount={bulkChangesOpen ? selectedPrs.length : 0}
+        login={login}
         submitting={sendingChanges || bulkBusy === "reject"}
         onCancel={() => (bulkChangesOpen ? setBulkChangesOpen(false) : setChangesFor(null))}
         onSubmit={(reason) => (bulkChangesOpen ? void sendBulk("reject", reason) : void sendChanges(reason))}

@@ -47,6 +47,8 @@ interface BulkResult {
   message: string;
   invite?: keyof typeof INVITE_WORDS;
   people?: keyof typeof PEOPLE_RESULT;
+  peopleMode?: "new" | "update";
+  peopleNote?: string;
 }
 interface BulkResponse {
   committed: boolean;
@@ -133,7 +135,8 @@ export default function BulkAddPanel({
           team: rows[i].team,
           designation: rows[i].designation,
           role: rows[i].role,
-          replaceHead: previews[i].status === "replace_head",
+          // The Head the preview showed; the server refuses the row if the live Head is someone else by now.
+          ...(previews[i].status === "replace_head" && rows[i].vertical && previews[i].replaces?.[0] ? { replaces: { [rows[i].vertical as string]: previews[i].replaces![0] } } : {}),
         })),
       };
       const res = await fetch("/api/roles/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -186,7 +189,10 @@ export default function BulkAddPanel({
                     <div className="mt-1 text-xs text-muted">{r.message}</div>
                   </td>
                   <td className="px-3 py-2">{r.invite ? <Badge tone={r.invite === "failed" ? "danger" : r.invite === "invited" ? "success" : "neutral"}>{INVITE_WORDS[r.invite]}</Badge> : <span className="text-muted">None</span>}</td>
-                  <td className="px-3 py-2">{r.people ? PEOPLE_RESULT[r.people] : ""}</td>
+                  <td className="px-3 py-2">
+                    {r.people ? (r.people === "requested" && r.peopleMode === "update" ? "Existing entry: title update requested" : PEOPLE_RESULT[r.people]) : ""}
+                    {r.peopleNote ? <div className="mt-1 text-xs text-muted">{r.peopleNote}</div> : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -218,7 +224,7 @@ export default function BulkAddPanel({
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-0.5" checked={includePeople} onChange={(e) => setIncludePeople(e.target.checked)} />
           <span>
-            Also add them to the public People page (name, title and GitHub photo). This is sent as one request in Sections for you to publish.
+            Also add them to the public People page (name, title and GitHub photo). This is sent as one request in Sections for you to publish. If someone already has an entry, only their title is updated (bio and photo stay).
           </span>
         </label>
       </Card>
@@ -302,7 +308,7 @@ export default function BulkAddPanel({
           <p>
             {willChangeRoles} role {willChangeRoles === 1 ? "change is" : "changes are"} saved to the club’s records in one go, and each new person gets an invite to the repository.
             {includePeople ? " Their People page entries are sent as one request for you to publish." : ""}
-            {chosen.some((i) => previews[i].status === "replace_head") ? " Some rows replace the current Head of a vertical." : ""}
+            {chosen.some((i) => previews[i].status === "replace_head") ? " Some rows replace the current Head of a vertical; the old Head becomes a Deputy there." : ""}
           </p>
         }
       />

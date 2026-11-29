@@ -20,6 +20,16 @@ export function chipText(n: number): string {
   return `${n} ${n === 1 ? "request" : "requests"} waiting for site checks`;
 }
 
+/** The checks endpoint says "sign in again": stop polling until the next focus (or sign-in). */
+export function isSignedOutStatus(status: number): boolean {
+  return status === 401;
+}
+
+/** Whether a timer tick may read: the tab is visible and the last read wasn't "signed out". */
+export function shouldTick(visibility: string, signedOut: boolean): boolean {
+  return shouldPoll(visibility) && !signedOut;
+}
+
 /** Poll only while the tab is visible. */
 export function shouldPoll(visibility: string): boolean {
   return visibility === "visible";

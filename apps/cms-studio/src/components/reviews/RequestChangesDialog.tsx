@@ -8,6 +8,7 @@ import { REASON_TEMPLATES, applyReasonText, loadRecentReasons, saveRecentReason 
 export default function RequestChangesDialog({
   pr,
   bulkCount = 0,
+  login,
   submitting,
   onCancel,
   onSubmit,
@@ -16,6 +17,8 @@ export default function RequestChangesDialog({
   pr: ReviewPr | null;
   /** More than 0 = one shared reason is sent to this many selected requests. */
   bulkCount?: number;
+  /** Whose saved reasons to show and keep. */
+  login: string;
   submitting: boolean;
   onCancel: () => void;
   onSubmit: (reason: string) => void;
@@ -25,12 +28,12 @@ export default function RequestChangesDialog({
   const open = Boolean(pr) || bulkCount > 0;
   useEffect(() => {
     setReason("");
-    if (open) setRecent(loadRecentReasons());
-  }, [pr?.number, bulkCount, open]);
+    if (open) setRecent(loadRecentReasons(login));
+  }, [pr?.number, bulkCount, open, login]);
 
   const send = () => {
     const clean = reason.trim();
-    saveRecentReason(clean);
+    saveRecentReason(login, clean);
     onSubmit(clean);
   };
 

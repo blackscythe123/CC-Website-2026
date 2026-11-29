@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Hourglass } from "lucide-react";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
-import { POLL_MS, chipHref, chipText, newlyReady, readyMessage, shouldPoll, shouldRefetchOnFocus, snapshot, waitingItems, type WatchItem } from "./checkWatch";
+import { POLL_MS, chipHref, chipText, isSignedOutStatus, newlyReady, readyMessage, shouldPoll, shouldRefetchOnFocus, shouldTick, snapshot, waitingItems, type WatchItem } from "./checkWatch";
 
 /**
  * A small chip "N requests waiting for site checks" and a toast when one turns ready to publish.
@@ -17,12 +17,22 @@ export default function ChecksChip() {
   const previous = useRef<Map<string, WatchItem["ci"]> | null>(null);
   const lastAt = useRef<number | null>(null);
   const inFlight = useRef(false);
+  /** The server said 401: no more timer reads until the tab is focused again (or the person signs in). */
+  const signedOut = useRef(false);
 
   const read = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     try {
-      const { ok, data } = await readApiJson(await fetch("/api/posts/checks"));
+      const res = await fetch("/api/posts/checks");
+      if (isSignedOutStatus(res.status)) {
+        signedOut.current = true;
+        previous.current = null;
+        setItems([]);
+        return;
+      }
+      signedOut.current = false;
+      const { ok, data } = await readApiJson(res);
       if (!ok || !Array.isArray(data.items)) return;
       const next = data.items as WatchItem[];
       lastAt.current = Date.now();
@@ -46,12 +56,13 @@ export default function ChecksChip() {
     const start = () => {
       stop();
       timer = setInterval(() => {
-        if (shouldPoll(document.visibilityState)) void read();
+        if (shouldTick(document.visibilityState, signedOut.current)) void read();
       }, POLL_MS);
     };
     const onVisible = () => {
       if (!shouldPoll(document.visibilityState)) return stop();
-      if (shouldRefetchOnFocus(lastAt.current, Date.now())) void read();
+      // Coming back to the tab is the chance to find out whether the person has signed in again.
+      if (signedOut.current || shouldRefetchOnFocus(lastAt.current, Date.now())) void read();
       start();
     };
     if (shouldPoll(document.visibilityState)) {

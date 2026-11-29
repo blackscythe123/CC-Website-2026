@@ -10,6 +10,7 @@ import {
   getUserRoleInfo,
   canApproveRoleRequest,
   assignRole,
+  higherRoleHeldMessage,
   RoleRequest,
   ALL_VERTICAL_SLUGS,
 } from "@/lib/roles";
@@ -502,6 +503,11 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    if (action === "approve") {
+      const lowers = higherRoleHeldMessage(roles, targetReq.username, effectiveRole, targetReq.vertical);
+      if (lowers) return NextResponse.json({ error: lowers }, { status: 409 });
+    }
+
     let inviteDispatched = false;
     if (action === "approve") {
       roles = assignRole(roles, targetReq.username, effectiveRole, targetReq.vertical);
@@ -663,6 +669,7 @@ async function reviewMany(p: { token: string; userData: { login: string; name?: 
   const rejected: { requestId: string; req: RoleRequest; issueNumber: number }[] = [];
   let legacyRejectChanged = false;
   const seenIds = new Set<string>();
+  const headApprovedFor = new Set<string>();
 
   for (const d of decisions) {
     const id = typeof d?.requestId === "string" || typeof d?.requestId === "number" ? String(d.requestId) : "";
@@ -740,6 +747,18 @@ async function reviewMany(p: { token: string; userData: { login: string; name?: 
     if (roles.superadmins.some((u) => u.toLowerCase() === target.username.toLowerCase())) {
       fail("Already a Superadmin, who covers every vertical.");
       continue;
+    }
+    const lowers = higherRoleHeldMessage(roles, target.username, effective, target.vertical);
+    if (lowers) {
+      fail(lowers);
+      continue;
+    }
+    if (effective === "vertical_head") {
+      if (headApprovedFor.has(target.vertical)) {
+        fail(`Another Head was already approved for ${target.vertical} in this batch. Only the first is applied; review this one on its own.`);
+        continue;
+      }
+      headApprovedFor.add(target.vertical);
     }
     roles = assignRole(roles, target.username, effective, target.vertical);
     if (roles.pending_requests) roles.pending_requests = roles.pending_requests.filter((r) => r.id !== target.id);

@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { makeWorld, type World } from "./harness";
 import { runBulkReview, summarizeBulk, type BulkAction, type BulkResult } from "@/components/reviews/reviewBulk";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
+import { checksCache } from "@/lib/checksCache";
 import * as checksRoute from "@/app/api/posts/checks/route";
 
 // Bulk review = the page sends the normal review request once per selected request. These tests drive the
@@ -138,6 +139,7 @@ describe("bulk request changes", () => {
 
 describe("the site checks watcher endpoint", () => {
   const get = async (login: string) => {
+    checksCache.clear(); // each read here must see GitHub as it is now (the cache itself is tested in checksWatch.test.ts)
     const req = new NextRequest("http://localhost:3001/api/posts/checks", { headers: { authorization: `Bearer ${w.fake.tokenFor(login)}` } });
     const res = await checksRoute.GET(req);
     return { status: res.status, json: (await res.json()) as any };

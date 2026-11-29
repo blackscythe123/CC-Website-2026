@@ -7,6 +7,7 @@ import {
   entriesToCsv,
   mergeScores,
   moveEntry,
+  splitRecords,
   parseScoreLines,
   sortEntries,
   splitCsv,
@@ -146,5 +147,46 @@ describe("sorting and moving rows", () => {
     expect(moveEntry([1, 2, 3], 0, 99)).toEqual([2, 3, 1]);
     expect(moveEntry([1, 2, 3], 1, 1)).toEqual([1, 2, 3]);
     expect(moveEntry([1, 2, 3], 9, 0)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("csv safety and round trips", () => {
+  it("a_cell_that_starts_like_a_formula_is_exported_with_a_leading_quote_and_read_back_unchanged", () => {
+    expect(csvCell("=HYPERLINK(\"x\")")).toBe('"\'=HYPERLINK(""x"")"');
+    for (const bad of ["=1+1", "+1", "-1+2", "@SUM(A1)", "\tcmd"]) expect(csvCell(bad).startsWith("'") || csvCell(bad).startsWith("\"'")).toBe(true);
+    const csv = entriesToCsv([e("=cmd|' /C calc'!A0", "-5", "jane", "@evil")]);
+    const line = csv.trim().split("\n")[1];
+    expect(line.startsWith("'=")).toBe(true);
+    expect(line).toContain(",-5,"); // a plain number stays a number
+    expect(splitCsv(line)).toEqual(["=cmd|' /C calc'!A0", "-5", "jane", "@evil"]);
+  });
+  it("a_quoted_multi_line_note_round_trips_through_export_and_import", () => {
+    const entries = [e("Asha", "10", "asha", "line one\nline two"), e("Ravi", "5")];
+    const r = parseScoreLines(entriesToCsv(entries));
+    expect(r.bad).toEqual([]);
+    expect(r.rows.map((x) => x.name)).toEqual(["Asha", "Ravi"]);
+    expect(r.rows[0].note).toBe("line one\nline two");
+    expect(splitRecords('a,"x\ny"\r\nb,2\n\n').map((x) => x.line)).toEqual([1, 3]);
+  });
+  it("a_first_line_that_looks_like_data_but_has_a_bad_score_is_reported_not_taken_for_a_header", () => {
+    const r = parseScoreLines("Asha,twelve\nRavi,5");
+    expect(r.rows.map((x) => x.name)).toEqual(["Ravi"]);
+    expect(r.bad).toEqual([expect.objectContaining({ line: 1, reason: "the score isn't a number" })]);
+    expect(parseScoreLines("Name,Points\nRavi,5").bad).toEqual([]);
+  });
+});
+
+describe("mergeScores github and notes", () => {
+  it("a_github_login_that_matches_nobody_adds_a_new_entry_and_never_takes_over_another_persons_login", () => {
+    const base = [e("Asha", "10", "asha-dev", "", "asha")];
+    const { entries } = mergeScores(base, parseScoreLines("Asha,50,someone-else").rows);
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({ github: "asha-dev", scoreText: "10" });
+    expect(entries[1]).toMatchObject({ name: "Asha", github: "someone-else", scoreText: "50" });
+  });
+  it("an_empty_note_column_clears_the_note_but_a_missing_column_keeps_it", () => {
+    const base = [e("Asha", "1", "", "old note")];
+    expect(mergeScores(base, parseScoreLines("Asha,2,,").rows).entries[0].note).toBe("");
+    expect(mergeScores(base, parseScoreLines("Asha,2").rows).entries[0].note).toBe("old note");
   });
 });

@@ -2318,6 +2318,14 @@ export async function ciProblem(octokit: Octokit, sha: string, opts: { requireSu
   return null;
 }
 
+export type OpenPull = Awaited<ReturnType<ReturnType<typeof getOctokit>["pulls"]["list"]>>["data"][number];
+
+/** Every open pull request against main: ONE paginated list that the article, track and section watchers share. */
+export async function listOpenPulls(token: string): Promise<OpenPull[]> {
+  const octokit = getOctokit(token);
+  return octokit.paginate(octokit.pulls.list, { owner: REPO_OWNER, repo: REPO_NAME, state: "open", base: MAIN_BRANCH, per_page: 100 });
+}
+
 /** An open article or learning-track request and the state of its site checks (counts-only watcher). */
 export interface CheckWatchEntry {
   pullNumber: number;
@@ -2333,9 +2341,15 @@ export interface CheckWatchEntry {
  * each with the state of the required site check on its current version. One list call plus one check read
  * per request; nothing is written.
  */
-export async function listCheckWatchEntries(token: string, login: string, canPublish: (vertical: string) => boolean): Promise<CheckWatchEntry[]> {
+export async function listCheckWatchEntries(
+  token: string,
+  login: string,
+  canPublish: (vertical: string) => boolean,
+  /** The open pull requests, when the caller already read them (so one list call serves every watcher). */
+  openPulls?: OpenPull[]
+): Promise<CheckWatchEntry[]> {
   const octokit = getOctokit(token);
-  const pulls = await octokit.paginate(octokit.pulls.list, { owner: REPO_OWNER, repo: REPO_NAME, state: "open", base: MAIN_BRANCH, per_page: 100 });
+  const pulls = openPulls ?? (await listOpenPulls(token));
   const wanted: { pr: (typeof pulls)[number]; kind: "article" | "track"; vertical: string; mine: boolean }[] = [];
   for (const pr of pulls) {
     const m = /^(draft|track)\/([a-z0-9-]+)\//.exec(pr.head.ref);

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
 import { bulkEligible, outcomeFor, runBulkReview, summarizeBulk } from "./reviewBulk";
 import { DEFAULT_FILTERS, filterOptions, filterReviews, hasActiveFilters, reviewKind } from "./reviewFilters";
-import { MAX_RECENT_REASONS, REASON_TEMPLATES, applyReasonText, parseRecent, rememberReason } from "./changeReasons";
+import { MAX_RECENT_REASONS, REASON_TEMPLATES, applyReasonText, clearRecentReasons, loadRecentReasons, parseRecent, recentReasonsKey, rememberReason, saveRecentReason } from "./changeReasons";
 import { cardActions } from "./ReviewCard";
 
 const pr = (number: number, o: Partial<ReviewPr> = {}): ReviewPr => ({
@@ -121,5 +121,32 @@ describe("review card on phones", () => {
     const phoneBlock = src.slice(src.indexOf('className="mt-4 flex flex-col gap-2 sm:hidden"'), src.indexOf('className="mt-4 hidden'));
     expect(phoneBlock).toContain("onRequestChanges");
     expect(phoneBlock).toContain("onApprove");
+  });
+});
+
+describe("saved change reasons belong to one person", () => {
+  const memory = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), keys: () => [...m.keys()] };
+  };
+  it("saved_reasons_are_kept_per_login_so_the_next_reviewer_on_a_shared_browser_does_not_see_them", () => {
+    const s = memory();
+    saveRecentReason("Alice", "Too long.", s);
+    expect(loadRecentReasons("alice", s)).toEqual(["Too long."]);
+    expect(loadRecentReasons("bob", s)).toEqual([]);
+    expect(recentReasonsKey("Alice")).toBe(recentReasonsKey("alice"));
+  });
+  it("signing_out_clears_that_persons_saved_reasons_and_the_old_unowned_list", () => {
+    const s = memory();
+    saveRecentReason("alice", "One.", s);
+    saveRecentReason("bob", "Two.", s);
+    s.setItem("cms-recent-change-reasons", JSON.stringify(["legacy"]));
+    clearRecentReasons("alice", s);
+    expect(loadRecentReasons("alice", s)).toEqual([]);
+    expect(s.getItem("cms-recent-change-reasons")).toBeNull();
+    expect(loadRecentReasons("bob", s)).toEqual(["Two."]);
+  });
+  it("the_sign_out_path_clears_the_saved_reasons", () => {
+    expect(readFileSync("src/components/shell/AccountMenu.tsx", "utf8")).toContain("clearRecentReasons(user.login)");
   });
 });

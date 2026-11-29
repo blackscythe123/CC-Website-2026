@@ -167,6 +167,14 @@ describe("duplicate", () => {
 });
 
 describe("track csv", () => {
+  it("a_description_that_looks_like_a_formula_is_exported_with_a_quote_and_imported_without_it", () => {
+    const e = track();
+    e.topics[0].items[0].description = "=HYPERLINK(1)";
+    const csv = trackToCsv(e);
+    expect(csv).toContain(",'=HYPERLINK(1)");
+    const r = importTrackCsv({ title: "T", summary: "", topics: [] }, csv);
+    expect(r.edit.topics[0].items[0].description).toBe("=HYPERLINK(1)");
+  });
   it("exports_every_resource_with_its_topic_and_subtopic_and_imports_back_into_an_empty_track", () => {
     const e = track();
     e.topics[0].items[0].description = 'Line one,\n"two"';

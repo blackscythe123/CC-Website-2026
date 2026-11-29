@@ -45,3 +45,9 @@
 .royal-hall .royal-cornice>i:nth-child(2){background:linear-gradient(#b27b52 0 8%,#e5b58a 10% 17%,#303430 20%,#1d2521 75%,#343a34 82%,#cf9c70 86%,#95623f);box-shadow:inset 0 2px #e4b48a,inset 0 -2px #93603f}
 .royal-hall .royal-base i:nth-child(2){background:linear-gradient(#b07b55 0 12%,#303731 15%,#202923 75%,#394038 84%,#b68057 88%);box-shadow:inset 0 0 0 3px #b27d56,inset 0 0 0 5px #202923}
 @media(max-width:700px){.royal-hall .royal-award-slot:before{border-radius:4px 4px 0 0}.royal-hall .royal-base i:nth-child(2){box-shadow:inset 0 0 0 2px #b27d56,inset 0 0 0 3px #202923}}
+
+/* Restrained static reflections, kept on the black metal rather than the photos. */
+.royal-hall .royal-award-slot:before{background:linear-gradient(118deg,transparent 14%,#fff1d51a 23%,#fff6e82b 24%,#fff1d507 33%,transparent 46%),linear-gradient(165deg,#444742,#202623 53%,#141c19 80%,#303a33);box-shadow:inset 0 1px 0 #ffe1b866,inset 0 0 0 3px #1b201f,inset 4px 5px 8px #0006,1px 1px 0 #e1b28b}
+.royal-hall .royal-pilaster>span{background-image:linear-gradient(90deg,transparent 15%,#fff3de08 24%,#fff8e452 31%,#fff4da0d 39%,transparent 52%),linear-gradient(90deg,#7f553b 0%,#d4a177 9%,#252a28 14%,#414440 26%,#232826 47%,#343a36 70%,#181f1c 85%,#c59369 92%,#875a3d 100%);background-size:100% 100%;box-shadow:inset 3px 0 4px #e8ba8d66,inset -3px 0 4px #0f171a66}
+.royal-hall .royal-cornice>i:nth-child(2){background-image:linear-gradient(110deg,transparent 20%,#fff1da22 33%,#fff7df09 47%,transparent 62%),linear-gradient(#b27b52 0 8%,#e5b58a 10% 17%,#444b40 20%,#1d2521 75%,#343a34 82%,#cf9c70 86%,#95623f)}
+.royal-hall .royal-base i:nth-child(2){background-image:linear-gradient(115deg,transparent 17%,#fff5df20 31%,#ffefd509 42%,transparent 60%),linear-gradient(#b07b55 0 12%,#3e493e 15%,#202923 75%,#394038 84%,#b68057 88%)}

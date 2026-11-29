@@ -97,6 +97,7 @@ export default function EventsBooks({events:allEvents,heading="EVENTS",designPre
 
  <div className="decor-illustration decor-globe"><Globe2/><span>ideas without<br/>borders</span></div>
  <div className="decor-illustration decor-laptop"><Laptop2/><span>build something<br/>worth sharing ↗</span></div>
+ {upcomingLimit&&<div className="upcoming-doodles" aria-hidden="true"><span className="event-doodle event-doodle-idea"><Lightbulb/></span><span className="event-doodle event-doodle-spark"><Sparkles/></span><span className="event-doodle event-doodle-code"><Code2/><small>make it happen_</small></span><span className="event-doodle event-doodle-pencil"><PencilRuler/></span><svg className="event-doodle event-doodle-loop" viewBox="0 0 110 45" fill="none"><path d="M5 28C25 0 60 5 54 24S23 32 43 20s42-9 61 6m-10-13 11 14-17-1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></div>}
  
  
 

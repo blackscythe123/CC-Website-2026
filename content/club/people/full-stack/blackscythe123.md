@@ -1,6 +1,6 @@
 ---
 name: "Simiyon Vinscent Samuel L"
-role: "Deputy Head"
+role: "Sub Head"
 github: "blackscythe123"
 photo: "/images/team-2026/team-bf1674bceb0c.webp"
 order: 1

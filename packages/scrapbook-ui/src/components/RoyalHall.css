@@ -54,12 +54,16 @@
 
 /* Velvet theatre drapes: pleats and gold fringe are drawn, never image assets. */
 .royal-curtains{position:absolute;inset:48px calc(var(--pillar-width) + 12px) 48px;z-index:3;pointer-events:none;overflow:hidden;filter:drop-shadow(0 5px 5px #28101755)}
-.royal-curtain{position:absolute;top:0;bottom:0;width:50.7%;box-sizing:border-box;background:linear-gradient(110deg,#f09a9f15,transparent 30%,#16040d55),repeating-linear-gradient(90deg,#360b1b 0%,#65152e 3%,#8e2c46 5%,#68182f 7%,#350a1a 10%);border-bottom:4px solid #c59a52;box-shadow:inset 0 8px 12px #20050eb3,inset -5px 0 7px #24091366,0 3px 5px #16050d66;transform:scaleX(calc(1 - var(--curtain-open,1)*.94));will-change:transform}
+.royal-curtain{position:absolute;top:0;bottom:0;width:50.7%;box-sizing:border-box;background:linear-gradient(110deg,#f09a9f15,transparent 30%,#16040d55),repeating-linear-gradient(90deg,#360b1b 0%,#65152e 3%,#8e2c46 5%,#68182f 7%,#350a1a 10%);border-bottom:4px solid #c59a52;box-shadow:inset 0 8px 12px #20050eb3,inset -5px 0 7px #24091366,0 3px 5px #16050d66;transform:scaleX(calc(1 - var(--curtain-open,1)));will-change:transform}
 .royal-curtain:after{content:'';position:absolute;bottom:0;left:0;right:0;height:8px;background:repeating-linear-gradient(90deg,#e6be78 0 1px,#8e632e 1px 3px,transparent 3px 5px);border-top:1px solid #f2cf8a}
 .royal-curtain-left{left:0;transform-origin:left top;border-radius:0 0 8px 2px}.royal-curtain-right{right:0;transform-origin:right top;border-radius:0 0 2px 8px}
 .royal-valance{position:absolute;left:0;right:0;top:0;height:33px;display:flex;filter:drop-shadow(0 4px 2px #25070d44)}
 .royal-valance span{flex:1;margin-inline:-1px;border-radius:0 0 50% 50%;border-bottom:3px solid #c59a52;background:linear-gradient(90deg,#350b1a,#84263f 32%,#5c142a 70%,#2f0816);box-shadow:inset 0 5px 6px #22061177}
 .royal-curtain-rod{position:absolute;top:0;left:0;right:0;height:4px;background:var(--royal-gold);box-shadow:0 2px 3px #2a0b1455}
-.royal-window:focus-within~.royal-curtains .royal-curtain{transform:scaleX(.06)}
+.royal-window:focus-within~.royal-curtains .royal-curtain{transform:scaleX(0)}
 @media(max-width:700px){.royal-curtains{inset:40px 30px 34px}.royal-valance{height:23px}.royal-valance span{border-bottom-width:2px}}
 @media(prefers-reduced-motion:reduce){.royal-curtains{display:none}}
+
+/* Lift the valance clear of the crests as the side drapes open. */
+.royal-valance{transform:translateY(calc(var(--curtain-open,1)*-105%));will-change:transform}
+.royal-window:focus-within~.royal-curtains .royal-valance{transform:translateY(-105%)}

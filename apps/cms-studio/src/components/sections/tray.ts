@@ -94,6 +94,7 @@ export const stagedFor = (tray: Tray, team: string | undefined, slug: string): S
 
 /** "Save 3 changes as one request" (the button text). */
 export function saveLabel(n: number): string {
+  if (n === 0) return "Nothing to save yet";
   return n === 1 ? "Save 1 change as one request" : `Save ${n} changes as one request`;
 }
 

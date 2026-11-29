@@ -78,6 +78,7 @@ describe("labels", () => {
     expect(changeLabel(stageRemove([], { slug: "x", title: "X" }, true)[0], "project")).toBe("Remove project “X”");
     expect(saveLabel(1)).toBe("Save 1 change as one request");
     expect(saveLabel(3)).toBe("Save 3 changes as one request");
+    expect(saveLabel(0)).toBe("Nothing to save yet");
     expect(traySummary([...save("a", false), ...save("b", true), ...stageRemove([], { slug: "c", title: "c" }, true)])).toBe("1 added, 1 edited, 1 removed");
   });
 });

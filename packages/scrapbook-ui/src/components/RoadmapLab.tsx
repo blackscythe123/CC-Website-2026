@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import '../../styles/roadmap.css';
-import {decideRoadmapView,roadmapPixelRatio,roadmapShadows,type RoadmapRender} from '../roadmap-device';
+import {decideRoadmapView,roadmapPixelRatio,roadmapShadows,ROADMAP_VIEW_BEFORE_MEASURE,type RoadmapRender} from '../roadmap-device';
 type Mode='road'|'sea'|'rail';
 const concepts={road:{name:'Paper Highway',tag:'01 / THE ROAD TRIP',intro:'Take the scenic route.',description:'A little car. A winding road. A world of things to learn.',vehicle:'car',topics:['The starting line','Build your foundations','Think in patterns','Connect the dots','Make something yours'],accent:'#be6b82'},sea:{name:'Learning Archipelago',tag:'02 / THE ISLAND VOYAGE',intro:'Follow your curiosity.',description:'Catch the wind, cross the water, and discover your next island.',vehicle:'boat',topics:['Leave the harbour','The island of first principles','Explore new currents','Navigate complexity','Your own horizon'],accent:'#3f827c'},rail:{name:'Desk Railway',tag:'03 / THE STUDY EXPRESS',intro:'Ideas have places to go.',description:'An expedition through a world built from the things on your desk.',vehicle:'train',topics:['All aboard','The foundations station','A bridge between ideas','The problem-solving district','The makers terminal'],accent:'#8877a0'}};
 const notes=['Start with a question. Discover the concepts that make the rest possible.','Build a strong base through small exercises, clear explanations, and a little experimentation.','See familiar ideas from a different angle. Put what you know into practice.','Combine your skills. Explore the connections between different topics.','Bring the journey together in a project you can explain, share, and be proud of.'];
@@ -88,9 +88,8 @@ function buildWorld(canvas:HTMLCanvasElement,mode:Mode,target:React.MutableRefOb
 
 /** The plain, accessible version of the roadmap: the same stops as a list. Used when 3D would be slow, unwanted or impossible. */
 function RoadmapList({vertical,roadmap}:{vertical?:string;roadmap?:RoadmapData|null}){
- const stops=roadmap?roadmap.stops:concepts.road.topics.map((title,i)=>({title,summary:notes[i],practice:'',prerequisites:''}));
- const name=roadmap?.name||concepts.road.name;
- return <section className="roadmap-plain" aria-label={(vertical?vertical+' ':'')+'roadmap'}><h2>{name}</h2><ol>{stops.map((s,i)=><li key={s.title}><h3><span aria-hidden="true">{String(i+1).padStart(2,'0')}</span> {s.title}</h3><p>{s.summary}</p>{s.prerequisites&&<p><strong>Before you begin:</strong> {s.prerequisites}</p>}{s.practice&&<p><strong>Try it yourself:</strong> {s.practice}</p>}</li>)}</ol></section>;
+ if(!roadmap||!roadmap.stops.length)return null;   // no roadmap.json means the section is off; never show sample stops
+ return <section className="roadmap-plain" aria-label={(vertical?vertical+' ':'')+'roadmap'}><h2>{roadmap.name}</h2><ol>{roadmap.stops.map((s,i)=><li key={`${i}-${s.title}`}><h3><span aria-hidden="true">{String(i+1).padStart(2,'0')}</span> {s.title}</h3><p>{s.summary}</p>{s.prerequisites&&<p><strong>Before you begin:</strong> {s.prerequisites}</p>}{s.practice&&<p><strong>Try it yourself:</strong> {s.practice}</p>}</li>)}</ol></section>;
 }
 function measureDevice():RoadmapRender{
  let webgl=false;try{const c=document.createElement('canvas');webgl=!!(c.getContext('webgl2')||c.getContext('webgl'))}catch{}
@@ -100,9 +99,11 @@ function measureDevice():RoadmapRender{
 /** Mounts the 3D scene only once it is near the viewport, and only on devices that can run it; everyone else gets the list. */
 export default function RoadmapLab(props:{vertical?:string;roadmap?:RoadmapData|null;command?:string}={}){
  const [decision,setDecision]=useState<RoadmapRender|null>(null),[near,setNear]=useState(false),gate=useRef<HTMLDivElement>(null);
+ const view=decision?decision.view:ROADMAP_VIEW_BEFORE_MEASURE;
  useEffect(()=>{setDecision(measureDevice())},[]);
  useEffect(()=>{const node=gate.current;if(!node||decision?.view!=='3d')return;if(typeof IntersectionObserver==='undefined'){setNear(true);return}const io=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setNear(true);io.disconnect()}},{rootMargin:'300px 0px'});io.observe(node);return()=>io.disconnect()},[decision]);
- if(decision?.view==='list')return <RoadmapList vertical={props.vertical} roadmap={props.roadmap}/>;
+ if(!props.roadmap)return null;
+ if(view==='list')return <RoadmapList vertical={props.vertical} roadmap={props.roadmap}/>;
  if(decision?.view==='3d'&&near)return <RoadmapWorld {...props}/>;
  return <div ref={gate} className="roadmap-gate" style={{minHeight:'100vh'}} aria-busy="true"/>;
 }

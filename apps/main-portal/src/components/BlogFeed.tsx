@@ -1,18 +1,22 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { allTags, blogFilterQuery, filterPosts, parseBlogFilter, type PostRef } from "@coding-club/scrapbook-ui/article";
+import { allTags, blogFilterQuery, filterPosts, parseBlogFilter, syncFilterFromUrl, type BlogFilter, type PostRef } from "@coding-club/scrapbook-ui/article";
 
 export type FeedPost = PostRef & { author: string; summary: string };
 
-/** The /blog list with a search box and tag chips. The filter lives in the address (?q=, ?tag=) so it can be shared. */
-export default function BlogFeed({ posts }: { posts: FeedPost[] }) {
-  const params = useSearchParams();
-  const initial = useMemo(() => parseBlogFilter(params), [params]);
-  const [q, setQ] = useState(initial.q);
-  const [tag, setTag] = useState(initial.tag);
-  useEffect(() => { setQ(initial.q); setTag(initial.tag); }, [initial]);
+/** The /blog list with a search box and tag chips. The filter lives in the address (?q=, ?tag=) so it can be shared.
+ *  `urlFilter` is the address as the server or router sees it; the typed text is never overwritten by our own address updates. */
+export function BlogFeedView({ posts, urlFilter }: { posts: FeedPost[]; urlFilter: BlogFilter }) {
+  const [q, setQ] = useState(urlFilter.q);
+  const [tag, setTag] = useState(urlFilter.tag);
+  const latest = useRef({ q, tag });
+  latest.current = { q, tag };
+  useEffect(() => {
+    const next = syncFilterFromUrl(urlFilter, latest.current);
+    if (next) { setQ(next.q); setTag(next.tag); }
+  }, [urlFilter.q, urlFilter.tag]); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (next: { q: string; tag: string }) => {
     setQ(next.q); setTag(next.tag);
     window.history.replaceState(null, "", `${window.location.pathname}${blogFilterQuery(next)}`);
@@ -86,4 +90,11 @@ export default function BlogFeed({ posts }: { posts: FeedPost[] }) {
       </div>
     </section>
   );
+}
+
+/** Reads the address and hands it to the view. Shown inside Suspense; the fallback is the same view unfiltered, so the HTML lists every post. */
+export default function BlogFeed({ posts }: { posts: FeedPost[] }) {
+  const params = useSearchParams();
+  const urlFilter = useMemo(() => parseBlogFilter(params), [params]);
+  return <BlogFeedView posts={posts} urlFilter={urlFilter} />;
 }

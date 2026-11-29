@@ -5,7 +5,7 @@ import {gsap} from 'gsap';
 import usePageScrub from './usePageScrub';
 import {ArrowRight,ArrowUpRight,CalendarDays,ChevronLeft,ChevronRight,Clock3,MapPin,Search,Star, X,BookOpen,Lightbulb,MousePointer2, Globe2, Laptop2, Code2, PencilRuler, Sparkles, Filter, RotateCcw} from 'lucide-react';
 import type {ClubEvent} from '../types';
-import {istToday,splitEvents,defaultShowPast,googleCalendarUrl,icsDataUrl} from '../events';
+import {istToday,splitEventsAt,eventsEmptyMessage,defaultShowPast,googleCalendarUrl,icsDataUrl} from '../events';
 const dateText=(date:string)=>new Date(`${date}T12:00:00`).toLocaleDateString('en-US',{month:'short',day:'2-digit'}).toUpperCase();
 const monthText=(date:string)=>new Date(`${date}T12:00:00`).toLocaleDateString('en-US',{month:'long',year:'numeric'}).toUpperCase();
 const colors:Record<string,string>={Workshop:'#f59abf',Talk:'#83d9b0',Design:'#bb8beb',Hackathon:'#ffb16c',Competition:'#a9a0ed',Community:'#ffd36d'};
@@ -29,8 +29,13 @@ function EventBookHint({month}:{month:string}){
  </span>;
 }
 export default function EventsBooks({events:allEvents,heading="EVENTS"}:{events:ClubEvent[];heading?:string}){
- const split=useMemo(()=>splitEvents(allEvents,istToday()),[allEvents]);
- const [showPast,setShowPast]=useState(()=>defaultShowPast(split.upcoming.length,split.past.length));
+ // Today is read after mount: the prerendered page and the first client render both show every event, so they always match.
+ const [today,setToday]=useState<string|null>(null);
+ useEffect(()=>{setToday(istToday())},[]);
+ const split=useMemo(()=>splitEventsAt(allEvents,today),[allEvents,today]);
+ const [showPast,setShowPast]=useState(false);
+ useEffect(()=>{if(today)setShowPast(defaultShowPast(split.upcoming.length,split.past.length))},[today]); // eslint-disable-line react-hooks/exhaustive-deps
+ const emptyMessage=eventsEmptyMessage(allEvents.length,split.upcoming.length,split.past.length,showPast);
  const events=showPast?split.past:split.upcoming;
  const [visibleMonth,setVisibleMonth]=useState(''),[active,setActive]=useState<string|null>(null),[month,setMonth]=useState<string>('all'),[query,setQuery]=useState(''),[opening,setOpening]=useState(false);
  const overlay=useRef<HTMLDivElement>(null),book=useRef<HTMLDivElement>(null),cover=useRef<HTMLDivElement>(null),spread=useRef<HTMLDivElement>(null),animation=useRef<gsap.core.Timeline|null>(null);
@@ -104,6 +109,7 @@ export default function EventsBooks({events:allEvents,heading="EVENTS"}:{events:
  <section className="date-library" id="calendar" aria-label="Calendar of events">
  <div className="calendar-month-banner"><div className="calendar-month-topline"><span>NOW EXPLORING</span><strong key={visibleMonth} className="heading-type-reveal">{visibleMonth?monthText(visibleMonth+'-01'):'ALL EVENTS'}</strong><span className="events-scroll-months-note">← scroll to explore more months →</span></div><EventBookHint month={visibleMonth}/></div>
  <div className="date-scroll"  ref={calendarRef}><div className="date-columns">{calendarDates.map((day,i)=>{const dayEvents=byDate[day]||[];const dayNumber=Number(day.slice(-2));const monthShort=new Date(`${day}T12:00:00`).toLocaleDateString('en-US',{month:'short'}).toUpperCase();const isFirst=dayNumber===1;return <div data-date={day} className={`date-column ${dayEvents.length?'has-event':''}`} key={day}><div className="calendar-book-slot">{dayEvents.map((event,j)=><button key={event.id} className="calendar-spine" onClick={()=>open(event.id)} style={{'--spine':event.accent,'--tilt':`${[-1.2,.8,-.5,1.3][(i+j)%4]}deg`,'--book-height':`${[305,325,295,318][(i+j)%4]}px`} as React.CSSProperties} aria-label={`Open ${event.title} on ${dateText(event.date)}`}><span className="spine-top">SSN / {String(events.indexOf(event)+1).padStart(2,'0')}</span><span className="spine-title">{event.title}</span><span className="spine-band">{event.type}</span><span className="spine-date">{dateText(event.date)}</span><span className="spine-dots">· · · · ·</span></button>)}</div><div className="date-axis"><span className={`date-tick ${dayEvents.length?'event-tick':''}`} style={{'--tick':dayEvents[0]?.accent||'#9c8a74'} as React.CSSProperties}/><span className="day-number">{String(dayNumber).padStart(2,'0')}</span>{(isFirst||dayEvents.length>0)&&<span className="day-month">{monthShort}</span>}</div></div>})}</div></div></section>
+ {emptyMessage&&<p className="events-empty" role="status" style={{textAlign:'center',padding:'24px 16px',fontWeight:700}}>{emptyMessage}</p>}
  <section className="calendar-tools" aria-label="Calendar controls">
  <div className="tools-heading"><div><span className="section-kicker">02 / YOUR EVENT DESK</span><h2 className="heading-type-reveal">FIND YOUR NEXT <em>THING.</em></h2><p>Flip through months, look up an event, or follow the colour-coded dates.</p></div></div>
  <div className="tools-grid">

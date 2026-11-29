@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {ArticleBody,CopyLinkButton} from './ArticleClient';
-import {tagHref as defaultTagHref} from '../article';
+import {tagHref as defaultTagHref,initialsOf} from '../article';
 
 export type ArticleData={title:string;date:string;author:string;authorUsername?:string;authorAvatar?:string;summary?:string;coverImage?:string;tags:string[];readMinutes:number;contentHtml:string};
 export type ArticleLink={title:string;href:string};
@@ -11,7 +11,7 @@ export type ArticleLink={title:string;href:string};
  * Each site keeps its own chrome: it passes `before` (breadcrumb / back link) and `children` (comments).
  */
 export default function Article({post,kicker,before,previous,next,related=[],tagHref=defaultTagHref,children}:{post:ArticleData;kicker?:ReactNode;before?:ReactNode;previous?:ArticleLink|null;next?:ArticleLink|null;related?:ArticleLink[];tagHref?:(tag:string)=>string;children?:ReactNode}){
- const initials=post.author.trim().slice(0,2).toUpperCase();
+ const initials=initialsOf(post.author);
  return <article className="ccp-article">
   {before}
   <header className="ccp-header">
@@ -28,7 +28,7 @@ export default function Article({post,kicker,before,previous,next,related=[],tag
     <CopyLinkButton/>
    </div>
   </header>
-  {post.coverImage&&<img className="ccp-cover" src={post.coverImage} alt="" width={1200} height={630} loading="lazy" decoding="async"/>}
+  {post.coverImage&&<img className="ccp-cover" src={post.coverImage} alt="" width={1200} height={630} loading="eager" fetchPriority="high" decoding="async"/>}
   <ArticleBody html={post.contentHtml}/>
   <footer className="ccp-footer">
    {post.tags.length>0&&<ul className="ccp-tags" aria-label="Tags">{post.tags.map(t=><li key={t}><a href={tagHref(String(t))}>#{String(t)}</a></li>)}</ul>}

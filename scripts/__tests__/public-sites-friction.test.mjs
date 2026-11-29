@@ -38,7 +38,9 @@ test("every public app has an app icon and an apple icon (no browser tab without
 test("every portal has sitemap, robots, metadataBase from the registry and a skip-to-content link", () => {
   const ref = (f) => read(`apps/ai-ml-portal/src/app/${f}`);
   for (const p of portals) {
-    for (const f of ["layout.tsx", "sitemap.ts", "robots.ts", "posts/[slug]/page.tsx"]) assert.equal(read(`apps/${p}/src/app/${f}`), ref(f), `${p}/${f}`);
+    // the starter template has its own noindex robots and empty sitemap (guarded in scrapbook-ui tests/review-fixes.test.ts)
+    const files = p === "vertical-portal-template" ? ["layout.tsx", "posts/[slug]/page.tsx"] : ["layout.tsx", "sitemap.ts", "robots.ts", "posts/[slug]/page.tsx"];
+    for (const f of files) assert.equal(read(`apps/${p}/src/app/${f}`), ref(f), `${p}/${f}`);
   }
   assert.match(ref("sitemap.ts"), /export default function sitemap/);
   assert.match(ref("sitemap.ts"), /getTracks\(\)/);
@@ -105,4 +107,9 @@ test("/blog filters in the browser and keeps the query in the address", () => {
   assert.match(feed, /history\.replaceState/);
   assert.match(feed, /filterPosts/);
   assert.match(read("apps/main-portal/src/app/blog/page.tsx"), /<BlogFeed/);
+});
+
+test("the main sitemap lists /verticals and /join has its own canonical URL", () => {
+  assert.match(read("apps/main-portal/src/app/sitemap.ts"), /"verticals"/);
+  assert.match(read("apps/main-portal/src/app/join/page.tsx"), /canonical: '\/join'/);
 });

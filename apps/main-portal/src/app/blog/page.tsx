@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import BlogFeed from "@/components/BlogFeed";
+import BlogFeed, { BlogFeedView } from "@/components/BlogFeed";
 import { getAllPosts } from "@/lib/posts";
 import { getAllVerticals } from "@/lib/verticals";
 import { CMS_ADMIN_URL } from "@/lib/cms-url";
@@ -13,6 +13,7 @@ export const metadata = {
 export default function BlogIndexPage() {
   const posts = getAllPosts();
   const verticals = getAllVerticals();
+  const feedPosts = posts.map(({ slug, vertical, title, date, tags, author, summary }) => ({ slug, vertical, title, date, tags: tags.map(String), author, summary }));
 
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-12 space-y-10">
@@ -64,8 +65,9 @@ export default function BlogIndexPage() {
         </div>
       </div>
 
-      <Suspense fallback={null}>
-        <BlogFeed posts={posts.map(({ slug, vertical, title, date, tags, author, summary }) => ({ slug, vertical, title, date, tags: tags.map(String), author, summary }))} />
+      {/* The fallback is the full, unfiltered list, so crawlers and no-JS readers get every post in the HTML. */}
+      <Suspense fallback={<BlogFeedView posts={feedPosts} urlFilter={{ q: "", tag: "" }} />}>
+        <BlogFeed posts={feedPosts} />
       </Suspense>
     </div>
   );

@@ -19,3 +19,6 @@ export function decideRoadmapView(d:DeviceInfo):RoadmapRender{
 export const roadmapPixelRatio=(devicePixelRatio:number)=>Math.min(devicePixelRatio||1,ROADMAP_PIXEL_RATIO_CAP);
 /** Shadows are the most expensive part of the scene; phones go without. */
 export const roadmapShadows=(viewportWidth:number)=>viewportWidth>PHONE_MAX_WIDTH;
+
+/** What shows before the device is measured (server render, no JS, first paint): the accessible list. The 3D scene is an upgrade after mount. */
+export const ROADMAP_VIEW_BEFORE_MEASURE:RoadmapRender['view']='list';

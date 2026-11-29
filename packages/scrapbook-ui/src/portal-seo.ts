@@ -4,6 +4,9 @@ import type {Metadata,MetadataRoute} from 'next';
 import portals from '../../../content/club/portals.json';
 
 type Portal={id:string;domain:string};
+// portals.json is the canonical origin of every portal (these are the live hosts today).
+// When a vertical team deploys on its final subdomain, update `domain` in content/club/portals.json (CLAUDE.md, Production Migration Rule);
+// canonical URLs, sitemaps and robots here follow it automatically.
 const registry=portals as Portal[];
 
 /** https origin of a portal from the registry; throws for an unregistered id so a typo fails the build. */
@@ -58,3 +61,7 @@ export function portalRobots(portalId:string):MetadataRoute.Robots{
  const o=portalOrigin(portalId);
  return {rules:{userAgent:'*',allow:'/'},sitemap:`${o}/sitemap.xml`};
 }
+
+/** The starter template is not a site: it points crawlers away and lists nothing, so it never duplicates the real portal it borrows its id from. */
+export function templatePortalRobots():MetadataRoute.Robots{return {rules:{userAgent:'*',disallow:'/'}}}
+export function templatePortalSitemap():MetadataRoute.Sitemap{return []}

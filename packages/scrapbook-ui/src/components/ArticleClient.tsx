@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {codeTextToCopy} from './code-text';
 
 /** Copies the address of the current page. */
 export function CopyLinkButton({label='Copy link'}:{label?:string}){
@@ -16,7 +17,7 @@ export function ArticleBody({html}:{html:string}){
   root.querySelectorAll('pre').forEach(pre=>{
    if(pre.querySelector(':scope > .ccp-copy-code'))return;
    const b=document.createElement('button');b.type='button';b.className='ccp-copy-code';b.textContent='Copy';b.setAttribute('aria-label','Copy code to clipboard');
-   b.addEventListener('click',async()=>{const text=(pre.querySelector('code')||pre).textContent||'';try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Press Ctrl+C'}setTimeout(()=>{b.textContent='Copy'},2000)});
+   b.addEventListener('click',async()=>{const text=codeTextToCopy(pre);try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Press Ctrl+C'}setTimeout(()=>{b.textContent='Copy'},2000)});
    pre.appendChild(b);added.push(b);
   });
   return()=>{added.forEach(b=>b.remove())};

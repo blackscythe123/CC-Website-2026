@@ -120,13 +120,13 @@ test('going back from a portal lands on the same vertical on the main site and n
 test('the sticky-note arrival has a visible Skip button, makes the page behind inert and the scroll realign stops on keydown',()=>{
  const a=read('../src/components/VerticalArrival.tsx');
  assert.match(a,/<button type="button" className="arrival-skip"[\s\S]*?>Skip<\/button>/);
- assert.match(a,/setBehindInert\(site,true\)/);assert.match(a,/setBehindInert\(site,false\)/);
+ assert.match(a,/markBehindInert\(site\)/);assert.match(a,/releaseInert\(marked\)/);
  assert.match(read('../src/components/VerticalArrival.css'),/\.arrival-skip\{[^}]*min-height:44px/);
  const h=read('../src/components/VerticalPortalHome.tsx');
  assert.match(h,/addEventListener\('keydown',stop/);assert.match(h,/settleSoon/);
 });
 test('events show an upcoming/past toggle, the registration link and add-to-calendar links',()=>{
  const s=read('../src/components/EventsBooks.tsx');
- assert.match(s,/splitEvents\(allEvents,istToday\(\)\)/);assert.match(s,/aria-pressed=\{showPast\}/);
+ assert.match(s,/splitEventsAt\(allEvents,today\)/);assert.match(s,/aria-pressed=\{showPast\}/);
  assert.match(s,/googleCalendarUrl\(detail\)/);assert.match(s,/icsDataUrl\(detail\)/);assert.match(s,/detail\.link&&/);
 });

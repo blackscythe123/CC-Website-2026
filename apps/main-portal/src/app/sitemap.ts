@@ -3,7 +3,7 @@ import { getAllPosts } from "@/lib/posts";
 import { getAllVerticalSlugs } from "@/lib/verticals";
 import { siteUrl } from "@/lib/site";
 
-const SECTIONS = ["blog", "events", "people", "projects", "join"];
+const SECTIONS = ["blog", "events", "people", "projects", "join", "verticals"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();

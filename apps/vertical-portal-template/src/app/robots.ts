@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
-import { portalRobots } from "@coding-club/scrapbook-ui/portal-seo";
-import portalConfig from "../../portal.config.json";
+import { templatePortalRobots } from "@coding-club/scrapbook-ui/portal-seo";
 
+// The template shares the Full Stack portal's id, so it must never be indexed. A real portal copied from it uses portalRobots(portalId).
 export default function robots(): MetadataRoute.Robots {
-  return portalRobots(portalConfig.portalId);
+  return templatePortalRobots();
 }

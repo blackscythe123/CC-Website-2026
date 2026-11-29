@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useState,useRef} from 'react';
 import {consumeInitialReload,replaceNavigationUrl,rememberVisibleSection,reloadSection,finishSectionRestore} from './navigation-lifecycle';
 import dynamic from 'next/dynamic';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
-const RoadmapJourney=dynamic(()=>import('./RoadmapLab'),{ssr:false});
+const RoadmapJourney=dynamic(()=>import('./RoadmapLab'));
 import ClubBroadcast,{type BroadcastItem} from './ClubBroadcast';
 import {CodingLeaderboard,HallOfFame,ResourceRoom,EmptyShelf} from './CommunityExtras';
 import useSectionEntrances from './useSectionEntrances';

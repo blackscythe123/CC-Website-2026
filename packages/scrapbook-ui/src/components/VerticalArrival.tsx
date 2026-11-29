@@ -1,7 +1,6 @@
 "use client";
 import {useLayoutEffect,useRef,type CSSProperties} from 'react';
-/** While the arrival shows, everything behind it is inert so keyboard and screen-reader users cannot wander into the hidden page. */
-export function setBehindInert(site:HTMLElement|null,inert:boolean){if(!site)return;for(const child of Array.from(site.children)){if(child.classList.contains('vertical-arrival'))continue;if(inert)child.setAttribute('inert','');else child.removeAttribute('inert')}}
+import {markBehindInert,releaseInert,focusTargetAfterArrival} from './arrival-inert';
 import {replaceNavigationUrl} from './navigation-lifecycle';
 import gsap from 'gsap';
 import './VerticalArrival.css';
@@ -50,13 +49,13 @@ export default function VerticalArrival({slug}:{slug:string}){
  const ref=useRef<HTMLDivElement>(null),skipNow=useRef<()=>void>(()=>{});
  useLayoutEffect(()=>{
   const node=ref.current;if(!node||!isStickyArrival(slug))return;
-  const site=node.parentElement;setBehindInert(site,true);node.querySelector<HTMLElement>('.arrival-skip')?.focus({preventScroll:true});
+  const site=node.parentElement;const before=document.activeElement;const marked=markBehindInert(site);node.querySelector<HTMLElement>('.arrival-skip')?.focus({preventScroll:true});
   const html=document.documentElement;html.dataset.verticalArrival='pending';
   const failSafe=Number(html.dataset.verticalArrivalTimer);if(failSafe)clearTimeout(failSafe);delete html.dataset.verticalArrivalTimer;
   try{sessionStorage.removeItem('ssn:vertical-arrival')}catch{}
   let stopped=false,completed=false,frame=0,historyFrame=0,timeout:ReturnType<typeof setTimeout>|undefined,timeline:gsap.core.Timeline|undefined;const started=performance.now(),arrivalPath=location.pathname;
   const finish=()=>{
-   if(stopped||completed)return;completed=true;setBehindInert(site,false);clearTimeout(timeout);timeline?.kill();cancelAnimationFrame(frame);if(location.pathname!==arrivalPath)return;html.removeAttribute('data-vertical-arrival');intent='';
+   if(stopped||completed)return;completed=true;releaseInert(marked);{const t=focusTargetAfterArrival(before as HTMLElement|null,document.body,(document.getElementById('main')||document.querySelector<HTMLElement>('main')));if(t){if(!t.hasAttribute('tabindex')&&!/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(t.tagName))t.setAttribute('tabindex','-1');t.focus({preventScroll:true})}}clearTimeout(timeout);timeline?.kill();cancelAnimationFrame(frame);if(location.pathname!==arrivalPath)return;html.removeAttribute('data-vertical-arrival');intent='';
    const url=new URL(location.href);if(url.searchParams.get('from')==='sticky-note'){url.searchParams.delete('from');historyFrame=replaceNavigationUrl(url)}
   };
   const play=()=>{
@@ -73,7 +72,7 @@ export default function VerticalArrival({slug}:{slug:string}){
   frame=requestAnimationFrame(ready);skipNow.current=finish;
   const skip=(event:KeyboardEvent)=>{if(event.key==='Escape')finish()};window.addEventListener('keydown',skip);
   timeout=setTimeout(finish,4000);
-  return()=>{stopped=true;setBehindInert(site,false);cancelAnimationFrame(frame);cancelAnimationFrame(historyFrame);clearTimeout(timeout);timeline?.kill();window.removeEventListener('keydown',skip);html.removeAttribute('data-vertical-arrival')};
+  return()=>{stopped=true;releaseInert(marked);cancelAnimationFrame(frame);cancelAnimationFrame(historyFrame);clearTimeout(timeout);timeline?.kill();window.removeEventListener('keydown',skip);html.removeAttribute('data-vertical-arrival')};
  },[slug]);
  return <div className="vertical-arrival" ref={ref} role="dialog" aria-modal="true" aria-label="Opening this vertical"><div className="arrival-veil"/><VerticalArrivalCard slug={slug}/><span className="arrival-status">Opening your next chapter…</span><button type="button" className="arrival-skip" onClick={()=>skipNow.current()}>Skip</button></div>;
 }

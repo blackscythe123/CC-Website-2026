@@ -40,6 +40,11 @@ export function blogFilterQuery(f:BlogFilter):string{
  const p=new URLSearchParams();if(f.q.trim())p.set('q',f.q.trim());if(f.tag.trim())p.set('tag',f.tag.trim());
  const s=p.toString();return s?`?${s}`:'';
 }
+/** What to show when the address changes: the address's filter, or null when it only echoes what is already typed (so trailing spaces survive). */
+export function syncFilterFromUrl(url:BlogFilter,current:BlogFilter):BlogFilter|null{
+ if(url.q===current.q.trim()&&url.tag===current.tag.trim())return null;
+ return {q:url.q,tag:url.tag};
+}
 /** Filter by title/tag/author/summary words (all words must match) and an exact tag. */
 export function filterPosts<T extends PostRef>(posts:T[],f:BlogFilter):T[]{
  const words=norm(f.q).split(/\s+/).filter(Boolean),tag=norm(f.tag);
@@ -55,3 +60,6 @@ export function allTags(posts:PostRef[]):string[]{
  for(const p of posts)for(const t of p.tags.map(String)){const k=norm(t);if(!k)continue;const c=counts.get(k);if(c)c.n++;else counts.set(k,{label:t.trim(),n:1})}
  return [...counts.values()].sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label)).map(c=>c.label);
 }
+
+/** Up to two letters for an avatar. Counts whole characters, so an emoji or other surrogate pair is never cut in half. */
+export function initialsOf(name:string):string{return Array.from(name.trim()).slice(0,2).join('').toUpperCase()}

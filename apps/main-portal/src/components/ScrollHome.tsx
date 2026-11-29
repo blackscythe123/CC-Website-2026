@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef} from 'react';
 import {consumeInitialReload,replaceNavigationUrl,rememberVisibleSection,reloadSection,finishSectionRestore} from '@coding-club/scrapbook-ui/navigation-lifecycle';
 import Landing from './Landing';
 import dynamic from 'next/dynamic';
-const ClubRoadmap=dynamic(()=>import('@coding-club/scrapbook-ui/RoadmapLab'),{ssr:false});
+const ClubRoadmap=dynamic(()=>import('@coding-club/scrapbook-ui/RoadmapLab'));
 import useSectionEntrances from './useSectionEntrances';
 import Verticals from './Verticals';
 import AboutLetter from './AboutLetter';

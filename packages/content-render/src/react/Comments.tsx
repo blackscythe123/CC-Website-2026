@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CommentsConfig } from "../index";
+import "../../styles/comments.css";
 
 // Reader comments stored in this repo's GitHub Discussions, through the giscus widget iframe.
 // We embed the iframe ourselves instead of giscus' client.js, so no third-party script runs on the
@@ -38,7 +39,7 @@ export function giscusWidgetUrl(config: CommentsConfig, term: string, pageUrl: s
   const params = new URLSearchParams({
     origin: page.toString(),
     session,
-    theme: "light",
+    theme: new URL("/api/comments-theme?v=margin-notes-1", page.origin).toString(),
     reactionsEnabled: "1",
     emitMetadata: "0",
     inputPosition: "bottom",
@@ -58,6 +59,10 @@ function Frame({ config, term, title }: { config: CommentsConfig; term: string; 
   const ref = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [height, setHeight] = useState(180);
+  const [ready, setReady] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {setReady(false);setUnavailable(false)}, [src]);
+  useEffect(() => {if(ready||!src)return;const timer=setTimeout(()=>setUnavailable(true),12000);return()=>clearTimeout(timer)}, [src, ready]);
 
   useEffect(() => {
     setSrc(giscusWidgetUrl(config, term, window.location.href, readSession()));
@@ -68,7 +73,7 @@ function Frame({ config, term, title }: { config: CommentsConfig; term: string; 
       if (event.origin !== GISCUS_ORIGIN || event.source !== ref.current?.contentWindow) return;
       const data = (event.data as { giscus?: Record<string, unknown> })?.giscus;
       if (!data || typeof data !== "object") return;
-      if (typeof data.resizeHeight === "number" && data.resizeHeight > 0) setHeight(Math.min(Math.ceil(data.resizeHeight), 20000));
+      if (typeof data.resizeHeight === "number" && data.resizeHeight > 0) {setHeight(Math.min(Math.ceil(data.resizeHeight), 20000));setReady(true);setUnavailable(false)}
       if (data.signOut) {
         try {
           localStorage.removeItem(SESSION_KEY);
@@ -92,16 +97,20 @@ function Frame({ config, term, title }: { config: CommentsConfig; term: string; 
 
   if (!src) return null;
   return (
+    <div className="cc-comments__embed">
+    {!ready&&<div className="cc-comments__embed-status" role="status">{unavailable?<>The discussion couldn’t load here.<a href={`https://github.com/${config.repo}/discussions`} target="_blank" rel="noopener noreferrer">Open GitHub Discussions ↗</a></>:"Opening the conversation…"}</div>}
     <iframe
       ref={ref}
       src={src}
       title={title}
       className="cc-comments__frame"
-      style={{ height }}
+      style={{ height:ready?height:180, visibility:ready?"visible":"hidden" }}
+      onError={()=>setUnavailable(true)}
       loading="lazy"
       allow="clipboard-write"
       referrerPolicy="strict-origin-when-cross-origin"
     />
+    </div>
   );
 }
 
@@ -115,7 +124,7 @@ export default function Comments({
   config,
   term,
   mode = "inline",
-  label = "Comments",
+  label = "Questions & conversations",
 }: {
   config: CommentsConfig | null;
   term: string | null;
@@ -171,18 +180,17 @@ export default function Comments({
             if (next) window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: term }));
           }}
         >
-          {open ? "Hide discussion" : "Discuss"}
+          <span aria-hidden="true">↳</span> {open ? "Close margin notes" : "Questions & replies"} <span aria-hidden="true">{open ? "−" : "+"}</span>
         </button>
-        {open ? <Frame config={config} term={term} title={label} /> : null}
+        {open ? <div className="cc-comments__paper"><div className="cc-comments__paper-label">THE MARGIN NOTES <span aria-hidden="true">✧</span></div><p className="cc-comments__note">Ask a question, share an idea or leave a reply. Sign in with GitHub to participate.</p><Frame config={config} term={term} title={label} /></div> : null}
       </div>
     );
   }
 
   return (
     <section ref={box} className="cc-comments" aria-label={label}>
-      <h2 className="cc-comments__heading">{label}</h2>
-      <p className="cc-comments__note">Sign in with GitHub to join the discussion. Comments are stored in GitHub Discussions.</p>
-      {visible ? <Frame config={config} term={term} title={label} /> : <div className="cc-comments__placeholder" />}
+      <header className="cc-comments__intro"><p className="cc-comments__terminal">ssn@codingclub:~$ <b>discussion_</b></p><h2 className="cc-comments__heading"><em>//</em> {label === "Comments" || label === "Discuss this track" ? "Questions & conversations" : label}</h2><p className="cc-comments__note">Ask a question, share an idea or leave a reply.</p></header>
+      <div className="cc-comments__paper"><div className="cc-comments__paper-label">THE MARGIN NOTES <span aria-hidden="true">✧</span></div><p className="cc-comments__note">Sign in with GitHub to join the conversation.</p>{visible ? <Frame config={config} term={term} title={label} /> : <div className="cc-comments__placeholder" role="status">Opening the discussion…</div>}</div>
     </section>
   );
 }

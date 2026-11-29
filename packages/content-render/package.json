@@ -12,7 +12,8 @@
     "./styles/track-view.css": "./styles/track-view.css",
     "./comments": "./src/react/Comments.tsx",
     "./sections": "./src/sections.ts",
-    "./repo": "./src/repo.ts"
+    "./repo": "./src/repo.ts",
+    "./comments-theme": "./src/comments-theme.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0"

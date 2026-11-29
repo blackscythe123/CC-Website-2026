@@ -31,7 +31,8 @@ function useReveal(key:string=''){
   const arrival=replayStart===null?1:clamp((performance.now()-replayStart)/950);
   if(arrival===1)replayStart=null;else schedule();
   const progress=Math.min(entry,exit,arrival);
-  drawerAssembly?.progress(progress).pause();hallAssembly?.progress(progress).pause();leagueAssembly?.progress(progress).pause();
+  drawerAssembly?.progress(progress).pause();hallAssembly?.progress(root.classList.contains('royal-hall')?clamp(progress*5):progress).pause();leagueAssembly?.progress(progress).pause();
+  if(root.classList.contains('royal-hall'))root.style.setProperty('--curtain-open',String(clamp((progress-.22)/.68)));
   const grid=root.querySelector<HTMLElement>('.resource-card-grid');
   const drawer=root.querySelector<HTMLElement>('.resource-drawer-slot.is-chosen');
   if(grid&&drawer){
@@ -98,6 +99,7 @@ export function HallOfFame({title,label,entries}:{title?:string;label:string;ent
  </button></div>)}
  </div></div>
  {!honours.length&&<EmptyShelf text="Achievements will be celebrated here soon."/>}
+ <div className="royal-curtains" aria-hidden="true"><div className="royal-curtain royal-curtain-left"/><div className="royal-curtain royal-curtain-right"/><div className="royal-valance">{Array.from({length:8},(_,i)=><span key={i}/>)}</div><i className="royal-curtain-rod"/></div>
  <div className="royal-base" aria-hidden="true" data-award-part><i/><i/><i/></div>
  </div>
  {honours.length>1&&<nav className="royal-navigation" aria-label="Browse honourees"><button aria-label="Previous honouree" disabled={index===0} onClick={()=>move(-1)}>←</button><span aria-live="polite">{String(index+1).padStart(2,'0')} / {String(honours.length).padStart(2,'0')}</span><button aria-label="Next honouree" disabled={index===honours.length-1} onClick={()=>move(1)}>→</button></nav>}

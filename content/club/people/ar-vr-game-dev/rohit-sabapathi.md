@@ -1,7 +1,7 @@
 ---
-name: "Rohit Sabapathi"
-role: "Sub Lead"
+name: "Rohit Sabapathi A"
+role: "Subhead"
 github: "rohit-sabapathi"
-photo: "https://github.com/rohit-sabapathi.png"
-order: 11
+photo: "/images/team-2026/team-24251932f10a.webp"
+order: 121
 ---

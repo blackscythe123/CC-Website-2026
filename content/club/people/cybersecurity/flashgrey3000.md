@@ -2,6 +2,6 @@
 name: "Aaftab Ahmed Khan"
 role: "Lead"
 github: "FlashGrey3000"
-photo: "https://github.com/FlashGrey3000.png"
-order: 0
+photo: "/images/team-2026/team-d6b9d1bb3a34.webp"
+order: 73
 ---

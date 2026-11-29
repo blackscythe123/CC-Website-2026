@@ -1,7 +1,7 @@
 ---
 name: "Ramcharan S"
-role: "Lead"
+role: "Head"
 github: "Ramcharan-Swaminathan"
-photo: "https://github.com/Ramcharan-Swaminathan.png"
-order: 0
+photo: "/images/team-2026/team-d794095adbcd.webp"
+order: 3
 ---

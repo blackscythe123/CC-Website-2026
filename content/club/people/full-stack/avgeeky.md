@@ -1,7 +1,7 @@
 ---
-name: "@avgeeky"
-role: "Vertical Head"
+name: "Saipranav"
+role: "Head"
 github: "avgeeky"
-photo: "https://github.com/avgeeky.png"
-order: 0
+photo: "/images/team-2026/team-d9b532b520ea.webp"
+order: 23
 ---

@@ -1,7 +1,7 @@
 ---
 name: "Thejaswini V S"
-role: "Sub Lead"
+role: "Subhead"
 github: "Thejaswini-VS"
-photo: "https://github.com/Thejaswini-VS.png"
-order: 10
+photo: "/images/team-2026/team-d24de8abf207.webp"
+order: 179
 ---

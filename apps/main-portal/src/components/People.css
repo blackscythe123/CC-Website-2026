@@ -1,0 +1,11 @@
+/* Card dimensions depend on the viewport's slots, not the number in a partial row. */
+.people-page .people-member-strings .people-string-row{height:auto;min-height:0;width:100%}
+.people-page .people-member-strings{gap:24px}
+.people-page .people-member-strings .people-free-track{height:var(--people-track-height,310px)!important;min-height:0}
+.people-page .people-free-track .people-draggable{box-sizing:border-box;padding:9px 9px 12px}
+.people-page .people-free-track .people-photo{height:var(--portrait-image-height);aspect-ratio:auto;width:100%;flex:none}
+.people-page .people-free-track .people-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 32%}
+.people-page .people-free-track .people-caption{height:auto;min-height:56px;box-sizing:border-box;padding:8px 1px 0;gap:3px}
+.people-page .people-free-track .people-caption strong{white-space:normal;overflow-wrap:anywhere;line-height:1.25;min-height:1.25em}
+.people-page .people-free-track .people-caption span{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+@media(max-width:700px){.people-page .people-member-strings{gap:22px}.people-page .people-free-track .people-caption{min-height:65px;padding-top:6px}.people-page .people-free-track .people-caption strong{font-size:11px}.people-page .people-free-track .people-caption span{font-size:9px}}

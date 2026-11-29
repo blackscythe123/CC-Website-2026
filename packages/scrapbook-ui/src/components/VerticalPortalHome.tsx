@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useState,useRef} from 'react';
 import {consumeInitialReload,replaceNavigationUrl,rememberVisibleSection,reloadSection,finishSectionRestore} from './navigation-lifecycle';
 import dynamic from 'next/dynamic';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
-const RoadmapJourney=dynamic(()=>import('./RoadmapLab'),{ssr:false});
+const RoadmapJourney=dynamic(()=>import('./RoadmapLab'));
 import ClubBroadcast,{type BroadcastItem} from './ClubBroadcast';
 import {CodingLeaderboard,HallOfFame,ResourceRoom,EmptyShelf} from './CommunityExtras';
 import useSectionEntrances from './useSectionEntrances';
@@ -34,9 +34,9 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  useEffect(()=>{if(preview)return;return rememberVisibleSection(tabs.map(tab=>'section-'+tab),'.vertical-nav')},[preview,tabs.join()]);
  useLayoutEffect(()=>{if(preview)return;const reloaded=reload.current??(reload.current=consumeInitialReload());const sectionIds=tabs.map(tab=>'section-'+tab);const requested=reloaded?reloadSection(sectionIds,first):location.hash.slice(1);const id=sectionIds.includes(requested)?requested:first;if(reloaded){history.scrollRestoration='manual';replaceNavigationUrl(location.pathname+location.search+'#'+id)}
   let stopped=false;const align=()=>{if(stopped)return;const section=document.getElementById(id);if(section)window.scrollTo({top:scrollY+section.getBoundingClientRect().top-(document.querySelector<HTMLElement>('.vertical-nav')?.offsetHeight||64),behavior:'instant'})};
-  align();let replayFrame=0;const frame=requestAnimationFrame(()=>{align();if(reloaded)replayFrame=requestAnimationFrame(()=>{finishSectionRestore();window.dispatchEvent(new CustomEvent('ssn:section-change',{detail:{id:id.replace('section-','')}}))})});const observer=new ResizeObserver(align);observer.observe(document.body);const nav=document.querySelector('.vertical-nav');if(nav)observer.observe(nav);const finish=window.setTimeout(()=>{stopped=true;observer.disconnect()},2500);
-  const stop=()=>{stopped=true};window.addEventListener('wheel',stop,{passive:true,once:true});window.addEventListener('pointerdown',stop,{once:true});window.addEventListener('touchstart',stop,{passive:true,once:true});
-  return()=>{clearTimeout(finish);observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(replayFrame);window.removeEventListener('wheel',stop);window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop)};
+  align();let replayFrame=0;const frame=requestAnimationFrame(()=>{align();if(reloaded)replayFrame=requestAnimationFrame(()=>{finishSectionRestore();window.dispatchEvent(new CustomEvent('ssn:section-change',{detail:{id:id.replace('section-','')}}))})});let settle=0;const settleSoon=()=>{clearTimeout(settle);settle=window.setTimeout(()=>{stopped=true;observer.disconnect()},600)};const observer=new ResizeObserver(()=>{align();settleSoon()});settleSoon();observer.observe(document.body);const nav=document.querySelector('.vertical-nav');if(nav)observer.observe(nav);const finish=window.setTimeout(()=>{stopped=true;observer.disconnect()},2500);
+  const stop=()=>{stopped=true};window.addEventListener('keydown',stop,{once:true});window.addEventListener('wheel',stop,{passive:true,once:true});window.addEventListener('pointerdown',stop,{once:true});window.addEventListener('touchstart',stop,{passive:true,once:true});
+  return()=>{clearTimeout(finish);clearTimeout(settle);window.removeEventListener('keydown',stop);observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(replayFrame);window.removeEventListener('wheel',stop);window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop)};
  },[preview,slug,tabs.join()]);
  const title=(type:string)=>data.sections.find(s=>s.type===type)?.title;
  const projects=toProjects(data.projects,category,slug);

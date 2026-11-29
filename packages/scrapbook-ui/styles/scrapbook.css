@@ -1413,3 +1413,11 @@ html,body{overscroll-behavior-x:none}
 /* YouTube embeds (from @coding-club/content-render): responsive 16:9 player */
 .cc-embed { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 1.5rem 0; overflow: hidden; border-radius: 12px; background: #000; }
 .cc-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* Events: upcoming/past toggle and add-to-calendar links */
+.events-when{display:flex;gap:6px}
+.events-when button{border:1px solid #8f7a64;background:#f7e9d7;padding:9px 12px;font-size:10px;white-space:nowrap;cursor:pointer}
+.events-when button.selected{background:#3a2f26;color:#fff7e8}
+.event-calendar-links{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:12px;font-size:12px}
+.event-calendar-links span{font-weight:700;letter-spacing:.06em}
+.event-calendar-links a{text-decoration:underline;text-underline-offset:3px;color:inherit}

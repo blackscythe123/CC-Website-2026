@@ -11,3 +11,11 @@ because the home page needs a slug that exists in `@coding-club/scrapbook-ui` an
 `content/verticals/` and register the portal in `content/club/portals.json`.
 
 Keep `src/lib/posts.ts` identical to the other portals (a test in `scripts/__tests__` checks this).
+
+## Search engines
+
+The template borrows the Full Stack portal's `portalId`, so its `robots.txt` disallows everything, its sitemap is
+empty. This keeps it from duplicating the real Full Stack portal. When you copy the
+template for a real vertical, switch `src/app/robots.ts` to `portalRobots(portalId)`, `src/app/sitemap.ts` to
+`portalSitemap(portalId, posts, trackSlugs)`. Canonical origins come
+from `content/club/portals.json`; update `domain` there when the portal goes live on its final subdomain.

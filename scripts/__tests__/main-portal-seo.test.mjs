@@ -24,7 +24,7 @@ test("root layout sets metadataBase, title template and openGraph", () => {
 });
 
 test("every public page exports its own metadata", () => {
-  for (const p of ["blogs", "blog", "events", "people", "projects", "verticals", "join"]) {
+  for (const p of ["blog", "events", "people", "projects", "verticals", "join"]) {
     assert.match(read(`app/${p}/page.tsx`), /export const metadata/, p);
   }
   assert.match(read("app/verticals/[slug]/page.tsx"), /export async function generateMetadata/);

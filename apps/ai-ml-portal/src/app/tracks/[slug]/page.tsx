@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const loaded = getTrack(slug);
   if (!loaded) return { title: "Track not found" };
-  return { title: `${loaded.track.title} | ${portalConfig.name}`, description: loaded.track.summary };
+  return { title: loaded.track.title, description: loaded.track.summary };
 }
 
 export default async function TrackPage({ params }: { params: Promise<{ slug: string }> }) {

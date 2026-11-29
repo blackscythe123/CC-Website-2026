@@ -1,7 +1,7 @@
 ---
 name: "Yukesh D"
-role: "Lead"
+role: "Head"
 github: "Yukesh-30"
-photo: "https://github.com/Yukesh-30.png"
-order: 0
+photo: "/images/team-2026/team-b7be591054ce.webp"
+order: 44
 ---

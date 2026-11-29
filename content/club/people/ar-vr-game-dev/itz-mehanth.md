@@ -2,6 +2,6 @@
 name: "Mehanth T"
 role: "Lead"
 github: "Itz-mehanth"
-photo: "https://github.com/Itz-mehanth.png"
-order: 0
+photo: "/images/team-2026/team-aace9729e0d3.webp"
+order: 47
 ---

@@ -1,7 +1,7 @@
 ---
-name: "@amdravidranjan"
-role: "Deputy"
+name: "Dravid Ranjan A M"
+role: "Deputy Head"
 github: "amdravidranjan"
-photo: "https://github.com/amdravidranjan.png"
-order: 10
+photo: "/images/team-2026/team-c6dc9ad069c2.webp"
+order: 149
 ---

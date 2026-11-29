@@ -1,7 +1,7 @@
 ---
-name: "@r-sundararajan"
-role: "Deputy"
+name: "Sundararajan"
+role: "Deputy Head"
 github: "r-sundararajan"
-photo: "https://github.com/r-sundararajan.png"
-order: 12
+photo: "/images/team-2026/team-64f4e19627e8.webp"
+order: 100
 ---

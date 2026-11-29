@@ -6,11 +6,12 @@ import {Code2,BrainCircuit,ShieldCheck,Glasses,Palette,Megaphone,GitFork,Crown,A
 import type {Team,Member} from '../lib/sections';
 const icons={code:Code2,brain:BrainCircuit,shield:ShieldCheck,vr:Glasses,palette:Palette,megaphone:Megaphone,git:GitFork,crown:Crown,trophy:Trophy,rocket:Rocket};
 function Photo({person,index,x,width,onStart,dragging}:{person:Member;index:number;x:number;width:number;onStart:(e:React.PointerEvent<HTMLElement>,index:number)=>void;dragging:boolean}){
- const [failed,setFailed]=useState(false);
+ const [failed,setFailed]=useState(false);const unnamed=person.name==='AR / VR team member';
+ useEffect(()=>setFailed(false),[person.photo]);
  return <article className="people-polaroid people-draggable" data-dragging={dragging} onPointerDown={e=>onStart(e,index)} style={{left:x,width, '--twist':`${[-3,2,-2,3,-1][index%5]}deg`} as React.CSSProperties} aria-label={`${person.name}, ${person.role}. Drag sideways along the string.`}>
  <span className="people-clip" aria-hidden="true"><i/><i/></span>
  <div className="people-photo">{!failed&&person.photo?<img src={person.photo} alt={`Portrait of ${person.name}`} draggable={false} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>:<span className="people-fallback">{person.name.slice(0,1)}</span>}</div>
- <div className="people-caption"><strong>{person.name}</strong><span>{person.role}</span></div></article>
+ <div className="people-caption"><strong>{unnamed?'':person.name}</strong><span>{person.role}</span></div></article>
 }
 function HangingPhotos({members,rowIndex}:{members:Member[];rowIndex:number}){
  const track=useRef<HTMLDivElement>(null);

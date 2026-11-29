@@ -1,7 +1,7 @@
 ---
-name: "@barath-j593"
-role: "Member"
+name: "Barath J"
+role: "Core Member"
 github: "barath-j593"
-photo: "https://github.com/barath-j593.png"
-order: 50
+photo: "/images/team-2026/team-bdcc07c0d94e.webp"
+order: 225
 ---

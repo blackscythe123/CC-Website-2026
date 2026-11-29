@@ -14,7 +14,7 @@ function EventBookHint({month,text=EVENT_BOOK_HINT}:{month:string;text?:string})
  const [typed,setTyped]=useState(0);const hint=useRef<HTMLSpanElement>(null);
  useEffect(()=>{let timer:ReturnType<typeof setInterval>|undefined,pause:ReturnType<typeof setTimeout>|undefined,visible=false;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stop=()=>{clearInterval(timer);clearTimeout(pause)};
-  const start=()=>{stop();setTyped(reduced?text.length:0);if(reduced)return;let current=0;timer=setInterval(()=>{current++;setTyped(current);if(current>=text.length){clearInterval(timer);pause=setTimeout(()=>{if(visible)start()},3000)}},65)};
+  const start=()=>{stop();setTyped(reduced?text.length:0);if(reduced)return;let current=0;timer=setInterval(()=>{current++;setTyped(current);if(current>=text.length){clearInterval(timer);pause=setTimeout(()=>{if(visible)start()},2000)}},65)};
   const observer=new IntersectionObserver(([entry])=>{const entering=entry.isIntersecting&&!visible;visible=entry.isIntersecting;if(entering)start();else if(!visible)stop()},{threshold:.15});if(hint.current)observer.observe(hint.current);
   const navigate=(event:Event)=>{if((event as CustomEvent<{id:string}>).detail?.id!=='events')return;const rect=hint.current?.getBoundingClientRect();visible=!!rect&&rect.bottom>0&&rect.top<innerHeight;if(visible)start()};window.addEventListener('ssn:section-change',navigate);return()=>{stop();observer.disconnect();window.removeEventListener('ssn:section-change',navigate)};
  },[month,text]);

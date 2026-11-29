@@ -9,3 +9,6 @@
 @media(max-width:700px){.vertical-nav nav{overflow-x:auto;justify-content:flex-start;gap:20px;max-width:100%;padding-bottom:2px}.vertical-nav nav a{flex:none}.vertical-nav{overflow:hidden}}
 
 .vertical-portal,.vertical-portal>*{overflow-anchor:none}.vertical-project-surface{background:#f8e8d4;min-height:calc(100svh - var(--site-nav-height,60px));width:100%}
+
+.skip-link{position:absolute;left:8px;top:-80px;z-index:7000;padding:10px 16px;background:#1f1b16;color:#fffdf8;font:700 14px/1 monospace;border-radius:6px;text-decoration:none}
+.skip-link:focus{top:8px;outline:3px solid #e2478d;outline-offset:2px}

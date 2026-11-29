@@ -9,3 +9,6 @@ const main = registry.find(portal => portal.isDefault) ?? registry.find(portal =
 export const mainPortalUrl = main ? `https://${main.domain}` : '';
 /** Where vertical portals send "back to all verticals". */
 export const mainPortalVerticalsUrl = `${mainPortalUrl}/#section-verticals`;
+
+/** Where a vertical portal's brand link goes: the same vertical on the main site. No ?from=sticky-note, so the arrival never replays on the way back. */
+export const mainPortalVerticalUrl=(slug?:string)=>slug?`${mainPortalUrl}/verticals/${slug}`:mainPortalVerticalsUrl;

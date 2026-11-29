@@ -10,6 +10,7 @@ import '@coding-club/scrapbook-ui/responsive.css';
 import '@coding-club/scrapbook-ui/vertical-portal.css';
 import './verticals-interaction.css';
 import './about-letter.css';
+import '@coding-club/scrapbook-ui/article.css';
 
 import {siteUrl} from '../lib/site';
 

@@ -1,4 +1,4 @@
-import {redirect} from 'next/navigation';
+import JoinUs from '../../components/JoinUs';
 import type { Metadata } from 'next';
-export const metadata: Metadata = { title: 'Join', description: 'Join SSN Coding Club and start building.' };
-export default function JoinPage(){redirect('/#section-join')}
+export const metadata: Metadata = { title: 'Join', description: 'Join SSN Coding Club and start building. Find the community channels where our members hang out.' };
+export default function JoinPage(){return <main id="section-join" className="ssn-scroll-panel"><JoinUs/></main>}

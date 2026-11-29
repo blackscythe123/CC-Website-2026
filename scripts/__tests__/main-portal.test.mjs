@@ -46,7 +46,7 @@ test("the vertical count is never hardcoded in the main site", () => {
 });
 
 test("blog index pluralises, is honest about its pills and has an empty state", () => {
-  const blog = read("app/blog/page.tsx");
+  const blog = read("app/blog/page.tsx") + read("components/BlogFeed.tsx");
   assert.match(blog, /=== 1 \? "article" : "articles"/);
   assert.doesNotMatch(blog, /Filter by Wing/);
   assert.match(blog, /posts\.length === 0/);

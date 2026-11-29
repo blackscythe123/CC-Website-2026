@@ -40,5 +40,5 @@ const REAL_ROUTES = new Set(["events", "projects", "people", "blogs", "verticals
 /** Where to go when a home section is not on the page: the real route if there is one, else the top of home. */
 export function fallbackRoute(route: string): string {
   const id = route.replace(/^\//, "").replace(/^section-/, "");
-  return REAL_ROUTES.has(id) ? "/" + id : "/#section-home";
+  return REAL_ROUTES.has(id) ? (id === "blogs" ? "/blog" : "/" + id) : "/#section-home";
 }

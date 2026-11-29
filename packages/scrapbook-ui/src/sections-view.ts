@@ -37,7 +37,7 @@ const verticalPoster:Record<string,string>={'ai-ml':'ai','ar-vr-game-dev':'ar','
 export function clockText(time?:string){if(!time)return 'Time to be announced';const [h,m]=time.split(':').map(Number);return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`;}
 
 export function toEvents(items:(EventItem&{scope?:string})[],category:string,vertical:string):ClubEvent[]{
- return items.map(e=>({id:e.slug,title:e.title,date:e.date,endDate:e.endDate,time:clockText(e.time),venue:e.venue,type:kindLabel[e.kind],vertical:category,description:e.summary,story:e.body||undefined,image:e.poster||`/event-posters/${verticalPoster[e.scope||vertical]||'capture'}.svg`,accent:kindAccent[e.kind],link:e.registrationUrl}));
+ return items.map(e=>({id:e.slug,title:e.title,date:e.date,endDate:e.endDate,time:clockText(e.time),venue:e.venue,type:kindLabel[e.kind],vertical:category,description:e.summary,story:e.body||undefined,image:e.poster||`/event-posters/${verticalPoster[e.scope||vertical]||'capture'}.svg`,accent:kindAccent[e.kind],link:e.registrationUrl,startTime:e.time||undefined}));
 }
 
 export type AchievementPortrait={name:string;image:string;position?:string};

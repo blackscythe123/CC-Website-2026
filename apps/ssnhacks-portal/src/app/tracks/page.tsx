@@ -4,7 +4,7 @@ import portalConfig from "../../../portal.config.json";
 import { getTracks } from "@/lib/tracks";
 
 export const metadata: Metadata = {
-  title: `Tracks | ${portalConfig.name}`,
+  title: "Tracks",
   description: `Learning tracks from the ${portalConfig.name}: ordered topics with articles, videos and practice.`,
 };
 

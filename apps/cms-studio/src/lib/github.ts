@@ -2113,6 +2113,25 @@ export async function changedOnMainSinceBranching(octokit: Octokit, path: string
 }
 
 /**
+ * Like changedOnMainSinceBranching for many files: ONE comparison finds the merge base, then each file is read
+ * a few at a time. Returns the first (in the given order) file changed on main, with the reason, or null.
+ */
+export async function changedOnMainSinceBranchingMany(octokit: Octokit, paths: string[], headSha: string): Promise<{ path: string; message: string } | null> {
+  if (paths.length === 0) return null;
+  const { data: cmp } = await octokit.repos.compareCommits({ owner: REPO_OWNER, repo: REPO_NAME, base: MAIN_BRANCH, head: headSha });
+  const mergeBase = cmp.merge_base_commit?.sha;
+  if (!mergeBase) return { path: paths[0], message: "Couldn't compare this pull request with main. Try again." };
+  const moved = await mapWithConcurrency(paths, GITHUB_FANOUT_LIMIT, async (path) => {
+    const [atBase, onMain] = await Promise.all([blobShaAt(octokit, path, mergeBase), blobShaAt(octokit, path, MAIN_BRANCH)]);
+    return atBase !== onMain;
+  });
+  const i = moved.findIndex(Boolean);
+  return i < 0
+    ? null
+    : { path: paths[i], message: "This page was changed on the live site after this request was opened (another change to it was merged). Ask the author to withdraw this request and redo the change on the latest version." };
+}
+
+/**
  * Close the caller's own pending CMS pull request (or any, for a Superadmin) and delete its branch.
  * Nothing reaches main, so no approval is needed.
  */

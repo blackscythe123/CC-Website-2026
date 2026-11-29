@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ALL_VERTICAL_SLUGS, getLiveClubRoles } from "@/lib/roles";
 import { PEOPLE_TEAMS } from "@coding-club/content-schema/sections";
 import { canManageSections, editableTargets, sectionEditorRole } from "@/lib/sections-auth";
-import { listSectionRequests, submitSectionChange, type SectionChange, type SectionImage } from "@/lib/sections-pipeline";
+import { listSectionRequests, MAX_BATCH_CHANGES, submitSectionChange, type BatchChange, type SectionChange, type SectionImage } from "@/lib/sections-pipeline";
 import { errorStatus, sessionUser } from "@/lib/sections-api";
 
 /**
@@ -34,24 +34,32 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * POST /api/sections { change, images? } → { pullNumber, prUrl, branch, headSha }
- * Opens a section request. Permission and content are checked on the server before anything is written.
+ * POST /api/sections { change, images? } or { changes: [...] } → { pullNumber, prUrl, branch, headSha }
+ * Opens ONE section request (a batch of item changes is one commit and one request). Permission and content are checked on the server before anything is written.
  */
 export async function POST(request: NextRequest) {
   const user = await sessionUser(request);
   if (!user) return NextResponse.json({ error: "Unauthorized. Please log in with GitHub." }, { status: 401 });
-  let body: { change?: SectionChange; images?: SectionImage[] };
+  let body: { change?: SectionChange; changes?: BatchChange[]; images?: SectionImage[] };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  if (!body.change || typeof body.change !== "object" || !body.change.target) return NextResponse.json({ error: "Missing change." }, { status: 400 });
+  if (body.changes !== undefined) {
+    if (body.change !== undefined || body.images !== undefined) return NextResponse.json({ error: "Send either one change or a list of changes." }, { status: 400 });
+    if (!Array.isArray(body.changes) || body.changes.length === 0) return NextResponse.json({ error: "Nothing changed." }, { status: 400 });
+    if (body.changes.length > MAX_BATCH_CHANGES) {
+      return NextResponse.json({ error: `A request may carry at most ${MAX_BATCH_CHANGES} changes.` }, { status: 400 });
+    }
+  } else if (!body.change || typeof body.change !== "object" || !body.change.target) {
+    return NextResponse.json({ error: "Missing change." }, { status: 400 });
+  }
   if (body.images !== undefined && (!Array.isArray(body.images) || body.images.length > 2)) {
     return NextResponse.json({ error: "Too many images." }, { status: 400 });
   }
   try {
-    const result = await submitSectionChange({ token: user.token, login: user.login, displayName: user.name, change: body.change, images: body.images });
+    const result = await submitSectionChange({ token: user.token, login: user.login, displayName: user.name, change: body.change, changes: body.changes, images: body.images });
     return NextResponse.json(result);
   } catch (e) {
     const status = errorStatus(e);

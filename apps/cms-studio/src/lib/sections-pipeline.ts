@@ -25,11 +25,13 @@ import {
 import {
   assertCompletePRListing,
   assertSafePendingImages,
-  changedOnMainSinceBranching,
+  changedOnMainSinceBranchingMany,
   ciProblem,
   getOctokit,
 } from "./github";
 import { getLiveClubRoles, type ClubRoles } from "./roles";
+import { itemFingerprint } from "./itemFingerprint";
+import { GITHUB_FANOUT_LIMIT, mapWithConcurrency } from "./concurrency";
 import { canManageSections, sectionEditorRole, type SectionEditorRole, type SectionTarget } from "./sections-auth";
 import { OWNER, REPO, MAIN_BRANCH } from "@/lib/repo";
 
@@ -38,48 +40,95 @@ const MAIN = MAIN_BRANCH;
 export const SECTION_BRANCH_RE = /^section\/(club|[a-z0-9-]+)\/[a-z0-9-]+$/;
 const CONFIG_PATH_RE = /^content\/verticals\/([a-z0-9-]+)\/sections\.json$/;
 const SECTION_UPLOAD_RE = /^apps\/main-portal\/public\/uploads\/sections\/(club|[a-z0-9-]+)\/[a-z0-9][a-z0-9_-]*\.(?:png|jpe?g|webp|gif)$/;
-const MAX_SECTION_PR_FILES = 6;
+/** Most files one section request may change, item files and new images together (GitHub's own listing cap for Studio requests). */
+export const MAX_SECTION_PR_FILES = 40;
+/** Most item changes one request may carry. */
+export const MAX_BATCH_CHANGES = 30;
 
 type PRFile = { filename: string; status?: string };
+export interface SectionChangeItem {
+  path: string;
+  status?: string;
+  slug?: string;
+  team?: string;
+}
 export type SectionChangeCheck =
   | { ok: true; kind: "config"; scope: string; path: string; status?: string; uploads: string[] }
-  | { ok: true; kind: "content"; scope: string; type: SectionType; team?: string; slug?: string; path: string; status?: string; uploads: string[] }
+  | {
+      ok: true;
+      kind: "content";
+      scope: string;
+      type: SectionType;
+      /** The first item's team, slug, path and status (the whole request when it is a single change). */
+      team?: string;
+      slug?: string;
+      path: string;
+      status?: string;
+      /** Every changed item file (one for a single change, several for a batch). */
+      items: SectionChangeItem[];
+      uploads: string[];
+    }
   | { ok: false; error: string };
 
 /**
- * A section request changes exactly one section file (one item, one JSON section file, or sections.json)
- * plus, for an added/edited item, newly added images in that scope's upload folder. Nothing else.
+ * A section request changes either exactly one JSON section file / sections.json, or one or MANY item files of
+ * the same scope and type (people may span teams), plus newly added images (events/people only) in that
+ * scope's upload folder. Nothing else.
  */
 export function classifySectionFiles(files: PRFile[]): SectionChangeCheck {
   if (files.length === 0) return { ok: false, error: "This request doesn't change anything." };
   if (files.length > MAX_SECTION_PR_FILES) return { ok: false, error: `A section request may change at most ${MAX_SECTION_PR_FILES} files.` };
   const uploads = files.filter((f) => SECTION_UPLOAD_RE.test(f.filename));
   const rest = files.filter((f) => !SECTION_UPLOAD_RE.test(f.filename));
-  if (rest.length !== 1) return { ok: false, error: "A section request must change exactly one section file." };
-  const main = rest[0];
-  if (main.status !== undefined && !["added", "modified", "removed"].includes(main.status)) {
+  if (rest.length === 0) return { ok: false, error: "A section request must change exactly one section file." };
+  if (rest.some((f) => f.status !== undefined && !["added", "modified", "removed"].includes(f.status))) {
     return { ok: false, error: "Section files can't be renamed or copied through the CMS." };
   }
   if (uploads.some((u) => u.status !== undefined && u.status !== "added")) {
     return { ok: false, error: "A section request may only add new images, never change or remove existing ones." };
   }
-  const cfg = CONFIG_PATH_RE.exec(main.filename);
+  const first = rest[0];
+  const cfg = CONFIG_PATH_RE.exec(first.filename);
   if (cfg) {
+    if (rest.length !== 1) return { ok: false, error: "A section request must change exactly one section file." };
     if (uploads.length) return { ok: false, error: "Changing which sections are shown can't include images." };
-    if (main.status === "removed") return { ok: false, error: "Turn sections off instead of deleting sections.json." };
+    if (first.status === "removed") return { ok: false, error: "Turn sections off instead of deleting sections.json." };
     if (!parseSectionPath(`content/verticals/${cfg[1]}/leaderboard.json`)) return { ok: false, error: `Unknown vertical '${cfg[1]}'.` };
-    return { ok: true, kind: "config", scope: cfg[1], path: main.filename, status: main.status, uploads: [] };
+    return { ok: true, kind: "config", scope: cfg[1], path: first.filename, status: first.status, uploads: [] };
   }
-  const where = parseSectionPath(main.filename);
-  if (!where) return { ok: false, error: `${main.filename} is not a section file the CMS manages.` };
+  const parsed = rest.map((f) => ({ f, where: parseSectionPath(f.filename) }));
+  const unknown = parsed.find((x) => !x.where);
+  if (unknown) return { ok: false, error: `${unknown.f.filename} is not a section file the CMS manages.` };
+  const where = parsed[0].where!;
+  const isJson = SECTION_TYPES[where.type].kind === "json";
+  if (rest.length !== 1 && (isJson || parsed.some((x) => SECTION_TYPES[x.where!.type].kind === "json"))) {
+    return { ok: false, error: "A section request must change exactly one section file." };
+  }
+  if (parsed.some((x) => x.where!.scope !== where.scope || x.where!.type !== where.type)) {
+    return { ok: false, error: "A section request may only change items of one kind in one place." };
+  }
   if (uploads.length) {
-    if (main.status === "removed") return { ok: false, error: "A removal can't include images." };
+    if (parsed.every((x) => x.f.status === "removed")) {
+      return { ok: false, error: rest.length === 1 ? "A removal can't include images." : "A request that only removes items can't include images." };
+    }
     if (where.type !== "events" && where.type !== "people") return { ok: false, error: "Only events and people can include uploaded images." };
     if (uploads.some((u) => SECTION_UPLOAD_RE.exec(u.filename)![1] !== where.scope)) {
       return { ok: false, error: "Images must be added to this section's own upload folder." };
     }
   }
-  return { ok: true, kind: "content", ...where, path: main.filename, status: main.status, uploads: uploads.map((u) => u.filename) };
+  const items: SectionChangeItem[] = parsed.map((x) => ({ path: x.f.filename, status: x.f.status, slug: x.where!.slug, team: x.where!.team }));
+  return {
+    ok: true,
+    kind: "content",
+    scope: where.scope,
+    type: where.type,
+    team: where.team,
+    slug: where.slug,
+    path: first.filename,
+    status: first.status,
+    items,
+    uploads: uploads.map((u) => u.filename),
+  };
 }
 
 /** Frontmatter as YAML: every value written as JSON, which YAML reads back exactly. */
@@ -118,6 +167,13 @@ async function readBase64At(octokit: Octokit, path: string, ref: string): Promis
   } catch {
     return null;
   }
+}
+
+/** An item file as the content API shows it (dates as YYYY-MM-DD, trimmed body). */
+function itemFromText(text: string): { frontmatter: Record<string, unknown>; body: string } {
+  const parsed = safeMatter(text);
+  const data = Object.fromEntries(Object.entries(parsed.data).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v]));
+  return { frontmatter: data, body: parsed.content.trim() };
 }
 
 function parseOnMain(text: string, name: string): unknown {
@@ -165,18 +221,35 @@ export function hasValidSeal(body: string | null | undefined, branch: string, sh
 
 const fail = (message: string, status: number) => Object.assign(new Error(message), { status });
 
-/** Who may change this file: section editors for content; the Head or a Superadmin for sections.json. */
+const ROLE_RANK: SectionEditorRole[] = ["editor", "vertical_head", "pr_head", "superadmin"];
+
+/**
+ * Who may change these files: section editors for content (for EVERY item, per team for people); the Head or a
+ * Superadmin for sections.json. Returns the strongest role held across the items, or null if any item is denied.
+ */
 function roleFor(roles: ClubRoles, login: string, check: Extract<SectionChangeCheck, { ok: true }>): SectionEditorRole | null {
   if (check.kind === "config") {
     if (!canManageSections(roles, login, check.scope)) return null;
     return roles.superadmins.some((s) => s.toLowerCase() === login.toLowerCase()) ? "superadmin" : "vertical_head";
   }
-  return sectionEditorRole(roles, login, { scope: check.scope, type: check.type, team: check.team });
+  let best: SectionEditorRole | null = null;
+  for (const it of check.items) {
+    const r = sectionEditorRole(roles, login, { scope: check.scope, type: check.type, team: it.team });
+    if (!r) return null;
+    if (!best || ROLE_RANK.indexOf(r) > ROLE_RANK.indexOf(best)) best = r;
+  }
+  return best;
+}
+
+/** The first item of a content request that `login` may not edit (for a clear message), or null. */
+function deniedItem(roles: ClubRoles, login: string, check: Extract<SectionChangeCheck, { ok: true }>): SectionChangeItem | null {
+  if (check.kind !== "content") return null;
+  return check.items.find((it) => !sectionEditorRole(roles, login, { scope: check.scope, type: check.type, team: it.team })) ?? null;
 }
 
 export type SectionChange =
-  | { target: SectionTarget; mode: "save"; slug: string; frontmatter: Record<string, unknown>; body?: string; create: boolean }
-  | { target: SectionTarget; mode: "delete"; slug: string }
+  | { target: SectionTarget; mode: "save"; slug: string; frontmatter: Record<string, unknown>; body?: string; create: boolean; base?: string | null }
+  | { target: SectionTarget; mode: "delete"; slug: string; base?: string | null }
   | { target: SectionTarget; mode: "json"; data: unknown }
   | { target: { scope: string; type: "sections" }; mode: "config"; data: unknown };
 
@@ -209,47 +282,53 @@ export function changePath(change: SectionChange): string {
   return `${base}${change.slug}.md`;
 }
 
-/** Open a section request (one change) as the signed-in user. Returns the PR to publish. */
-export async function submitSectionChange(p: {
-  token: string;
-  login: string;
-  displayName?: string;
-  change: SectionChange;
-  images?: SectionImage[];
-  roles?: ClubRoles;
-}): Promise<{ pullNumber: number; prUrl: string; branch: string; headSha: string; request: SectionRequest }> {
-  const octokit = getOctokit(p.token);
-  const roles = p.roles ?? (await getLiveClubRoles(true, { token: p.token }));
-  const { change } = p;
-  const path = changePath(change);
+/** A change inside a batch: item changes only, each carrying its own images. */
+export type BatchChange = Extract<SectionChange, { mode: "save" | "delete" }> & { images?: SectionImage[] };
 
-  // Permission (from main's roles) before anything is written.
-  const check = classifySectionFiles([{ filename: path, status: change.mode === "delete" ? "removed" : "modified" }]);
-  if (!check.ok) throw fail(check.error, 400);
-  const role = roleFor(roles, p.login, check);
-  if (!role) throw fail("You don't have access to edit this section. Ask your vertical's Head.", 403);
+interface Prepared {
+  path: string;
+  status: "added" | "modified" | "removed";
+  text: string | null;
+  uploads: { path: string; content: string }[];
+  unchanged: boolean;
+}
 
+const verb = (s: Prepared["status"]) => (s === "removed" ? "remove" : s === "added" ? "add" : "edit");
+
+/** Build one change's file (and new images) after checking it against main. Nothing is written. */
+async function prepareChange(octokit: Octokit, change: SectionChange, path: string, images: SectionImage[] | undefined, seq: { n: number }): Promise<Prepared> {
   const onMain = await readAt(octokit, path, MAIN);
   let text: string | null = null;
-  const files: { path: string; content: string | null; encoding?: "base64" }[] = [];
+  const uploads: Prepared["uploads"] = [];
+  // What the editor started from (a fingerprint) must still be what is on main; otherwise their change would
+  // silently overwrite, or resurrect, someone else's work.
+  const checkBase = () => {
+    if (!onMain || (change.mode !== "save" && change.mode !== "delete") || typeof change.base !== "string") return;
+    const now = itemFromText(onMain.text);
+    if (itemFingerprint(now.frontmatter, now.body) !== change.base) {
+      throw fail("It was changed on the live site since you started this change. Reload the page and review it again.", 409);
+    }
+  };
   if (change.mode === "delete") {
     if (!onMain) throw fail("That item isn't published, so there is nothing to remove.", 404);
+    checkBase();
   } else if (change.mode === "save") {
     if (change.create && onMain) throw fail(`An item called "${change.slug}" already exists. Pick another short name, or edit it.`, 409);
     if (!change.create && !onMain) throw fail(`"${change.slug}" isn't published, so it can't be edited.`, 404);
+    if (!change.create) checkBase();
     if (!change.frontmatter || typeof change.frontmatter !== "object" || Array.isArray(change.frontmatter)) throw fail("Missing the item's fields.", 400);
     if (change.body !== undefined && typeof change.body !== "string") throw fail("The text must be plain text.", 400);
     for (const k of Object.keys(change.frontmatter)) if (!/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k)) throw fail("Unknown field in this item.", 400);
     const fm = { ...change.frontmatter };
-    if (p.images?.length) {
-      if (new Set(p.images.map((i) => i.field)).size !== p.images.length) throw fail("Only one image per field.", 400);
-      assertSafePendingImages(p.images.map((i) => ({ filename: i.filename, base64: i.base64, placeholderUrl: "" })));
+    if (images?.length) {
+      if (new Set(images.map((i) => i.field)).size !== images.length) throw fail("Only one image per field.", 400);
+      assertSafePendingImages(images.map((i) => ({ filename: i.filename, base64: i.base64, placeholderUrl: "" })));
       const allowedField = change.target.type === "events" ? "poster" : change.target.type === "people" ? "photo" : null;
-      for (const [i, img] of p.images.entries()) {
+      for (const img of images) {
         if (img.field !== allowedField) throw fail("This section doesn't take an uploaded image there.", 400);
         const ext = img.filename.toLowerCase().match(/\.(png|jpe?g|webp|gif)$/)![1];
-        const name = `${change.slug}-${Date.now().toString(36)}${i}.${ext}`;
-        files.push({ path: `apps/main-portal/public/uploads/sections/${change.target.scope}/${name}`, content: img.base64, encoding: "base64" });
+        const name = `${change.slug}-${Date.now().toString(36)}${seq.n++}.${ext}`;
+        uploads.push({ path: `apps/main-portal/public/uploads/sections/${change.target.scope}/${name}`, content: img.base64 });
         fm[img.field] = `/uploads/sections/${change.target.scope}/${name}`;
       }
     }
@@ -260,15 +339,111 @@ export async function submitSectionChange(p: {
   if (text !== null) {
     const problems = sectionFileProblems(path, text);
     if (problems.length) throw fail(problems.slice(0, 3).join(" · "), 400);
-    if (onMain && onMain.text === text && files.length === 0) throw fail("Nothing changed.", 400);
     // No sections.json means "blogs only", so an empty list on a vertical without the file changes nothing.
     if (!onMain && change.mode === "config" && ((change.data as { sections?: unknown[] })?.sections ?? []).length === 0) {
       throw fail("Nothing changed: no sections are switched on yet.", 400);
     }
   }
-  files.unshift({ path, content: text });
+  return {
+    path,
+    status: change.mode === "delete" ? "removed" : onMain ? "modified" : "added",
+    text,
+    uploads,
+    unchanged: text !== null && !!onMain && onMain.text === text && uploads.length === 0,
+  };
+}
 
-  // One commit on a fresh branch from main: the section file (+ any new images).
+const itemName = (c: SectionChange) => ("slug" in c ? `“${c.slug}”` : "this change");
+
+/**
+ * Open a section request as the signed-in user. Either one `change` (any mode) or `changes`: many item
+ * changes of one scope and type, saved as ONE request (one commit, one pull request). Everything is checked
+ * (permission per item, schema, existence on main) before anything is written.
+ */
+export async function submitSectionChange(p: {
+  token: string;
+  login: string;
+  displayName?: string;
+  change?: SectionChange;
+  changes?: BatchChange[];
+  images?: SectionImage[];
+  roles?: ClubRoles;
+}): Promise<{ pullNumber: number; prUrl: string; branch: string; headSha: string; request: SectionRequest }> {
+  const octokit = getOctokit(p.token);
+  const roles = p.roles ?? (await getLiveClubRoles(true, { token: p.token }));
+  let list: { change: SectionChange; images?: SectionImage[] }[];
+  if (p.changes !== undefined) {
+    if (!Array.isArray(p.changes) || p.changes.length === 0) throw fail("Nothing changed.", 400);
+    if (p.changes.length > MAX_BATCH_CHANGES) throw fail(`A request may carry at most ${MAX_BATCH_CHANGES} changes. Save these first, then add the rest.`, 400);
+    list = p.changes.map((c) => {
+      if (!c || typeof c !== "object" || !c.target || typeof c.target !== "object") throw fail("Missing change.", 400);
+      if (c.mode !== "save" && c.mode !== "delete") throw fail("Only items can be saved together; JSON sections are saved on their own.", 400);
+      const { images, ...change } = c;
+      if (images !== undefined && (!Array.isArray(images) || images.length > 2)) throw fail("Too many images.", 400);
+      return { change: change as SectionChange, images };
+    });
+  } else if (p.change) {
+    list = [{ change: p.change, images: p.images }];
+  } else {
+    throw fail("Missing change.", 400);
+  }
+  const batch = list.length > 1;
+
+  // Same scope + type for all, every target real, no item twice (nothing is read or written yet).
+  const paths = list.map((x) => changePath(x.change));
+  if (new Set(paths).size !== paths.length) throw fail("The same item is in this request twice.", 400);
+  const t0 = list[0].change.target;
+  if (list.some((x) => x.change.target.scope !== t0.scope || x.change.target.type !== t0.type)) {
+    throw fail("A request can only hold changes to one kind of item in one place.", 400);
+  }
+  // Permission (from main's roles) for EVERY item before anything is written.
+  let role: SectionEditorRole | null = null;
+  for (const [i, x] of list.entries()) {
+    const check = classifySectionFiles([{ filename: paths[i], status: x.change.mode === "delete" ? "removed" : "modified" }]);
+    if (!check.ok) throw fail(check.error, 400);
+    const r = roleFor(roles, p.login, check);
+    if (!r) {
+      const team = check.kind === "content" ? check.team : undefined;
+      throw fail(
+        batch
+          ? `You don't have access to edit ${itemName(x.change)}${team ? ` (team ${team})` : ""}. Take it out of this request, or ask your vertical's Head.`
+          : "You don't have access to edit this section. Ask your vertical's Head.",
+        403
+      );
+    }
+    if (!role || ROLE_RANK.indexOf(r) > ROLE_RANK.indexOf(role)) role = r;
+  }
+
+  // Validate every change against main before writing.
+  const seq = { n: 0 };
+  // Read a few at a time; the first failure in list order is the one reported.
+  const results = await mapWithConcurrency(list, GITHUB_FANOUT_LIMIT, async (x, i) => {
+    try {
+      return { ok: true as const, value: await prepareChange(octokit, x.change, paths[i], x.images, seq) };
+    } catch (e) {
+      return { ok: false as const, error: e as Error };
+    }
+  });
+  const prepared: Prepared[] = [];
+  for (const [i, r] of results.entries()) {
+    if (!r.ok) {
+      if (!batch) throw r.error;
+      throw fail(`${itemName(list[i].change)}: ${r.error.message}`, (r.error as { status?: number }).status ?? 400);
+    }
+    prepared.push(r.value);
+  }
+  const keep = prepared.map((x, i) => ({ x, change: list[i].change })).filter((e) => !e.x.unchanged);
+  if (keep.length === 0) throw fail("Nothing changed.", 400);
+  const changed = keep.map((e) => e.x);
+
+  const files: { path: string; content: string | null; encoding?: "base64" }[] = [];
+  for (const x of changed) {
+    files.push({ path: x.path, content: x.text });
+    for (const u of x.uploads) files.push({ path: u.path, content: u.content, encoding: "base64" });
+  }
+  if (files.length > MAX_SECTION_PR_FILES) throw fail(`A request may change at most ${MAX_SECTION_PR_FILES} files, pictures included. Save fewer changes at once.`, 400);
+
+  // One commit on a fresh branch from main: the section file(s) (+ any new images).
   const { data: ref } = await octokit.git.getRef({ owner: OWNER, repo: REPO, ref: `heads/${MAIN}` });
   const { data: base } = await octokit.git.getCommit({ owner: OWNER, repo: REPO, commit_sha: ref.object.sha });
   const tree = [];
@@ -283,30 +458,42 @@ export async function submitSectionChange(p: {
     }
   }
   const { data: newTree } = await octokit.git.createTree({ owner: OWNER, repo: REPO, base_tree: base.tree.sha, tree });
-  const label = change.mode === "config" ? "sections" : SECTION_TYPES[change.target.type].label.toLowerCase();
-  const what = change.mode === "config" || change.mode === "json" ? `update ${label}` : `${change.mode === "delete" ? "remove" : change.create ? "add" : "edit"} ${label} ${change.slug}`;
-  const scopeTag = change.target.scope;
+  const first = keep[0].change;
+  const scopeTag = first.target.scope;
+  const prefix = changed.every((x) => x.status === "removed") ? "chore" : "feat";
+  let what: string;
+  if (changed.length > 1) {
+    const count = (s: Prepared["status"]) => changed.filter((x) => x.status === s).length;
+    const parts = (["added", "modified", "removed"] as const).filter((s) => count(s)).map((s) => `${verb(s)} ${count(s)}`);
+    what = `update ${SECTION_TYPES[first.target.type as SectionType].label.toLowerCase()}: ${parts.join(", ")}`;
+  } else {
+    const label = first.mode === "config" ? "sections" : SECTION_TYPES[first.target.type].label.toLowerCase();
+    what = first.mode === "config" || first.mode === "json" ? `update ${label}` : `${verb(changed[0].status)} ${label} ${first.slug}`;
+  }
   const { data: commit } = await octokit.git.createCommit({
     owner: OWNER,
     repo: REPO,
-    message: `${change.mode === "delete" ? "chore" : "feat"}(${scopeTag}): ${what} [skip vercel]`,
+    message: `${prefix}(${scopeTag}): ${what} [skip vercel]`,
     tree: newTree.sha,
     parents: [ref.object.sha],
     author: { name: p.displayName || p.login, email: `${p.login}@users.noreply.github.com` },
   });
-  const slugPart = change.mode === "save" || change.mode === "delete" ? `-${change.slug}` : "";
-  const branch = `section/${scopeTag}/${change.mode === "config" ? "sections" : change.target.type}${slugPart}-${Date.now().toString().slice(-6)}`.slice(0, 120);
+  const stamp = Date.now().toString().slice(-6);
+  const branch =
+    changed.length > 1
+      ? `section/${scopeTag}/${first.target.type}-batch-${stamp}`
+      : `section/${scopeTag}/${first.mode === "config" ? "sections" : first.target.type}${first.mode === "save" || first.mode === "delete" ? `-${first.slug}` : ""}-${stamp}`.slice(0, 120);
   if (!SECTION_BRANCH_RE.test(branch)) throw fail("Couldn't name the request branch.", 500);
   await octokit.git.createRef({ owner: OWNER, repo: REPO, ref: `refs/heads/${branch}`, sha: commit.sha });
   let pr;
   try {
     ({ data: pr } = await octokit.pulls.create({
-    owner: OWNER,
-    repo: REPO,
-    head: branch,
-    base: MAIN,
-    title: `${change.mode === "delete" ? "chore" : "feat"}(${scopeTag}): ${what}`,
-    body: `Section change from CMS Studio by @${p.login} (${role}).\n\nIt is published from the Studio's Sections screen once the site checks pass. Changing this branch on GitHub blocks publishing; withdraw it and make the change in the Studio instead.
+      owner: OWNER,
+      repo: REPO,
+      head: branch,
+      base: MAIN,
+      title: `${prefix}(${scopeTag}): ${what}`,
+      body: `Section change from CMS Studio by @${p.login} (${role}).\n\nIt is published from the Studio's Sections screen once the site checks pass. Changing this branch on GitHub blocks publishing; withdraw it and make the change in the Studio instead.
 
 <!-- cms-section-seal:${studioSeal(branch, commit.sha)} -->`,
     }));
@@ -319,9 +506,8 @@ export async function submitSectionChange(p: {
     }
     throw err;
   }
-  const written = classifySectionFiles(
-    files.map((f, i) => ({ filename: f.path, status: i === 0 ? (change.mode === "delete" ? "removed" : onMain ? "modified" : "added") : "added" }))
-  );
+  const statusOf = new Map(changed.map((x) => [x.path, x.status]));
+  const written = classifySectionFiles(files.map((f) => ({ filename: f.path, status: statusOf.get(f.path) ?? "added" })));
   const request: SectionRequest = {
     pullNumber: pr.number,
     title: pr.title,
@@ -418,40 +604,65 @@ export async function publishSectionRequest(p: {
     return { status: 403, message: "This request was changed outside the Studio, so it can't be published. Withdraw it and make the change again.", code: "changed-outside" };
   }
   const prAuthor = pr.user?.login || "";
-  if (!prAuthor || !roleFor(roles, prAuthor, check)) {
-    return { status: 403, message: `@${prAuthor || "unknown"} made this request but isn't allowed to edit this section now, so it can't be published.` };
+  if (!prAuthor) return { status: 403, message: "@unknown made this request but isn't allowed to edit this section now, so it can't be published." };
+  if (!roleFor(roles, prAuthor, check)) {
+    const who = check.kind === "content" ? deniedItem(roles, prAuthor, check) : null;
+    return {
+      status: 403,
+      message: `@${prAuthor} made this request but isn't allowed to edit ${who ? `${who.slug ? `“${who.slug}”${who.team ? ` (team ${who.team})` : ""}` : "this section"}` : "this section"} now, so it can't be published.`,
+    };
   }
 
   // The exact content being published must be valid (CI also checks, but this runs on trusted code).
-  if (check.status !== "removed") {
-    const file = await readAt(octokit, check.path, headSha);
-    if (!file) return { status: 409, message: "Couldn't read this request's file." };
-    const problems = sectionFileProblems(check.path, file.text);
-    if (problems.length) return { status: 409, message: `This change isn't valid: ${problems.slice(0, 3).join(" · ")}` };
-    // New images: real pictures within the size limit, and each one actually used by this item.
-    for (const up of check.uploads) {
-      const b64 = await readBase64At(octokit, up, headSha);
-      try {
-        assertSafePendingImages([{ filename: up, base64: b64 ?? "", placeholderUrl: "" }]);
-      } catch {
-        return { status: 409, message: `${up.split("/").pop()} isn't a valid image (JPG, PNG, WebP or GIF up to 3 MB).` };
-      }
-      if (!file.text.includes(up.replace("apps/main-portal/public", ""))) {
-        return { status: 409, message: `${up.split("/").pop()} is added but not used by this item.` };
-      }
+  const entries = check.kind === "content" ? check.items : [{ path: check.path, status: check.status, slug: undefined as string | undefined }];
+  const toRead = entries.filter((it) => it.status !== "removed");
+  const read = await mapWithConcurrency(toRead, GITHUB_FANOUT_LIMIT, (it) => readAt(octokit, it.path, headSha));
+  /** Picture paths the added/edited items point at (their poster / photo field). */
+  const usedImages = new Set<string>();
+  for (const [i, it] of toRead.entries()) {
+    const file = read[i];
+    const name = it.slug ? `“${it.slug}”: ` : "";
+    if (!file) return { status: 409, message: `${name}Couldn't read this request's file.` };
+    const problems = sectionFileProblems(it.path, file.text);
+    if (problems.length) return { status: 409, message: `${name}This change isn't valid: ${problems.slice(0, 3).join(" · ")}` };
+    if (check.kind === "content" && SECTION_TYPES[check.type].kind === "items") {
+      const fm = safeMatter(file.text).data;
+      for (const field of ["poster", "photo"]) if (typeof fm[field] === "string") usedImages.add(fm[field] as string);
     }
   }
-  const stale = await changedOnMainSinceBranching(octokit, check.path, headSha);
-  if (stale) return { status: 409, message: stale, code: "stale" };
+  // New images: real pictures within the size limit, and each one is the poster/photo of an added or edited item.
+  for (const up of check.uploads) {
+    const b64 = await readBase64At(octokit, up, headSha);
+    try {
+      assertSafePendingImages([{ filename: up, base64: b64 ?? "", placeholderUrl: "" }]);
+    } catch {
+      return { status: 409, message: `${up.split("/").pop()} isn't a valid image (JPG, PNG, WebP or GIF up to 3 MB).` };
+    }
+    const ref = up.replace("apps/main-portal/public", "");
+    if (!usedImages.has(ref)) {
+      return { status: 409, message: `${up.split("/").pop()} is added but not used by ${entries.length > 1 ? "any item in this request" : "this item"}.` };
+    }
+  }
+  // Nothing in the request may have changed on main since it was opened (every file; one comparison for all).
+  const stale = await changedOnMainSinceBranchingMany(octokit, entries.map((e) => e.path), headSha);
+  if (stale) {
+    const it = entries.find((e) => e.path === stale.path);
+    return { status: 409, message: it?.slug ? `“${it.slug}”: ${stale.message}` : stale.message, code: "stale" };
+  }
   const ci = await ciProblem(octokit, headSha, { requireSuccess: true });
   if (ci) return { status: 409, message: ci, code: ciStateFromMessage(ci) === "failed" ? "ci-failed" : "ci-waiting" };
 
   const publishToken = process.env.CMS_PUBLISH_TOKEN || process.env.GITHUB_ADMIN_TOKEN;
   if (!publishToken) return { status: 503, message: "Publishing isn't set up on this server yet (missing publish token). Ask the site owner." };
   const label = check.kind === "config" ? "sections" : SECTION_TYPES[check.type].label.toLowerCase();
+  const allRemoved = entries.every((e) => e.status === "removed");
   const what =
-    check.kind === "content" && check.slug ? `${check.status === "removed" ? "remove" : "update"} ${label} ${check.slug}` : `update ${label}`;
-  const subject = `${check.status === "removed" ? "chore" : "feat"}(${check.scope}): ${what} (#${p.pullNumber})`;
+    check.kind === "content" && check.items.length > 1
+      ? `update ${label} (${check.items.length} changes)`
+      : check.kind === "content" && check.slug
+        ? `${check.status === "removed" ? "remove" : "update"} ${label} ${check.slug}`
+        : `update ${label}`;
+  const subject = `${allRemoved ? "chore" : "feat"}(${check.scope}): ${what} (#${p.pullNumber})`;
   try {
     const { data: merged } = await getOctokit(publishToken).pulls.merge({
       owner: OWNER,
@@ -534,9 +745,7 @@ export async function readSectionFromMain(token: string, target: SectionTarget |
     names.map(async (f: { name: string; path: string }) => {
       const file = await readAt(octokit, f.path, MAIN);
       if (!file) return null;
-      const parsed = safeMatter(file.text);
-      const data = Object.fromEntries(Object.entries(parsed.data).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v]));
-      return { slug: f.name.slice(0, -3), frontmatter: data, body: parsed.content.trim() };
+      return { slug: f.name.slice(0, -3), ...itemFromText(file.text) };
     })
   );
   return items.filter(Boolean);

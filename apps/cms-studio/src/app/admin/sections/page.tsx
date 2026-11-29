@@ -13,11 +13,13 @@ import ItemEditor, { type ItemSubmit } from "@/components/sections/ItemEditor";
 import LeaderboardEditor from "@/components/sections/LeaderboardEditor";
 import RoadmapEditor from "@/components/sections/RoadmapEditor";
 import PendingChanges from "@/components/sections/PendingChanges";
+import { itemFingerprint } from "@/lib/itemFingerprint";
 import {
   parseTray,
+  pruneTrays,
   serializeTray,
-  settleTray,
   shownItems,
+  staleChanges,
   stageKey,
   stageRemove,
   stageSave,
@@ -26,7 +28,9 @@ import {
   toRequestChanges,
   trayProblem,
   trayStorageKey,
+  trayTeams,
   unstage,
+  type PublishedFingerprints,
   type StagedChange,
   type Tray,
 } from "@/components/sections/tray";
@@ -68,6 +72,7 @@ type EditorState =
   | { kind: "json" };
 
 const typeLabel = (t: SectionType) => SECTION_TYPES[t].label;
+const fingerprintsOf = (items: Item[]): Record<string, string> => Object.fromEntries(items.map((i) => [i.slug, itemFingerprint(i.frontmatter, i.body)]));
 
 /**
  * Sections: Heads (and anyone they give access to) manage the portal sections that are driven from the CMS.
@@ -103,7 +108,7 @@ export default function SectionsPage() {
   const [settling, setSettling] = useState(false);
   const rereadTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const reread = useRef<() => void>(() => {});
-  const trayKey = scope && type ? trayStorageKey(scope, type) : "";
+  const trayKey = overview && scope && type ? trayStorageKey(overview.login, scope, type) : "";
   const tray: Tray = trayState.key === trayKey ? trayState.items : [];
   const setTray = (fn: (t: Tray) => Tray) => setTrayState((s) => ({ key: trayKey, items: fn(s.key === trayKey ? s.items : []) }));
   useUnsavedGuard(editorDirty || configDirty || accessDirty || prDirty || tray.length > 0);
@@ -136,6 +141,15 @@ export default function SectionsPage() {
       }
     }
   }, [trayState]);
+  // Forget stored trays for sections this person can no longer edit.
+  useEffect(() => {
+    if (!overview) return;
+    try {
+      pruneTrays(window.localStorage, overview.login, overview.targets.map((t) => t.scope));
+    } catch {
+      // storage unavailable
+    }
+  }, [overview]);
   const closeEditor = () => {
     setEditor(null);
     setEditorDirty(false);
@@ -291,17 +305,43 @@ export default function SectionsPage() {
   const itemTeam = needsTeam ? team : undefined;
   const teamLabel = (t: string) => (CLUB_TEAMS.includes(t) ? teamName(t) : scopeName(t));
 
-  // Settle the tray against what is really published once this section's list has loaded.
+  // What is published now, per team, to tell which staged changes are out of date (nothing is converted
+  // silently: see staleReason). This team's list is the one on screen; other teams' lists are fetched.
+  const [otherFps, setOtherFps] = useState<{ key: string; fps: PublishedFingerprints }>({ key: "", fps: {} });
+  const fetchTeamFps = async (t: string): Promise<Record<string, string>> => {
+    const qs = new URLSearchParams({ scope, type: type as string });
+    if (t) qs.set("team", t);
+    const { ok, data } = await readApiJson(await fetch(`/api/sections/content?${qs}`));
+    if (!ok) throw new Error(data.error || "Couldn't check what is published");
+    return fingerprintsOf(Array.isArray(data.data) ? (data.data as Item[]) : []);
+  };
+  const teamsSig = trayTeams(tray).join("|");
   useEffect(() => {
-    if (!trayKey || !type || contentFor !== ckey || !Array.isArray(content)) return;
-    const slugs = (content as Item[]).map((i) => i.slug);
-    setTrayState((s) => {
-      if (s.key !== trayKey) return s;
-      const settled = settleTray(s.items, itemTeam, slugs);
-      return JSON.stringify(settled) === JSON.stringify(s.items) ? s : { key: s.key, items: settled };
-    });
+    if (!trayKey || !teamsSig) return;
+    const others = teamsSig.split("|").filter((t) => t !== (itemTeam ?? ""));
+    if (others.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const fps: PublishedFingerprints = {};
+      for (const t of others) {
+        try {
+          fps[t] = await fetchTeamFps(t);
+        } catch {
+          // left unchecked here; saving checks again and the server refuses anything out of date
+        }
+      }
+      if (!cancelled) setOtherFps({ key: trayKey, fps });
+    })();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content, contentFor, ckey, trayKey]);
+  }, [trayKey, teamsSig, itemTeam, content]);
+  const livePublished: PublishedFingerprints = {
+    ...(otherFps.key === trayKey ? otherFps.fps : {}),
+    ...(contentFor === ckey && Array.isArray(content) ? { [itemTeam ?? ""]: fingerprintsOf(content as Item[]) } : {}),
+  };
+  const stale = staleChanges(tray, livePublished);
 
   /** Item forms stage into the tray instead of saving a request each time. */
   const submitItem = (s: ItemSubmit) => {
@@ -319,7 +359,12 @@ export default function SectionsPage() {
       body: s.body,
       ...(s.images.length ? { images: s.images } : {}),
     };
-    const next = stageSave(tray, staged, onMain);
+    const existing = onMain ? (content as Item[]).find((i) => i.slug === s.slug) : undefined;
+    if (existing && stagedFor(tray, itemTeam, s.slug)?.op === "add") {
+      toast.error(`An item called "${s.slug}" was published after you added this. Undo it in your pending changes and add yours again with another short name.`);
+      return;
+    }
+    const next = stageSave(tray, staged, onMain, existing ? itemFingerprint(existing.frontmatter, existing.body) : undefined);
     const problem = trayProblem(next);
     if (problem) {
       toast.error(problem);
@@ -332,7 +377,7 @@ export default function SectionsPage() {
 
   const removeItem = (item: Item) => {
     if (!type) return;
-    setTray((t) => stageRemove(t, { slug: item.slug, team: itemTeam, title: itemTitle(type, item.frontmatter, item.slug) }, true));
+    setTray((t) => stageRemove(t, { slug: item.slug, team: itemTeam, title: itemTitle(type, item.frontmatter, item.slug) }, true, itemFingerprint(item.frontmatter, item.body)));
   };
 
   const saveTray = async () => {
@@ -340,6 +385,20 @@ export default function SectionsPage() {
     const problem = trayProblem(tray);
     if (problem) {
       toast.error(problem);
+      return;
+    }
+    // Look at what is published right now, for every team in the tray, before saving anything.
+    try {
+      const fresh: PublishedFingerprints = {};
+      for (const t of trayTeams(tray)) fresh[t] = await fetchTeamFps(t);
+      if (Object.keys(staleChanges(tray, fresh)).length > 0) {
+        setOtherFps({ key: trayKey, fps: fresh });
+        void loadContent(true);
+        toast.error("Some pending changes are out of date: the live site changed after you staged them. Review or undo them (marked in red), then save.");
+        return;
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't check what is published. Try again.");
       return;
     }
     const ok = await sendBody({ changes: toRequestChanges(tray, scope, type) });
@@ -508,6 +567,7 @@ export default function SectionsPage() {
                 disabled={locked}
                 onUndo={(key) => setTray((t) => unstage(t, key))}
                 onSave={() => void saveTray()}
+                stale={stale}
               />
             ) : null}
 
@@ -584,7 +644,7 @@ export default function SectionsPage() {
                   rows.map(({ item, row }) => {
                     const staged = stagedFor(tray, itemTeam, row.slug);
                     return (
-                      <Card key={row.slug} className={`flex flex-wrap items-center gap-3 ${row.badge === "removed" ? "opacity-70" : ""}`}>
+                      <Card key={`${row.badge ?? "live"}-${row.slug}`} className={`flex flex-wrap items-center gap-3 ${row.badge === "removed" ? "opacity-70" : ""}`}>
                         <div className="min-w-0 flex-1">
                           <p className={`truncate font-semibold ${row.badge === "removed" ? "line-through" : ""}`}>{row.title}</p>
                           <p className="truncate text-[13px] text-muted">{row.subtitle || row.slug}</p>

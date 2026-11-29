@@ -4,7 +4,15 @@ import {
   parseTray,
   saveLabel,
   serializeTray,
-  settleTray,
+  clearUserTrays,
+  pruneTrays,
+  staleChanges,
+  staleReason,
+  trayFileCount,
+  trayStorageKey,
+  trayTeams,
+  TRAY_MAX_FILES,
+  TRAY_MAX_REQUEST_BYTES,
   shownItems,
   stageKey,
   stageRemove,
@@ -101,22 +109,76 @@ describe("the list reflects the tray", () => {
   });
 });
 
-describe("settling against a fresh read of what is published", () => {
-  it("adds_that_now_exist_become_edits_and_edits_of_vanished_items_become_adds_and_dead_removals_drop", () => {
-    const t: Tray = [
-      ...save("a", false),
-      ...save("b", true),
-      ...stageRemove([], { slug: "c", title: "c" }, true),
-      ...stageRemove([], { slug: "d", title: "d" }, true),
-      ...save("z", false, [], "pr"),
+describe("a stale tray never silently changes meaning", () => {
+  const fps = (team: string, o: Record<string, string>) => ({ [team]: o });
+
+  it("an_add_for_an_item_someone_else_published_is_marked_changed_and_stays_an_add", () => {
+    const t = save("a", false);
+    expect(staleReason(t[0], "fp1")).toMatch(/Someone published an item with this short name/);
+    expect(staleChanges(t, fps("", { a: "fp1" }))).toEqual({ "/a": expect.stringMatching(/Someone published/) });
+    expect(t[0].op).toBe("add");
+    expect(staleChanges(t, fps("", {}))).toEqual({});
+  });
+
+  it("an_edit_of_a_removed_item_is_marked_changed_and_does_not_become_an_add", () => {
+    const t = stageSave([], { slug: "b", title: "b", frontmatter: fm, body: "" }, true, "fp1");
+    expect(staleReason(t[0], undefined)).toMatch(/removed from the live site/);
+    expect(t[0].op).toBe("edit");
+  });
+
+  it("an_edit_made_before_someone_elses_newer_edit_is_marked_changed_since_you_staged_it", () => {
+    const t = stageSave([], { slug: "b", title: "b", frontmatter: fm, body: "" }, true, "fp1");
+    expect(staleReason(t[0], "fp1")).toBeNull();
+    expect(staleReason(t[0], "fp2")).toMatch(/Changed since you staged this/);
+    const rm = stageRemove([], { slug: "c", title: "c" }, true, "fp1");
+    expect(staleReason(rm[0], "fp1")).toBeNull();
+    expect(staleReason(rm[0], "fp9")).toMatch(/Changed since you staged this/);
+    expect(staleReason(rm[0], undefined)).toMatch(/already gone/);
+  });
+
+  it("a_change_with_no_recorded_base_cannot_be_trusted_and_needs_review", () => {
+    const old: StagedChange = { op: "edit", slug: "b", title: "b", frontmatter: fm };
+    expect(staleReason(old, "fp1")).toMatch(/Changed since/);
+  });
+
+  it("every_team_in_the_tray_is_judged_by_its_own_published_list", () => {
+    const t = [...save("a", false, [], "pr"), ...stageSave([], { slug: "b", team: "ai-ml", title: "b", frontmatter: fm, body: "" }, true, "fp1")];
+    expect(trayTeams(t).sort()).toEqual(["ai-ml", "pr"]);
+    const stale = staleChanges(t, { pr: { a: "x" }, "ai-ml": { b: "fp2" } });
+    expect(Object.keys(stale).sort()).toEqual(["ai-ml/b", "pr/a"]);
+    // a team whose list isn't known yet is not judged
+    expect(staleChanges(t, { pr: {} })).toEqual({});
+  });
+
+  it("the_base_is_sent_to_the_server_for_edits_removals_and_adds", () => {
+    const t = [
+      ...stageSave([], { slug: "e", title: "e", frontmatter: fm, body: "" }, true, "fp1"),
+      ...stageSave([], { slug: "n", title: "n", frontmatter: fm, body: "" }, false),
+      ...stageRemove([], { slug: "r", title: "r" }, true, "fp3"),
     ];
-    const settled = settleTray(t, undefined, ["a", "c"]);
-    expect(settled.map((c) => [c.slug, c.op])).toEqual([
-      ["a", "edit"],
-      ["b", "add"],
-      ["c", "remove"],
-      ["z", "add"],
-    ]);
+    expect(toRequestChanges(t, "ai-ml", "events").map((c) => ("base" in c ? c.base : "none"))).toEqual(["fp1", null, "fp3"]);
+    expect(parseTray(serializeTray(t)).map((c) => c.base)).toEqual(["fp1", null, "fp3"]);
+  });
+});
+
+describe("trays belong to the signed-in person", () => {
+  const store = (keys: string[]) => {
+    const k = [...keys];
+    return { get length() { return k.length; }, key: (i: number) => k[i] ?? null, removeItem: (x: string) => void k.splice(k.indexOf(x), 1), left: () => [...k] };
+  };
+  it("the_storage_key_includes_the_login_so_two_people_never_share_a_tray", () => {
+    expect(trayStorageKey("Asha", "ai-ml", "events")).toBe("cc-studio-sections-tray:asha:ai-ml/events");
+    expect(trayStorageKey("asha", "ai-ml", "events")).not.toBe(trayStorageKey("ben", "ai-ml", "events"));
+  });
+  it("signing_out_clears_that_persons_trays_and_old_ownerless_ones_but_not_other_peoples", () => {
+    const s = store([trayStorageKey("asha", "ai-ml", "events"), trayStorageKey("asha", "club", "people"), trayStorageKey("ben", "ai-ml", "events"), "cc-studio-sections-tray:ai-ml/events", "other-key"]);
+    expect(clearUserTrays(s, "Asha")).toBe(3);
+    expect(s.left()).toEqual([trayStorageKey("ben", "ai-ml", "events"), "other-key"]);
+  });
+  it("trays_for_sections_the_person_can_no_longer_edit_are_pruned", () => {
+    const s = store([trayStorageKey("asha", "ai-ml", "events"), trayStorageKey("asha", "full-stack", "events"), trayStorageKey("ben", "full-stack", "events")]);
+    expect(pruneTrays(s, "asha", ["ai-ml"])).toBe(1);
+    expect(s.left()).toEqual([trayStorageKey("asha", "ai-ml", "events"), trayStorageKey("ben", "full-stack", "events")]);
   });
 });
 
@@ -129,6 +191,19 @@ describe("size and count caps", () => {
     const big = save("b", false, ok, undefined, { images: img(TRAY_MAX_IMAGE_BYTES) });
     expect(trayProblem(big)).toMatch(/too big/);
   });
+  it("items_plus_pictures_over_the_servers_forty_file_cap_are_refused", async () => {
+    const oneImg = [{ field: "poster" as const, filename: "a.png", base64: "x" }];
+    const t = Array.from({ length: 21 }, (_, i) => save(`s${i}`, false, [], undefined, { images: oneImg })[0]);
+    expect(trayFileCount(t)).toBe(42);
+    expect(trayProblem(t)).toMatch(/at most 40 files/);
+    expect(trayProblem(t.slice(0, 20))).toBeNull();
+    const { MAX_SECTION_PR_FILES } = await import("@/lib/sections-pipeline");
+    expect(TRAY_MAX_FILES).toBe(MAX_SECTION_PR_FILES);
+  });
+  it("a_request_over_the_size_limit_is_refused_even_without_pictures", () => {
+    const t = save("a", false, [], undefined, { body: "y".repeat(TRAY_MAX_REQUEST_BYTES) });
+    expect(trayProblem(t)).toMatch(/too big/);
+  });
   it("more_than_the_most_changes_is_refused", () => {
     const many = Array.from({ length: TRAY_MAX_CHANGES + 1 }, (_, i) => save(`s${i}`, false)[0]);
     expect(trayProblem(many)).toMatch(/at most/);
@@ -140,7 +215,7 @@ describe("what is sent", () => {
   it("builds_the_changes_list_the_server_takes", () => {
     const t = [...save("a", false, [], "pr", { images: [{ field: "photo", filename: "p.png", base64: "AA" }] }), ...stageRemove([], { slug: "b", team: "pr", title: "b" }, true)];
     expect(toRequestChanges(t, "club", "people")).toEqual([
-      { target: { scope: "club", type: "people", team: "pr" }, mode: "save", slug: "a", frontmatter: fm, body: "", create: true, images: [{ field: "photo", filename: "p.png", base64: "AA" }] },
+      { target: { scope: "club", type: "people", team: "pr" }, mode: "save", slug: "a", frontmatter: fm, body: "", create: true, base: null, images: [{ field: "photo", filename: "p.png", base64: "AA" }] },
       { target: { scope: "club", type: "people", team: "pr" }, mode: "delete", slug: "b" },
     ]);
   });
@@ -172,5 +247,17 @@ describe("request labels for batches", () => {
     const items = [{ path: "a", status: "added" }, { path: "b", status: "added" }, { path: "c", status: "removed" }];
     expect(requestLabel({ ...base, check: { ok: true, kind: "content", scope: "club", type: "people", items } })).toBe("Update 3 people in Club (2 added, 1 removed)");
     expect(requestLabel({ ...base, check: { ok: true, kind: "content", scope: "ai-ml", type: "events", slug: "a", status: "added", items: items.slice(0, 1) } })).toMatch(/^Add events? “a”/);
+  });
+
+  it("a_batch_lists_which_items_it_changes_with_the_team_and_caps_at_eight", async () => {
+    const { requestItemLines } = await import("./RequestsList");
+    const base = { pullNumber: 1, title: "t", author: "a", branch: "b", headSha: "s", url: "u", createdAt: "x", ci: "ready" as const, ciMessage: null };
+    const mk = (n: number) => Array.from({ length: n }, (_, k) => ({ path: `p${k}`, status: k === 0 ? "removed" : "added", slug: `s${k}`, team: "pr" }));
+    const req = (items: ReturnType<typeof mk>) => ({ ...base, check: { ok: true as const, kind: "content" as const, scope: "club", type: "people" as const, items } });
+    expect(requestItemLines(req(mk(3)), (t) => t.toUpperCase())).toEqual(["Remove s0 · PR", "Add s1 · PR", "Add s2 · PR"]);
+    const many = requestItemLines(req(mk(11)));
+    expect(many).toHaveLength(9);
+    expect(many[8]).toBe("+3 more");
+    expect(requestItemLines(req(mk(1)))).toEqual([]);
   });
 });

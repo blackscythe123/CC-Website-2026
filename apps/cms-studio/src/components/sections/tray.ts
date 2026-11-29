@@ -19,6 +19,11 @@ export interface StagedChange {
   frontmatter?: Record<string, unknown>;
   body?: string;
   images?: StagedImage[];
+  /**
+   * Fingerprint (lib/itemFingerprint) of the published item this change was made from; null for an add.
+   * Missing (older trays) means "can't tell", which is treated as changed since.
+   */
+  base?: string | null;
 }
 export type Tray = StagedChange[];
 
@@ -29,6 +34,10 @@ export const TRAY_MAX_CHANGES = 30;
  * is the same limit one save has always had; the tray refuses more at the moment you add it, not at the end.
  */
 export const TRAY_MAX_IMAGE_BYTES = MAX_REQUEST_IMAGE_BYTES;
+/** Most files one request may change, item files and new pictures together (the server enforces the same number). */
+export const TRAY_MAX_FILES = 40;
+/** The save is one request of about 4.5 MB at most; stay clearly under it (pictures, text and fields together). */
+export const TRAY_MAX_REQUEST_BYTES = 4_200_000;
 
 export const stageKey = (team: string | undefined, slug: string) => `${team ?? ""}/${slug}`;
 const keyOf = (c: { team?: string; slug: string }) => stageKey(c.team, c.slug);
@@ -37,11 +46,22 @@ export function trayImageBytes(tray: Tray): number {
   return tray.reduce((sum, c) => sum + (c.images ?? []).reduce((s, i) => s + i.base64.length, 0), 0);
 }
 
+/** Files this tray writes: one per change plus every new picture. */
+export function trayFileCount(tray: Tray): number {
+  return tray.reduce((n, c) => n + 1 + (c.images?.length ?? 0), 0);
+}
+
 /** Why this tray can't be kept or saved (plain words), or null. */
 export function trayProblem(tray: Tray): string | null {
   if (tray.length > TRAY_MAX_CHANGES) return `A request can hold at most ${TRAY_MAX_CHANGES} changes. Save these first, then add the rest.`;
+  if (trayFileCount(tray) > TRAY_MAX_FILES) {
+    return `A request can change at most ${TRAY_MAX_FILES} files, and each picture counts as one (you have ${trayFileCount(tray)}). Save these changes first, then add the rest.`;
+  }
   if (trayImageBytes(tray) > TRAY_MAX_IMAGE_BYTES) {
     return "The pictures in your pending changes are too big to save together (about 3.5 MB in total). Save these changes first, or use smaller pictures.";
+  }
+  if (JSON.stringify(tray).length > TRAY_MAX_REQUEST_BYTES) {
+    return "Your pending changes are too big to save together (about 4 MB in total). Save these changes first, or use smaller pictures.";
   }
   return null;
 }
@@ -49,19 +69,20 @@ export function trayProblem(tray: Tray): string | null {
 /**
  * Stage an add/edit. `onMain` says whether the item is already published; that decides add vs edit, so
  * editing something you just added stays an "add" with the new content. Replaces any staged change to the same item.
+ * `base` is the fingerprint of the published item you edited from (see staleReason).
  */
-export function stageSave(tray: Tray, c: Omit<StagedChange, "op">, onMain: boolean): Tray {
-  const next: StagedChange = { ...c, op: onMain ? "edit" : "add" };
+export function stageSave(tray: Tray, c: Omit<StagedChange, "op" | "base">, onMain: boolean, base?: string): Tray {
+  const next: StagedChange = { ...c, op: onMain ? "edit" : "add", ...(onMain ? (base !== undefined ? { base } : {}) : { base: null }) };
   const k = keyOf(c);
   return tray.some((x) => keyOf(x) === k) ? tray.map((x) => (keyOf(x) === k ? next : x)) : [...tray, next];
 }
 
 /** Stage a removal. Removing something that was only staged as new just forgets it. */
-export function stageRemove(tray: Tray, c: { slug: string; team?: string; title: string }, onMain: boolean): Tray {
+export function stageRemove(tray: Tray, c: { slug: string; team?: string; title: string }, onMain: boolean, base?: string): Tray {
   const k = keyOf(c);
   const rest = tray.filter((x) => keyOf(x) !== k);
   if (!onMain) return rest;
-  return [...rest, { op: "remove", slug: c.slug, team: c.team, title: c.title }];
+  return [...rest, { op: "remove", slug: c.slug, team: c.team, title: c.title, ...(base !== undefined ? { base } : {}) }];
 }
 
 /** Undo one staged change. */
@@ -128,31 +149,53 @@ export function shownItems<T extends { slug: string }>(
   return rows;
 }
 
+/** Slug to fingerprint of what is published right now, per team ("" for sections without teams). */
+export type PublishedFingerprints = Record<string, Record<string, string>>;
+
 /**
- * After the published list is (re)read, make the staged changes of that team agree with it: an "add" for
- * something that now exists becomes an edit, an "edit" of something that is gone becomes an add, and a removal
- * of something already gone is dropped. Other teams' changes are left alone.
+ * Why a staged change no longer means what it did when it was staged (plain words), or null. `current` is the
+ * fingerprint of the published item now (undefined when it isn't published). Nothing is converted silently:
+ * an add never turns into an edit (it would overwrite someone else's new item), and an edit of a removed item
+ * never turns into an add (it would bring it back). The user re-reviews the change or undoes it.
  */
-export function settleTray(tray: Tray, team: string | undefined, publishedSlugs: string[]): Tray {
-  const have = new Set(publishedSlugs);
-  const out: Tray = [];
+export function staleReason(c: StagedChange, current: string | undefined): string | null {
+  if (c.op === "add") {
+    return current !== undefined ? "Someone published an item with this short name after you added this. Undo it and add yours again with another name." : null;
+  }
+  if (current === undefined) {
+    return c.op === "edit" ? "This item was removed from the live site after you edited it. Undo this change." : "This item is already gone from the live site. Undo this change.";
+  }
+  if (c.base === undefined || c.base === null || c.base !== current) {
+    return c.op === "edit"
+      ? "Changed since you staged this: the item was changed on the live site. Open it to review it again, or undo this change."
+      : "Changed since you staged this: the item was changed on the live site. Undo this removal, then look at the item again.";
+  }
+  return null;
+}
+
+/**
+ * Which staged changes are out of date against what is published (key to message). Teams whose list is not in
+ * `published` yet are not judged here. Saving is blocked while this is not empty.
+ */
+export function staleChanges(tray: Tray, published: PublishedFingerprints): Record<string, string> {
+  const out: Record<string, string> = {};
   for (const c of tray) {
-    if ((c.team ?? "") !== (team ?? "")) {
-      out.push(c);
-    } else if (c.op === "remove") {
-      if (have.has(c.slug)) out.push(c);
-    } else {
-      out.push({ ...c, op: have.has(c.slug) ? "edit" : "add" });
-    }
+    const list = published[c.team ?? ""];
+    if (!list) continue;
+    const why = staleReason(c, list[c.slug]);
+    if (why) out[keyOf(c)] = why;
   }
   return out;
 }
+
+/** Teams ("" when the section has none) that have staged changes, so each one's published list can be checked. */
+export const trayTeams = (tray: Tray): string[] => [...new Set(tray.map((c) => c.team ?? ""))];
 
 /** The `changes` the server takes, for one scope and section type. */
 export function toRequestChanges(tray: Tray, scope: string, type: string) {
   return tray.map((c) => {
     const target = { scope, type, ...(c.team ? { team: c.team } : {}) };
-    if (c.op === "remove") return { target, mode: "delete" as const, slug: c.slug };
+    if (c.op === "remove") return { target, mode: "delete" as const, slug: c.slug, ...(c.base !== undefined ? { base: c.base } : {}) };
     return {
       target,
       mode: "save" as const,
@@ -160,14 +203,67 @@ export function toRequestChanges(tray: Tray, scope: string, type: string) {
       frontmatter: c.frontmatter ?? {},
       body: c.body ?? "",
       create: c.op === "add",
+      ...(c.base !== undefined ? { base: c.base } : {}),
       ...(c.images?.length ? { images: c.images } : {}),
     };
   });
 }
 
-// ---- Keeping the tray across a refresh (localStorage, one tray per scope + section type) ----
+// ---- Keeping the tray across a refresh (localStorage, one tray per person + scope + section type) ----
 
-export const trayStorageKey = (scope: string, type: string) => `cc-studio-sections-tray:${scope}/${type}`;
+const TRAY_PREFIX = "cc-studio-sections-tray:";
+/** One tray per signed-in person, scope and section type (a shared browser never mixes people's trays). */
+export const trayStorageKey = (login: string, scope: string, type: string) => `${TRAY_PREFIX}${login.toLowerCase()}:${scope}/${type}`;
+
+/** The part of Storage the helpers below need (so they can be tested without a browser). */
+export interface TrayStorage {
+  readonly length: number;
+  key(index: number): string | null;
+  removeItem(key: string): void;
+}
+
+function trayKeys(storage: TrayStorage): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && k.startsWith(TRAY_PREFIX)) keys.push(k);
+  }
+  return keys;
+}
+
+/** Split a tray key into login and scope; keys from before trays were per person have no login. */
+function parseTrayKey(key: string): { login: string | null; scope: string } {
+  const rest = key.slice(TRAY_PREFIX.length);
+  const m = /^([^:/]+):([^/]+)\/[^/]+$/.exec(rest);
+  if (m) return { login: m[1], scope: m[2] };
+  return { login: null, scope: rest.split("/")[0] };
+}
+
+/** Sign out: forget this person's trays (and any older tray that has no owner) on this device. */
+export function clearUserTrays(storage: TrayStorage, login: string): number {
+  let n = 0;
+  for (const k of trayKeys(storage)) {
+    const p = parseTrayKey(k);
+    if (p.login === null || p.login === login.toLowerCase()) {
+      storage.removeItem(k);
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Forget this person's trays for sections they can no longer edit (and any owner-less older tray). */
+export function pruneTrays(storage: TrayStorage, login: string, scopes: string[]): number {
+  let n = 0;
+  for (const k of trayKeys(storage)) {
+    const p = parseTrayKey(k);
+    if (p.login === null || (p.login === login.toLowerCase() && !scopes.includes(p.scope))) {
+      storage.removeItem(k);
+      n++;
+    }
+  }
+  return n;
+}
 
 export function serializeTray(tray: Tray): string {
   return JSON.stringify({ v: 1, tray });
@@ -191,6 +287,8 @@ export function parseTray(raw: string | null): Tray {
         ? x.images.filter((i) => i && (i.field === "poster" || i.field === "photo") && typeof i.filename === "string" && typeof i.base64 === "string")
         : undefined;
       const c: StagedChange = { op: x.op, slug: x.slug, title: x.title, ...(x.team ? { team: x.team } : {}) };
+      if (x.op === "add") c.base = null;
+      else if (typeof x.base === "string") c.base = x.base;
       if (x.op !== "remove") {
         c.frontmatter = x.frontmatter;
         c.body = typeof x.body === "string" ? x.body : "";

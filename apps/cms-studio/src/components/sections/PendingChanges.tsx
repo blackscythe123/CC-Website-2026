@@ -16,6 +16,7 @@ export default function PendingChanges({
   disabled,
   onUndo,
   onSave,
+  stale = {},
 }: {
   tray: Tray;
   noun: string;
@@ -24,7 +25,10 @@ export default function PendingChanges({
   disabled: boolean;
   onUndo: (key: string) => void;
   onSave: () => void;
+  /** Staged changes (by key) that are out of date against the live site, with why; saving waits until they are reviewed or undone. */
+  stale?: Record<string, string>;
 }) {
+  const staleCount = Object.keys(stale).length;
   return (
     <Card className="space-y-3" aria-label="Pending changes">
       <div className="flex flex-wrap items-center gap-2">
@@ -42,13 +46,24 @@ export default function PendingChanges({
               <Button size="sm" variant="ghost" icon={Undo2} disabled={disabled} onClick={() => onUndo(stageKey(c.team, c.slug))}>
                 Undo
               </Button>
+              {stale[stageKey(c.team, c.slug)] ? (
+                <p role="alert" className="w-full text-[13px] font-semibold text-danger">
+                  {stale[stageKey(c.team, c.slug)]}
+                </p>
+              ) : null}
             </li>
           ))}
         </ul>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {tray.length ? <span className="text-[13px] font-semibold text-warning">Not saved as a request yet</span> : null}
-        <Button variant="primary" icon={Send} loading={saving} disabled={disabled || tray.length === 0} onClick={onSave}>
+        {staleCount ? (
+          <span className="text-[13px] font-semibold text-danger">
+            {staleCount === 1 ? "1 change is out of date" : `${staleCount} changes are out of date`}: review or undo it to save
+          </span>
+        ) : tray.length ? (
+          <span className="text-[13px] font-semibold text-warning">Not saved as a request yet</span>
+        ) : null}
+        <Button variant="primary" icon={Send} loading={saving} disabled={disabled || tray.length === 0 || staleCount > 0} onClick={onSave}>
           {saveLabel(tray.length)}
         </Button>
       </div>

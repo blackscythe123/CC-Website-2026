@@ -7,6 +7,7 @@ import { CircleAlert, Clock, LogOut, SquareCheck } from "lucide-react";
 import { Avatar, ConfirmDialog, Menu } from "@/components/ui";
 import ThemeSwitch from "@/components/theme/ThemeSwitch";
 import { clearLocalDraftOnSignOut, hasUnsyncedWork } from "@/lib/draftStorage";
+import { clearUserTrays } from "@/components/sections/tray";
 import type { UserProfile } from "@/lib/hooks/useStudioSession";
 import type { InboxItem } from "@/lib/hooks/useReviewQueue";
 import type { UserRoleInfo } from "@/lib/roles";

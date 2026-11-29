@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeWorld, PNG_B64, type World } from "./harness";
 import { itemFileText, studioSeal } from "@/lib/sections-pipeline";
+import { itemFingerprint } from "@/lib/itemFingerprint";
 
 // Batch editing (2026-11-29): many item changes of one scope and type are ONE request (one commit, one pull
 // request, one publish). Seed roles (harness): superadmins sa1, sa2; ai-ml Head h1; full-stack Head h2.
@@ -231,5 +232,59 @@ describe("sections batch: many changes, one request", () => {
     expect(r.status).toBe(200);
     expect(r.json.branch).toMatch(/^section\/ai-ml\/events-solo-\d+$/);
     expect(w.fake.pull(r.json.pullNumber).title).toBe("feat(ai-ml): add events solo");
+  });
+});
+
+describe("sections batch: stale pending changes, request cost and picture use", () => {
+  const baseOf = (title: string) => itemFingerprint(event(title), "Details.");
+
+  it("an_edit_staged_from_an_older_version_is_refused_naming_the_item_and_writes_nothing", async () => {
+    await seedTwoEvents();
+    const tip = w.mainTip();
+    const stale = await batch("h1", [{ ...eventChange("alpha", "Mine", {}, false), base: baseOf("old title") }, eventChange("gamma", "Gamma")]);
+    expect(stale.status).toBe(409);
+    expect(stale.json.error).toMatch(/“alpha”/);
+    expect(stale.json.error).toMatch(/changed on the live site/);
+    expect(w.fake.branches("section/")).toEqual([]);
+    expect(w.mainTip()).toBe(tip);
+    const ok = await batch("h1", [{ ...eventChange("alpha", "Mine", {}, false), base: baseOf("alpha") }, eventChange("gamma", "Gamma")]);
+    expect(ok.status).toBe(200);
+  });
+
+  it("a_removal_staged_from_an_older_version_is_refused_and_an_add_that_now_exists_is_refused", async () => {
+    await seedTwoEvents();
+    const gone = await batch("h1", [{ ...eventDelete("beta"), base: baseOf("old") }, eventChange("gamma", "G")]);
+    expect(gone.status).toBe(409);
+    expect(gone.json.error).toMatch(/“beta”/);
+    const added = await batch("h1", [{ ...eventChange("alpha", "Again"), base: null }, eventChange("gamma", "G")]);
+    expect(added.status).toBe(409);
+    expect(added.json.error).toMatch(/“alpha”.*already exists/);
+    expect(w.fake.branches("section/")).toEqual([]);
+    expect((await batch("h1", [{ ...eventDelete("beta"), base: baseOf("beta") }, eventChange("gamma", "G")])).status).toBe(200);
+  });
+
+  it("publishing_a_thirty_item_batch_makes_at_most_one_compare_call", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => eventChange(`e${i}`, `E${i}`));
+    const r = await batch("sa1", many);
+    expect(r.status).toBe(200);
+    const before = w.fake.requests((q) => q.path.includes("/compare/")).length;
+    expect((await publish("sa1", r.json.pullNumber)).status).toBe(200);
+    expect(w.fake.requests((q) => q.path.includes("/compare/")).length - before).toBeLessThanOrEqual(1);
+  });
+
+  it("a_picture_used_only_in_a_different_items_text_is_not_published", async () => {
+    const branch = "section/ai-ml/events-batch-123457";
+    w.fake.createBranch(branch);
+    const upload = "apps/main-portal/public/uploads/sections/ai-ml/stray-abc.png";
+    const sha = w.fake.push(
+      branch,
+      { [EV("a")]: itemFileText(event("A"), "![x](/uploads/sections/ai-ml/stray-abc.png)"), [EV("b")]: itemFileText(event("B"), ""), [upload]: Buffer.from(PNG_B64, "base64") },
+      { author: "sa1", message: "feat(ai-ml): forged" }
+    );
+    const pr = w.fake.openPull({ author: "sa1", head: branch, title: "feat(ai-ml): update events: add 2", body: `<!-- cms-section-seal:${studioSeal(branch, sha)} -->` });
+    const p = await publish("sa1", pr.number, sha);
+    expect(p.status).toBe(409);
+    expect(p.json.error).toMatch(/not used/);
+    expect(w.fake.readText("main", EV("a"))).toBeNull();
   });
 });

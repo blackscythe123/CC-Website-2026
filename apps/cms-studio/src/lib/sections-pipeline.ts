@@ -25,11 +25,13 @@ import {
 import {
   assertCompletePRListing,
   assertSafePendingImages,
-  changedOnMainSinceBranching,
+  changedOnMainSinceBranchingMany,
   ciProblem,
   getOctokit,
 } from "./github";
 import { getLiveClubRoles, type ClubRoles } from "./roles";
+import { itemFingerprint } from "./itemFingerprint";
+import { GITHUB_FANOUT_LIMIT, mapWithConcurrency } from "./concurrency";
 import { canManageSections, sectionEditorRole, type SectionEditorRole, type SectionTarget } from "./sections-auth";
 import { OWNER, REPO, MAIN_BRANCH } from "@/lib/repo";
 
@@ -167,6 +169,13 @@ async function readBase64At(octokit: Octokit, path: string, ref: string): Promis
   }
 }
 
+/** An item file as the content API shows it (dates as YYYY-MM-DD, trimmed body). */
+function itemFromText(text: string): { frontmatter: Record<string, unknown>; body: string } {
+  const parsed = safeMatter(text);
+  const data = Object.fromEntries(Object.entries(parsed.data).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v]));
+  return { frontmatter: data, body: parsed.content.trim() };
+}
+
 function parseOnMain(text: string, name: string): unknown {
   try {
     return JSON.parse(text);
@@ -239,8 +248,8 @@ function deniedItem(roles: ClubRoles, login: string, check: Extract<SectionChang
 }
 
 export type SectionChange =
-  | { target: SectionTarget; mode: "save"; slug: string; frontmatter: Record<string, unknown>; body?: string; create: boolean }
-  | { target: SectionTarget; mode: "delete"; slug: string }
+  | { target: SectionTarget; mode: "save"; slug: string; frontmatter: Record<string, unknown>; body?: string; create: boolean; base?: string | null }
+  | { target: SectionTarget; mode: "delete"; slug: string; base?: string | null }
   | { target: SectionTarget; mode: "json"; data: unknown }
   | { target: { scope: string; type: "sections" }; mode: "config"; data: unknown };
 
@@ -291,11 +300,22 @@ async function prepareChange(octokit: Octokit, change: SectionChange, path: stri
   const onMain = await readAt(octokit, path, MAIN);
   let text: string | null = null;
   const uploads: Prepared["uploads"] = [];
+  // What the editor started from (a fingerprint) must still be what is on main; otherwise their change would
+  // silently overwrite, or resurrect, someone else's work.
+  const checkBase = () => {
+    if (!onMain || (change.mode !== "save" && change.mode !== "delete") || typeof change.base !== "string") return;
+    const now = itemFromText(onMain.text);
+    if (itemFingerprint(now.frontmatter, now.body) !== change.base) {
+      throw fail("It was changed on the live site since you started this change. Reload the page and review it again.", 409);
+    }
+  };
   if (change.mode === "delete") {
     if (!onMain) throw fail("That item isn't published, so there is nothing to remove.", 404);
+    checkBase();
   } else if (change.mode === "save") {
     if (change.create && onMain) throw fail(`An item called "${change.slug}" already exists. Pick another short name, or edit it.`, 409);
     if (!change.create && !onMain) throw fail(`"${change.slug}" isn't published, so it can't be edited.`, 404);
+    if (!change.create) checkBase();
     if (!change.frontmatter || typeof change.frontmatter !== "object" || Array.isArray(change.frontmatter)) throw fail("Missing the item's fields.", 400);
     if (change.body !== undefined && typeof change.body !== "string") throw fail("The text must be plain text.", 400);
     for (const k of Object.keys(change.frontmatter)) if (!/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k)) throw fail("Unknown field in this item.", 400);
@@ -396,14 +416,21 @@ export async function submitSectionChange(p: {
 
   // Validate every change against main before writing.
   const seq = { n: 0 };
-  const prepared: Prepared[] = [];
-  for (const [i, x] of list.entries()) {
+  // Read a few at a time; the first failure in list order is the one reported.
+  const results = await mapWithConcurrency(list, GITHUB_FANOUT_LIMIT, async (x, i) => {
     try {
-      prepared.push(await prepareChange(octokit, x.change, paths[i], x.images, seq));
+      return { ok: true as const, value: await prepareChange(octokit, x.change, paths[i], x.images, seq) };
     } catch (e) {
-      if (!batch) throw e;
-      throw fail(`${itemName(x.change)}: ${(e as Error).message}`, (e as { status?: number }).status ?? 400);
+      return { ok: false as const, error: e as Error };
     }
+  });
+  const prepared: Prepared[] = [];
+  for (const [i, r] of results.entries()) {
+    if (!r.ok) {
+      if (!batch) throw r.error;
+      throw fail(`${itemName(list[i].change)}: ${r.error.message}`, (r.error as { status?: number }).status ?? 400);
+    }
+    prepared.push(r.value);
   }
   const keep = prepared.map((x, i) => ({ x, change: list[i].change })).filter((e) => !e.x.unchanged);
   if (keep.length === 0) throw fail("Nothing changed.", 400);
@@ -588,17 +615,22 @@ export async function publishSectionRequest(p: {
 
   // The exact content being published must be valid (CI also checks, but this runs on trusted code).
   const entries = check.kind === "content" ? check.items : [{ path: check.path, status: check.status, slug: undefined as string | undefined }];
-  const texts: string[] = [];
-  for (const it of entries) {
-    if (it.status === "removed") continue;
-    const file = await readAt(octokit, it.path, headSha);
+  const toRead = entries.filter((it) => it.status !== "removed");
+  const read = await mapWithConcurrency(toRead, GITHUB_FANOUT_LIMIT, (it) => readAt(octokit, it.path, headSha));
+  /** Picture paths the added/edited items point at (their poster / photo field). */
+  const usedImages = new Set<string>();
+  for (const [i, it] of toRead.entries()) {
+    const file = read[i];
     const name = it.slug ? `“${it.slug}”: ` : "";
     if (!file) return { status: 409, message: `${name}Couldn't read this request's file.` };
     const problems = sectionFileProblems(it.path, file.text);
     if (problems.length) return { status: 409, message: `${name}This change isn't valid: ${problems.slice(0, 3).join(" · ")}` };
-    texts.push(file.text);
+    if (check.kind === "content" && SECTION_TYPES[check.type].kind === "items") {
+      const fm = safeMatter(file.text).data;
+      for (const field of ["poster", "photo"]) if (typeof fm[field] === "string") usedImages.add(fm[field] as string);
+    }
   }
-  // New images: real pictures within the size limit, and each one actually used by an added or edited item.
+  // New images: real pictures within the size limit, and each one is the poster/photo of an added or edited item.
   for (const up of check.uploads) {
     const b64 = await readBase64At(octokit, up, headSha);
     try {
@@ -607,14 +639,15 @@ export async function publishSectionRequest(p: {
       return { status: 409, message: `${up.split("/").pop()} isn't a valid image (JPG, PNG, WebP or GIF up to 3 MB).` };
     }
     const ref = up.replace("apps/main-portal/public", "");
-    if (!texts.some((t) => t.includes(ref))) {
+    if (!usedImages.has(ref)) {
       return { status: 409, message: `${up.split("/").pop()} is added but not used by ${entries.length > 1 ? "any item in this request" : "this item"}.` };
     }
   }
-  // Nothing in the request may have changed on main since it was opened (every file, not only the first).
-  for (const it of entries) {
-    const stale = await changedOnMainSinceBranching(octokit, it.path, headSha);
-    if (stale) return { status: 409, message: it.slug ? `“${it.slug}”: ${stale}` : stale, code: "stale" };
+  // Nothing in the request may have changed on main since it was opened (every file; one comparison for all).
+  const stale = await changedOnMainSinceBranchingMany(octokit, entries.map((e) => e.path), headSha);
+  if (stale) {
+    const it = entries.find((e) => e.path === stale.path);
+    return { status: 409, message: it?.slug ? `“${it.slug}”: ${stale.message}` : stale.message, code: "stale" };
   }
   const ci = await ciProblem(octokit, headSha, { requireSuccess: true });
   if (ci) return { status: 409, message: ci, code: ciStateFromMessage(ci) === "failed" ? "ci-failed" : "ci-waiting" };
@@ -712,9 +745,7 @@ export async function readSectionFromMain(token: string, target: SectionTarget |
     names.map(async (f: { name: string; path: string }) => {
       const file = await readAt(octokit, f.path, MAIN);
       if (!file) return null;
-      const parsed = safeMatter(file.text);
-      const data = Object.fromEntries(Object.entries(parsed.data).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v]));
-      return { slug: f.name.slice(0, -3), frontmatter: data, body: parsed.content.trim() };
+      return { slug: f.name.slice(0, -3), ...itemFromText(file.text) };
     })
   );
   return items.filter(Boolean);

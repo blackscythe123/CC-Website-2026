@@ -63,7 +63,9 @@
   },
   "members": {
     "ai-ml": [],
-    "ar-vr-game-dev": [],
+    "ar-vr-game-dev": [
+      "santhosh-m29"
+    ],
     "competitive-programming": [],
     "cybersecurity": [],
     "ssnhacks": [],

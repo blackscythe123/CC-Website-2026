@@ -36,4 +36,7 @@
 @media(max-width:700px){.vertical-portal #section-events .events-page[data-upcoming-limit] .decor-globe{left:4%;top:32%;opacity:.35}.vertical-portal #section-events .events-page[data-upcoming-limit] .decor-laptop{right:4%;top:32%;opacity:.35}.events-page[data-upcoming-limit] .decor-illustration svg{width:32px;height:32px}.events-page[data-upcoming-limit] .decor-illustration span{display:none}.event-doodle-idea{right:19%;top:24%}.event-doodle-spark{left:18%;top:25%}.event-doodle svg{width:27px;height:27px}.event-doodle-code{left:6%;bottom:5%}.event-doodle-pencil{right:6%;bottom:5%}.event-doodle-code small{font-size:8px}.event-doodle-loop{width:65px;right:33%;bottom:2%}}
 
 /* Section introductions share the homepage’s left-aligned reading edge. */
-.st-heading,.fyp-heading,.hc-heading{text-align:left;align-self:start;justify-self:stretch;width:100%}.st-heading h2,.fyp-heading h2,.hc-heading h2{justify-content:flex-start;text-align:left}.st-heading>p,.fyp-heading>p,.hc-heading>p{text-align:left}
+.st-heading,.fyp-heading,.hc-heading{text-align:left;align-self:start;justify-self:stretch;width:100%;max-width:none;margin:0}.st-heading h2,.fyp-heading h2,.hc-heading h2{justify-content:flex-start;text-align:left}.st-heading>p,.fyp-heading>p,.hc-heading>p{text-align:left}
+
+/* Use the homepage About header gutter, not a centred content-column gutter. */
+@media(min-width:761px){.hackathon-calendar,.find-your-people,.senior-tapes,.community-extra.royal-hall,.community-extra.resource-room,.community-extra.coding-league{padding-inline:clamp(20px,4vw,65px)}.ssn-scroll-site.vertical-portal #section-events .events-board{padding-inline:clamp(20px,4vw,65px)}}

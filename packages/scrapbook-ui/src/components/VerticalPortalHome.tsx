@@ -50,6 +50,8 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  const empty=(id:string,label:string,text:string)=>process.env.NODE_ENV==='development'?<PlannedSectionPreview type={id} title={title(id)} label={category} upcomingLimit={slug==='ssnhacks'&&id==='events'?3:undefined}/>:<section id={'section-'+id} className="community-extra section-empty-panel" aria-label={`${category} ${label}`}><header className="extra-heading"><h2><em>//</em> {(title(id)||label).toUpperCase()}</h2></header><EmptyShelf text={text}/></section>;
  if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;
  const blocks:Record<string,()=>React.ReactNode>={
+  blogs:()=><section key="blogs" id="section-blogs" className="ssn-scroll-panel" aria-label={`${category} blogs`}><BlogsIsolated items={blogs}/></section>,
+  dispatches:()=><ClubBroadcast key="dispatches" items={broadcastItems}/>,
   'find-people':()=><FindYourPeople key="find-people"/>,
   'senior-tapes':()=><SeniorTapes key="senior-tapes" resources={data.resources}/>,
   'hackathon-calendar':()=><HackathonCalendar key="hackathon-calendar" entries={data.events.filter(event=>event.registrationUrl).map(event=>({id:event.slug,title:event.title,date:event.date,url:event.registrationUrl!,source:'View organiser details'}))}/>,
@@ -62,8 +64,6 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  };
  return <div className="ssn-scroll-site vertical-portal" data-vertical={slug}>
   <VerticalArrival slug={slug}/>
-  <section id="section-blogs" className="ssn-scroll-panel" aria-label={`${category} blogs`}><BlogsIsolated items={blogs}/></section>
-  {(slug==='ai-ml'||slug==='cybersecurity')&&<ClubBroadcast items={broadcastItems}/>}
-  {displayedSections.map(s=>blocks[s.type]?.())}
+  {tabs.map(type=>blocks[type]?.())}
  </div>;
 }

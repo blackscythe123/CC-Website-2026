@@ -19,6 +19,8 @@ export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[
 
 /** Home-page anchors in display order: blogs, dispatches (AI/ML + Cyber announcements), then enabled sections. */
 export function portalTabs(slug:string,sections:{type:string}[]):string[]{
+ const enabled=['blogs',...sections.map(s=>s.type)];
+ if(slug==='ssnhacks'){const order=['events','hackathon-calendar','find-people','hall-of-fame','blogs','senior-tapes'];return [...order.filter(type=>enabled.includes(type)),...enabled.filter(type=>!order.includes(type))];}
  return ['blogs',...(slug==='ai-ml'||slug==='cybersecurity'?['dispatches']:[]),...sections.map(s=>s.type)];
 }
 

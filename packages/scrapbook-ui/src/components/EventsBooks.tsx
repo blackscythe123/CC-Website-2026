@@ -10,24 +10,18 @@ const dateText=(date:string)=>new Date(`${date}T12:00:00`).toLocaleDateString('e
 const monthText=(date:string)=>new Date(`${date}T12:00:00`).toLocaleDateString('en-US',{month:'long',year:'numeric'}).toUpperCase();
 const colors:Record<string,string>={Workshop:'#f59abf',Talk:'#83d9b0',Design:'#bb8beb',Hackathon:'#ffb16c',Competition:'#a9a0ed',Community:'#ffd36d'};
 const EVENT_BOOK_HINT = 'CLICK A BOOK FOR DETAILS';
-function EventBookHint({month}:{month:string}){
- const [typed,setTyped]=useState(0);
- useEffect(()=>{
-   setTyped(0);
-   let current=0;
-   const timer=window.setInterval(()=>{
-     current+=1;
-     setTyped(current);
-     if(current>=EVENT_BOOK_HINT.length)window.clearInterval(timer);
-   },65);
-   return ()=>window.clearInterval(timer);
- },[month]);
- const finished=typed>=EVENT_BOOK_HINT.length;
- return <span className={`calendar-book-hint ${finished?'calendar-book-hint-finished':''}`}>
-   <span className="calendar-book-hint-label"><span className="calendar-book-hint-text">{EVENT_BOOK_HINT.slice(0,typed)}<span className="calendar-book-hint-caret" aria-hidden="true"/></span></span>
+function EventBookHint({month,text=EVENT_BOOK_HINT}:{month:string;text?:string}){
+ const [typed,setTyped]=useState(0);const hint=useRef<HTMLSpanElement>(null);
+ useEffect(()=>{let timer:ReturnType<typeof setInterval>|undefined;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const start=()=>{clearInterval(timer);setTyped(reduced?text.length:0);if(reduced)return;let current=0;timer=setInterval(()=>{current++;setTyped(current);if(current>=text.length)clearInterval(timer)},65)};
+  let visible=false;const observer=new IntersectionObserver(([entry])=>{if(entry.isIntersecting&&!visible)start();visible=entry.isIntersecting},{threshold:.15});if(hint.current)observer.observe(hint.current);const navigate=(event:Event)=>{if((event as CustomEvent<{id:string}>).detail?.id==='events')start()};window.addEventListener('ssn:section-change',navigate);return()=>{clearInterval(timer);observer.disconnect();window.removeEventListener('ssn:section-change',navigate)};
+ },[month,text]);
+ const finished=typed>=text.length;
+ return <span ref={hint} className={`calendar-book-hint ${finished?'calendar-book-hint-finished':''}`}>
+   <span className="calendar-book-hint-label"><span className="calendar-book-hint-text">{text.slice(0,typed)}<span className="calendar-book-hint-caret" aria-hidden="true"/></span></span>
    <svg className="calendar-book-hint-arrow" viewBox="0 0 102 72" aria-hidden="true" fill="none"><path d="M96 3 C77 7 73 24 58 30 S30 35 8 66" stroke="currentColor" strokeWidth="4" strokeLinecap="round"/><path d="M8 66 L12 47 M8 66 L28 61" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg>
  </span>;
 }
+
 export default function EventsBooks({events:allEvents,heading="EVENTS",designPreview=false,upcomingLimit}:{events:ClubEvent[];heading?:string;designPreview?:boolean;upcomingLimit?:number}){
  // Today is read after mount: the prerendered page and the first client render both show every event, so they always match.
  const [today,setToday]=useState<string|null>(null);
@@ -108,6 +102,7 @@ export default function EventsBooks({events:allEvents,heading="EVENTS",designPre
 
  <div className="shelf-heading" id="shelf"><span>{upcomingLimit?'THE NEXT THREE DATES FOR YOUR DIARY':'01 / THE EVENT CALENDAR'}</span></div>
  <section className="date-library" id="calendar" aria-label="Calendar of events">
+ {upcomingLimit&&<div className="upcoming-book-hint"><EventBookHint month={visibleMonth} text="CLICK A BOOK TO SEE HACKATHON DETAILS"/></div>}
  {!upcomingLimit&&<div className="calendar-month-banner"><div className="calendar-month-topline"><span>NOW EXPLORING</span><strong key={visibleMonth} className="heading-type-reveal">{designPreview?'EVENTS COMING SOON':visibleMonth?monthText(visibleMonth+'-01'):'ALL EVENTS'}</strong><span className="events-scroll-months-note">← scroll to explore more months →</span></div><EventBookHint month={visibleMonth}/></div>}
  <div className="date-scroll"  ref={calendarRef}><div className="date-columns">{calendarItems.map(({date:day,key,events:dayEvents},i)=>{const dayNumber=Number(day.slice(-2));const monthShort=new Date(`${day}T12:00:00`).toLocaleDateString('en-US',{month:'short'}).toUpperCase();const isFirst=dayNumber===1;return <div data-date={day} className={`date-column ${dayEvents.length?'has-event':''}`} key={key}><div className="calendar-book-slot">{dayEvents.map((event,j)=><button key={event.id} className="calendar-spine" onClick={()=>open(event.id)} style={{'--spine':event.accent,'--tilt':`${[-1.2,.8,-.5,1.3][(i+j)%4]}deg`,'--book-height':`${[305,325,295,318][(i+j)%4]}px`} as React.CSSProperties} aria-label={`Open ${event.title} on ${dateText(event.date)}`}><span className="spine-top">SSN / {String(events.indexOf(event)+1).padStart(2,'0')}</span><span className="spine-title">{event.title}</span><span className="spine-band">{event.type}</span><span className="spine-date">{designPreview?'COMING SOON':dateText(event.date)}</span><span className="spine-dots">· · · · ·</span></button>)}</div><div className="date-axis"><span className={`date-tick ${dayEvents.length?'event-tick':''}`} style={{'--tick':dayEvents[0]?.accent||'#9c8a74'} as React.CSSProperties}/><span className="day-number">{String(dayNumber).padStart(2,'0')}</span>{(isFirst||dayEvents.length>0)&&<span className="day-month">{monthShort}</span>}</div></div>})}</div></div></section>
  {emptyMessage&&<p className="events-empty" role="status" style={{textAlign:'center',padding:'24px 16px',fontWeight:700}}>{emptyMessage}</p>}

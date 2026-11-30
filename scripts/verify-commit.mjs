@@ -66,7 +66,7 @@ const cmsSelfPublishedRegex = new RegExp(
 // A portal-section change (events, projects, leaderboard, people, ...) published from the CMS Sections screen
 // by someone allowed to edit that section (docs/designs/vertical-sections.md).
 const cmsSectionEditedRegex = new RegExp(
-  `^Section-edited-by: @(${GH_USER}) <\\1@users\\.noreply\\.github\\.com> \\((superadmin|vertical_head|pr_head|editor)\\)$`
+  `^(?:Published|Section-edited)-by: @(${GH_USER}) <\\1@users\\.noreply\\.github\\.com> \\((superadmin|vertical_head|pr_head|editor)\\)$`
 );
 // Studio squash subjects: feat (publish/edit/track), chore (unpublish, remove track) — see buildMergeSubject.
 const cmsSubjectRegex = /^(?:feat|chore)\([a-z0-9-]+\):\s+.+\s\(#\d+\)$/;
@@ -185,12 +185,12 @@ function checkMessage(rawMsg, { hookMode = false, isMerge = false, rangeMode = f
   }
 
   // A CMS Studio squash merge carries exactly one Authored-by and exactly one of Approved-by,
-  // Self-published-by or Section-edited-by.
+  // Self-published-by or Published-by.
   const isCmsMerge =
     cmsAuthored === 1 && cmsApproved + cmsSelfPublished + cmsSectionEdited === 1 && cmsSubjectRegex.test(firstLine);
   if (!isCmsMerge && cmsAuthored + cmsApproved + cmsSelfPublished + cmsSectionEdited > 0) {
     fail(
-      "CMS Studio trailers must come as a set: one Authored-by plus exactly one Approved-by, Self-published-by or Section-edited-by, on a Studio merge subject.",
+      "CMS Studio trailers must come as a set: one Authored-by plus exactly one Approved-by, Self-published-by or Published-by, on a Studio merge subject.",
       `Message: "${firstLine}"`
     );
   }

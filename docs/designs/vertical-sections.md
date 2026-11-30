@@ -79,7 +79,7 @@ Images (posters, project shots, hall-of-fame photos) use the existing deferred u
 
 - CMS sidebar **Sections**: pick vertical → list of sections (on/off, order, title) → open one to edit its items (forms per type, preview with the real portal component, image upload, local draft).
 - Every save opens a request on branch `section/<v>/<type>-<id>`. A section request may change only that vertical's files for **one** section type (plus new upload images); `sections.json` changes are their own request. The classifier, branch/kind binding, complete-listing checks, stale-change guard and expectedHeadSha pinning all apply, as for tracks.
-- Who publishes: the Head/Superadmin (existing self-publish) **and granted editors** (owner decision): after schema validation + green CI on the exact version, the server merges with the publish token. Trailer `Section-edited-by: @x (editor|vertical_head|superadmin)`; PR comment.
+- Who publishes: the Head/Superadmin (existing self-publish) **and granted editors** (owner decision): after schema validation + green CI on the exact version, the server merges with the publish token. Trailer `Published-by: @x (editor|vertical_head|superadmin)`; PR comment.
 - Deleting an item = a request that removes its file. Withdraw, edit and the stale-change guard work as for blogs.
 
 ## 5. Display and deploy cost
@@ -132,7 +132,7 @@ From the EGM reviews (adopted):
 4. **Strict allowlist for section requests**: computed from the verified `canEditSection(author, scope, type)` and the PR's real file list (never the branch name): only `content/verticals/<v>/<type-dir>/*.md` (or `leaderboard.json`), plus new images under `apps/main-portal/public/uploads/<v>/`. `sections.json`, roles.json, other types/verticals, workflows, scripts, renames and non-added uploads are refused. Re-checked at merge against the exact head sha.
 5. **Permissions evaluated against `main` at merge time** (live roles), never the PR branch; a revoked editor's open request can no longer be published.
 6. **Schema validation runs server-side** in the CMS (trusted code) before publishing, in addition to CI; editor requests may never change workflow, script or package files (item 4), so they cannot influence CI.
-7. **Trailer built server-side** from the session identity: `Section-edited-by: @x <x@users.noreply.github.com> (editor|vertical_head|pr_head|superadmin)`; grants/revocations are roles.json commits naming the grantor.
+7. **Trailer built server-side** from the session identity: `Published-by: @x <x@users.noreply.github.com> (editor|vertical_head|pr_head|superadmin)`. Commits before 2026-11-30 used the name `Section-edited-by`, which the commit check still accepts; grants/revocations are roles.json commits naming the grantor.
 8. **Live leaderboard via the portal's own server**: a route in each portal reads the file from GitHub with `revalidate = 300` (same-origin, no CSP or campus rate-limit issue, survives a repo move by config), validates it with the shared schema, and the page falls back to the build snapshot on any error. `affected-apps.mjs` excludes exactly `content/verticals/<v>/leaderboard.json` from redeploys (CI still validates it).
 9. **Dates**: club timezone IST; `time` is `HH:mm`; `endDate ≥ date`; "upcoming" = `endDate ?? date` ≥ today (IST). Leaderboard ranking = competition ranking (1, 2, 2, 4) by score descending, ties by name.
 10. **Rendering**: text only, no `dangerouslySetInnerHTML` except markdown bodies through the existing sanitizer; links must be https; `rel="noopener noreferrer"` on external links.

@@ -78,7 +78,7 @@ describe("sections batch: many changes, one request", () => {
     const msg = w.fake.history("main")[0].message;
     expect(msg.split("\n")[0]).toBe(`feat(club): update people (3 changes) (#${r.json.pullNumber})`);
     expect(msg).toContain("Authored-by: @sa1 <sa1@users.noreply.github.com>");
-    expect(msg).toContain("Section-edited-by: @sa1 <sa1@users.noreply.github.com> (superadmin)");
+    expect(msg).toContain("Published-by: @sa1 <sa1@users.noreply.github.com> (superadmin)");
     expect(w.fake.branches("section/")).toEqual([]);
   });
 

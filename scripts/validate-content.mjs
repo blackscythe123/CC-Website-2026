@@ -179,7 +179,7 @@ const HTML_IMG_SRC = /<img\b[^>]*\bsrc\s*=\s*["']?\s*([^"'\s>]+)/gi;
 
 // Section item folders (events, projects, hall-of-fame, resources, people): validated by the shared section
 // schema, not as posts. The old top-level content/events/ folder is no longer read by anything.
-const SECTION_ITEM_DIR = /^content\/(verticals\/[^/]+\/(events|projects|hall-of-fame|resources)|club\/(events|people))\//;
+const SECTION_ITEM_DIR = /^content\/(verticals\/[^/]+\/(events|projects|hall-of-fame|resources|hackathon-calendar|senior-tapes|find-people)|club\/(events|people))\//;
 const LEGACY_EVENTS_PATH = /^content\/events\//;
 const SYNDICATION_PATH = /^content\/syndication\//;
 const POSTS_DIR_PATH = /^content\/(verticals\/[^/]+\/|club\/)?posts\//;
@@ -269,7 +269,7 @@ for (const filePath of allPostFiles) {
     errors.push({
       file: relativePath,
       issue:
-        "Markdown is not allowed here: nothing reads it. Use content/(club|verticals/<vertical>)/posts/, content/verticals/<vertical>/(events|projects|hall-of-fame|resources)/, content/club/(events|people/<team>)/ or content/syndication/.",
+        "Markdown is not allowed here: nothing reads it. Use content/(club|verticals/<vertical>)/posts/, content/verticals/<vertical>/(events|projects|hall-of-fame|resources|hackathon-calendar|senior-tapes|find-people)/, content/club/(events|people/<team>)/ or content/syndication/.",
     });
     continue;
   }

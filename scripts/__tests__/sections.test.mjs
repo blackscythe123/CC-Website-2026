@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { SECTION_TYPES, VERTICAL_SECTION_TYPES, rankEntries, validateSectionsConfig } from "../../packages/content-schema/src/sections.mjs";
+import { SECTION_TYPES, VERTICAL_SECTION_TYPES, rankEntries, validateSectionsConfig, parseSectionPath } from "../../packages/content-schema/src/sections.mjs";
 import { shouldDeployApp } from "../lib/affected-apps.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -116,17 +116,54 @@ test("resource thumbnails are optional and accept only valid image references", 
   assert.equal(schema.safeParse({ ...resource, thumbnail: "http://example.org/preview.png" }).success, false);
 });
 
-test("SSN Hacks loads tape resources without enabling a separate Resource Room", async () => {
+test("calendar, tapes and resources load only from their own enabled collections", async () => {
   const { loadPortalSections } = await import("../../packages/content-render/src/sections.ts");
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-tape-resources-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-hacks-collections-"));
+  const base = path.join(root, "verticals", "ssnhacks");
+  const write = (type, slug, fm) => {
+    fs.mkdirSync(path.join(base, type), { recursive: true });
+    fs.writeFileSync(path.join(base, type, `${slug}.md`), `---\n${Object.entries(fm).map(([k,v]) => `${k}: ${JSON.stringify(v)}`).join("\n")}\n---\n`);
+  };
   try {
-    const resources = path.join(root, "verticals", "ssnhacks", "resources");
-    fs.mkdirSync(resources, { recursive: true });
-    fs.writeFileSync(path.join(resources, "interview.md"), '---\ntitle: "Interview"\nurl: "https://example.org/interview"\nthumbnail: "https://example.org/preview.webp"\ndescription: "A conversation"\ntype: "video"\nsource: "Club"\n---\n');
-    const portal = loadPortalSections(root, "ssnhacks");
-    assert.equal(portal.sections.length, 0);
-    assert.equal(portal.resources.length, 1);
-    assert.equal(portal.resources[0].thumbnail, "https://example.org/preview.webp");
-    assert.equal(loadPortalSections(root, "ai-ml").resources.length, 0);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    const link = { title:"Interview",url:"https://example.org/interview",description:"A conversation",type:"video",source:"Club" };
+    write("resources", "guide", {...link,title:"Guide"});
+    write("senior-tapes", "interview", {...link,thumbnail:"https://example.org/preview.webp"});
+    write("hackathon-calendar", "external", {title:"External hack",date:"2026-12-02",endDate:"2026-12-04",organiser:"Host",url:"https://example.org/hack"});
+    write("hackathon-calendar", "another", {title:"Another hack",date:"2026-12-02",organiser:"Host",url:"https://example.org/another"});
+    write("find-people", "teammates", {title:"Find a team",description:"Meet collaborators",url:"https://example.org/team",buttonLabel:"Find teammates"});
+    let portal=loadPortalSections(root,"ssnhacks");
+    assert.deepEqual([portal.resources.length,portal.seniorTapes.length,portal.hackathons.length,portal.findPeople.length],[0,0,0,0]);
+    const types=["events","hackathon-calendar","find-people","hall-of-fame","blogs","senior-tapes"];
+    fs.writeFileSync(path.join(base,"sections.json"),JSON.stringify({version:1,sections:types.map(type=>({type}))}));
+    portal=loadPortalSections(root,"ssnhacks");
+    assert.deepEqual(portal.sections.map(s=>s.type),types);
+    assert.equal(portal.resources.length,0);
+    assert.equal(portal.events.length,0);
+    assert.equal(portal.hackathons.length,2);
+    assert.equal(portal.seniorTapes[0].thumbnail,"https://example.org/preview.webp");
+    assert.equal(portal.findPeople[0].buttonLabel,"Find teammates");
+  } finally { fs.rmSync(root,{recursive:true,force:true}); }
+});
+
+test("new collections validate their fields, URLs, ranges and paths", () => {
+  const entries={
+    "hackathon-calendar":{title:"Hack",date:"2026-12-02",organiser:"Host",url:"https://example.org/hack"},
+    "senior-tapes":{title:"Interview",url:"https://example.org/interview",description:"Lessons",source:"Club"},
+    "find-people":{title:"Team",url:"https://example.org/team",description:"Meet people",buttonLabel:"Find teammates"},
+  };
+  for(const [type,item] of Object.entries(entries)){
+    const schema=SECTION_TYPES[type].schema;
+    assert.equal(schema.safeParse(item).success,true,type);
+    assert.equal(schema.safeParse({...item,url:"javascript:alert(1)"}).success,false,type);
+    assert.equal(schema.safeParse({...item,unknown:"no"}).success,false,type);
+    const file=`content/verticals/ssnhacks/${type}/item.md`;
+    assert.equal(parseSectionPath(file)?.type,type);
+    assert.equal(shouldDeployApp("ssnhacks-portal",[file]).build,true);
+    assert.equal(shouldDeployApp("ai-ml-portal",[file]).build,false);
+  }
+  assert.equal(SECTION_TYPES["hackathon-calendar"].schema.safeParse({...entries["hackathon-calendar"],date:"2026-02-31"}).success,false);
+  assert.equal(SECTION_TYPES["hackathon-calendar"].schema.safeParse({...entries["hackathon-calendar"],endDate:"2026-12-01"}).success,false);
+  assert.equal(SECTION_TYPES["senior-tapes"].schema.safeParse({...entries["senior-tapes"],thumbnail:"http://example.org/image.jpg"}).success,false);
+  assert.equal(validateSectionsConfig({version:1,sections:[{type:"events"},{type:"blogs"},{type:"senior-tapes"}]}).ok,true);
+  assert.equal(validateSectionsConfig({version:1,sections:[{type:"blogs"},{type:"blogs"}]}).ok,false);
 });

@@ -1,27 +1,30 @@
 // Maps CMS-managed section items (content-schema/sections) onto the shapes the scrapbook components draw.
 // Colours and icons are decoration chosen here; every word comes from the content files.
-import type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadmap,SectionType} from '@coding-club/content-schema/sections';
+import type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadmap,SectionType,ConfigSectionType,HackathonItem,SeniorTapeItem,FindPeopleItem} from '@coding-club/content-schema/sections';
 import type {ClubEvent,Project} from './types';
 
 export type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadmap,SectionType};
 
 /** What a vertical portal home receives from the server (see content-render/sections loadPortalSections). */
 export type PortalSectionsData={
- sections:{type:SectionType;title?:string}[];
+ sections:{type:ConfigSectionType;title?:string}[];
  events:EventItem[];
  projects:ProjectItem[];
  hallOfFame:HallOfFameItem[];
  resources:ResourceItem[];
+ hackathons:HackathonItem[];
+ seniorTapes:SeniorTapeItem[];
+ findPeople:FindPeopleItem[];
  leaderboard:Leaderboard|null;
  roadmap:Roadmap|null;
 };
-export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[],hallOfFame:[],resources:[],leaderboard:null,roadmap:null};
+export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[],hallOfFame:[],resources:[],hackathons:[],seniorTapes:[],findPeople:[],leaderboard:null,roadmap:null};
 
-/** Home-page anchors in display order: blogs, dispatches (AI/ML + Cyber announcements), then enabled sections. */
+/** Configured anchor order; legacy configurations keep Blogs first. AI/ML and Cyber updates follow Blogs. */
 export function portalTabs(slug:string,sections:{type:string}[]):string[]{
- const enabled=['blogs',...sections.map(s=>s.type)];
- if(slug==='ssnhacks'){const order=['events','hackathon-calendar','find-people','hall-of-fame','blogs','senior-tapes'];return [...order.filter(type=>enabled.includes(type)),...enabled.filter(type=>!order.includes(type))];}
- return ['blogs',...(slug==='ai-ml'||slug==='cybersecurity'?['dispatches']:[]),...sections.map(s=>s.type)];
+ const configured=sections.map(s=>s.type);
+ const ordered=configured.includes('blogs')?configured:['blogs',...configured];
+ return ordered.flatMap(type=>type==='blogs'&&(slug==='ai-ml'||slug==='cybersecurity')?['blogs','dispatches']:[type]);
 }
 
 const palette=[['#f6bfc8','#b86d7d'],['#c9ddbd','#5f8a4f'],['#d3c8e5','#7a68a3'],['#f0d992','#a08530'],['#c7ddef','#4f7ea6'],['#f8c19b','#b4693a'],['#b4e5da','#3f8a7a'],['#f4b5cc','#a85878']];

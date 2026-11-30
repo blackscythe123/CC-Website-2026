@@ -12,9 +12,9 @@ const none = { projects: false, events: false, people: false, roadmap: false };
 const all = { projects: true, events: true, people: true, roadmap: true };
 
 test("landing terminal only offers sections that exist", () => {
-  assert.deepEqual(landingCommands(none).map(([c]) => c), ["verticals", "blogs", "join", "about"]);
+  assert.deepEqual(landingCommands(none).map(([c]) => c), ["about", "verticals", "blogs", "join"]);
   assert.deepEqual(landingCommands(all).map(([c]) => c),
-    ["verticals", "events", "blogs", "projects", "people", "roadmap", "join", "about"]);
+    ["about", "verticals", "projects", "events", "blogs", "people", "roadmap", "join"]);
   // every offered command is either a home section or a real page
   const ids = homePages(all).map(([id]) => id);
   for (const [c] of landingCommands(all)) assert.ok(ids.includes(c), c);

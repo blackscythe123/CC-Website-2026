@@ -2,6 +2,15 @@
   "version": 1,
   "sections": [
     {
+      "type": "projects"
+    },
+    {
+      "type": "events"
+    },
+    {
+      "type": "blogs"
+    },
+    {
       "type": "resources"
     },
     {

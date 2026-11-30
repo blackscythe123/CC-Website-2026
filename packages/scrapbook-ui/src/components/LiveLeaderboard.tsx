@@ -13,6 +13,6 @@ export default function LiveLeaderboard({url,initial,title,label}:{url:string;in
   fetch(url,{signal:ctrl.signal}).then(async r=>{if(!r.ok)return;const text=await r.text();if(text.length>MAX_LEADERBOARD_BYTES)return;const result=validateLeaderboard(JSON.parse(text));if(result.ok&&result.leaderboard)setBoard(result.leaderboard)}).catch(()=>{});
   return()=>ctrl.abort()},[url]);
  const key=(board?.boards||[]).map(b=>b.id+':'+b.entries.length).join('|');
- if(process.env.NODE_ENV==='development'&&!(board?.boards||[]).some(b=>b.entries.length))return <PlannedSectionPreview type="leaderboard" title={title} label={label}/>;
+ if(!(board?.boards||[]).some(b=>b.entries.length))return <PlannedSectionPreview type="leaderboard" title={title} label={label}/>;
  return <CodingLeaderboard key={key} title={title} label={label} boards={board?.boards||[]}/>;
 }

@@ -36,3 +36,22 @@ test('the standalone SSN Hacks board follows Senior Tapes only when configured',
  assert.deepEqual(portalTabs('ssnhacks',order.map(type=>({type}))),order);
  assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
 });
+
+test('published configuration keeps the original section plans, including empty designs',async()=>{
+ const fs=await import('node:fs');
+ const expected:Record<string,string[]>={
+  'ai-ml':['projects','events','blogs','resources','roadmap'],
+  'competitive-programming':['projects','events','blogs','leaderboard','resources','roadmap'],
+  cybersecurity:['projects','events','blogs','leaderboard','resources'],
+  ssnhacks:['events','hackathon-calendar','find-people','hall-of-fame','blogs','senior-tapes','q-and-a'],
+ };
+ for(const slug of ['ar-vr-game-dev','design-ui-ux','full-stack','open-source'])expected[slug]=['projects','events','blogs'];
+ for(const [slug,types] of Object.entries(expected)){
+  const config=JSON.parse(fs.readFileSync(new URL(`../../../content/verticals/${slug}/sections.json`,import.meta.url),'utf8'));
+  assert.deepEqual(config.sections.map((s:{type:string})=>s.type),types,slug);
+  const tabs=portalTabs(slug,config.sections);
+  assert.deepEqual(tabs.filter(t=>t!=='dispatches'),types,slug);
+ }
+ // A lead can still disable sections: the renderer must not force the design plan back in.
+ assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
+});

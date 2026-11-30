@@ -226,3 +226,30 @@ test("Q&A is configured, independently loaded and validated without inventing qu
   assert.equal(validateJsonSection("q-and-a",board,{bytes:50000}).ok,false);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test("enabled empty designs retain their configuration and consume the first published entries", async () => {
+  const {loadPortalSections}=await import("../../packages/content-render/src/sections.ts");
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"cc-empty-publication-"));
+  const base=path.join(root,"verticals","full-stack");
+  const write=(kind,item)=>{
+    fs.mkdirSync(path.join(base,kind),{recursive:true});
+    fs.writeFileSync(path.join(base,kind,"first.md"),`---\n${Object.entries(item).map(([k,v])=>`${k}: ${JSON.stringify(v)}`).join("\n")}\n---\nPublished details.\n`);
+  };
+  try {
+    fs.mkdirSync(base,{recursive:true});
+    const config={version:1,sections:[{type:"projects"},{type:"events"},{type:"blogs"}]};
+    fs.writeFileSync(path.join(base,"sections.json"),JSON.stringify(config));
+    const empty=loadPortalSections(root,"full-stack");
+    assert.deepEqual(empty.sections,config.sections);
+    assert.deepEqual([empty.projects.length,empty.events.length],[0,0]);
+    write("projects",{title:"First project",tagline:"A real project",summary:"Published by the head",features:["Useful feature"],stack:["TypeScript"],status:"completed"});
+    write("events",{title:"First workshop",date:"2026-12-15",venue:"Club room",kind:"workshop",summary:"A published event"});
+    const populated=loadPortalSections(root,"full-stack");
+    assert.equal(populated.projects[0].title,"First project");
+    assert.equal(populated.events[0].title,"First workshop");
+    assert.deepEqual(populated.sections,empty.sections);
+    fs.writeFileSync(path.join(base,"sections.json"),JSON.stringify({version:1,sections:[{type:"blogs"}]}));
+    const disabled=loadPortalSections(root,"full-stack");
+    assert.deepEqual([disabled.projects.length,disabled.events.length],[0,0]);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});

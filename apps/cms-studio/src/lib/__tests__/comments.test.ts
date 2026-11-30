@@ -44,6 +44,6 @@ describe("reader comments", () => {
     expect(p.get("origin")).toBe("https://cc-ai-ml-portal.vercel.app/posts/x");
     expect(p.get("repoId")).toBe("R_kgDOVDzCDw");
     expect(p.get("categoryId")).toBe("DIC_kwDOVDzCD84Cx");
-    expect(p.get("theme")).toBe("light");
+    expect(p.get("theme")).toBe("https://cc-ai-ml-portal.vercel.app/api/comments-theme?v=margin-notes-1");
   });
 });

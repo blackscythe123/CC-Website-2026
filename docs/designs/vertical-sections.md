@@ -145,3 +145,75 @@ From the EGM reviews (adopted):
 ## Batch requests (2026-11-29)
 
 Item sections can be saved as ONE request: POST /api/sections with a changes list (1 to 30 item saves or removals, same scope and type; people may span teams). Permission is checked per item (per team for people) and everything is validated before anything is written. One commit, one PR, up to 40 files including new images. Publish re-checks every item at the exact head. Merge subject: feat(scope): update type (n changes) (#N), chore when every change is a removal. Leaderboard, roadmap and sections.json stay single-file requests. In the Studio, item changes wait in a Pending changes tray (kept per section in localStorage) until saved as one request.
+
+
+## 12. SSN Hacks collections and production configuration (2026-11-30)
+
+These decisions extend §11. Three new registry types use the existing section editor, per-type permissions,
+Pending changes tray and reviewed PR/publish pipeline. They are available to any vertical that enables them;
+SSN Hacks enables them now. No external database, feed or new publishing bypass is introduced.
+
+### Collections
+
+| CMS section | Repository path | Frontmatter |
+|---|---|---|
+| Hackathon Calendar | `content/verticals/<v>/hackathon-calendar/<slug>.md` | `title`, `date` (YYYY-MM-DD), optional `endDate`, `organiser`, `url`, optional `description` |
+| Senior Tapes | `content/verticals/<v>/senior-tapes/<slug>.md` | `title`, `description`, `url`, `source`, optional `thumbnail`, `type` (`video` or `article`, default video), optional `order` (0–999, default 100) |
+| Find Your People | `content/verticals/<v>/find-people/<slug>.md` | `title`, `description`, `url`, `buttonLabel`, optional `order` (0–999, default 100) |
+
+- Calendar items are external hackathons, **not** club Events. Multiple hackathons may share a date. An end
+  date is inclusive and must not precede the start date. Date cells count every matching item; the inline
+  clipboard lists their descriptions and direct external links. No API scraping or invented listings.
+- Upcoming Events retains the existing three-nearest-upcoming books, date labels and interactions. It
+  reads `events/`; adding an external calendar listing does not create an event book or a main-site event.
+- Senior Tapes reads only `senior-tapes/`, ordered by `order`, then title. Resources remain independent in
+  `resources/`; they never silently become interview tapes. Search, cassette selection and links consume
+  these real entries. Empty cassettes are explicitly labelled coming soon and have no fabricated links.
+- Find Your People uses the first ordered entry for its speech bubble and CTA. Additional entries are
+  alternatives: the lowest `order`, then title wins. Collabicx is migrated from the existing hardcoded link
+  into a real content item. No fake hackathons or interviews are seeded.
+- All links require HTTPS. Tape thumbnails accept HTTPS image URLs or existing `/uploads/`/`/images/`
+  references; **new uploads are not enabled** for these types. Upload isolation still covers only Event
+  posters and People photos. These collections have no long-form markdown body editor.
+
+### Configuration and order
+
+`sections.json` is authoritative in production for both the page and navbar. It may now include `blogs`
+exactly once to position or rename the always-enabled Blogs section. If absent, Blogs stays first for
+backward compatibility. The CMS configuration editor offers Blogs as a movable, always-checked row;
+Blogs permissions and post editing continue to use the existing article workflow, not section grants.
+The development-only empty-design plan no longer forces extra SSN Hacks sections into production.
+
+The published SSN Hacks configuration is:
+
+1. Events, titled **Upcoming events**
+2. Hackathon Calendar
+3. Find People
+4. Hall of Fame
+5. Blogs
+6. Senior Tapes
+
+Projects and standalone Q&A are not enabled. Hall of Fame's individual-entry schema and form-response
+workflow, standalone Q&A, and learning-track/roadmap/resource linking are separate follow-up work.
+No content means an appropriate empty/coming-soon state, not a broken link or an invented entry.
+
+### Editing and verification
+
+In CMS Studio → Sections, choose the vertical, then the new collection. Add/edit items, stage them in
+Pending changes and Save as a request. Publish after CI and the existing role/seal/staleness checks pass.
+Heads or Superadmins enable/reorder sections under Shown on the portal; they may grant each new type
+independently to that vertical's Members/Deputies. Calendar, tape and invitation edits trigger the normal
+portal deployment after merge (they are static content, not live leaderboard data).
+
+Regression coverage includes registration/path validation, unsafe links and invalid date ranges,
+collection isolation, shared-date listings, disabled sections, explicit/legacy Blogs ordering, deployment
+selection, per-section grants, validated CMS saves and reviewed publishing of all three new types.
+
+
+Validation for this registration: CMS suite 803 passed; shared UI suite 40 passed; section/content
+regressions and main terminal-order regression passed; CMS, SSN Hacks and main-portal TypeScript checks
+passed. Generated SSN Hacks production HTML contains exactly the six configured sections, the real
+Collabicx CTA and the coming-soon tape state. CMS and SSN Hacks compile and generate static pages, but
+`next build` exits with the existing Next.js 16.4.4 `SecurityFatalError` upgrade notification, including on
+retry. A complete production-build pass is therefore not claimed; framework upgrades are outside this
+section-registration change. No external CMS request, PR merge or deployment was performed in testing.

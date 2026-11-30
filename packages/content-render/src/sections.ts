@@ -12,6 +12,10 @@ import {
   validateJsonSection,
   validateSectionsConfig,
   type EventItem,
+  type HackathonItem,
+  type SeniorTapeItem,
+  type FindPeopleItem,
+  type ConfigSectionType,
   type HallOfFameItem,
   type Leaderboard,
   type PersonItem,
@@ -94,16 +98,19 @@ const byDate = <T extends { date: string }>(a: T, b: T) => a.date.localeCompare(
 
 export interface PortalSections {
   /** Enabled sections in order (type + optional custom title). */
-  sections: { type: SectionType; title?: string }[];
+  sections: { type: ConfigSectionType; title?: string }[];
   events: EventItem[];
   projects: ProjectItem[];
   hallOfFame: HallOfFameItem[];
   resources: ResourceItem[];
+  hackathons: HackathonItem[];
+  seniorTapes: SeniorTapeItem[];
+  findPeople: FindPeopleItem[];
   leaderboard: Leaderboard | null;
   roadmap: Roadmap | null;
 }
 
-/** Enabled section content, plus SSN Hacks resources used by its built-in Senior Tapes browser. */
+/** Published collections are independent and loaded only when their section is enabled. */
 export function loadPortalSections(contentRoot: string, vertical: string): PortalSections {
   const sections = loadSectionsConfig(contentRoot, vertical);
   const on = new Set(sections.map((s) => s.type));
@@ -114,7 +121,10 @@ export function loadPortalSections(contentRoot: string, vertical: string): Porta
     hallOfFame: on.has("hall-of-fame")
       ? loadItems<HallOfFameItem>(contentRoot, vertical, "hall-of-fame").sort((a, b) => b.year.localeCompare(a.year) || a.team.localeCompare(b.team))
       : [],
-    resources: (on.has("resources") || vertical === "ssnhacks") ? loadItems<ResourceItem>(contentRoot, vertical, "resources").sort((a, b) => a.title.localeCompare(b.title)) : [],
+    resources: on.has("resources") ? loadItems<ResourceItem>(contentRoot, vertical, "resources").sort((a, b) => a.title.localeCompare(b.title)) : [],
+    hackathons:on.has("hackathon-calendar")?loadItems<HackathonItem>(contentRoot,vertical,"hackathon-calendar").sort(byDate):[],
+    seniorTapes:on.has("senior-tapes")?loadItems<SeniorTapeItem>(contentRoot,vertical,"senior-tapes").sort((a,b)=>a.order-b.order||a.title.localeCompare(b.title)):[],
+    findPeople:on.has("find-people")?loadItems<FindPeopleItem>(contentRoot,vertical,"find-people").sort((a,b)=>a.order-b.order||a.title.localeCompare(b.title)):[],
     leaderboard: on.has("leaderboard") ? loadJsonSection<Leaderboard>(contentRoot, vertical, "leaderboard") : null,
     roadmap: on.has("roadmap") ? loadJsonSection<Roadmap>(contentRoot, vertical, "roadmap") : null,
   };

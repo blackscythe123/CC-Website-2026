@@ -1,4 +1,4 @@
-export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people";
+export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people" | "hackathon-calendar" | "senior-tapes" | "find-people";
 
 export interface EventItem {
   slug: string;
@@ -46,6 +46,10 @@ export interface ResourceItem {
   source: string;
   body: string;
 }
+export interface HackathonItem {slug:string;title:string;date:string;endDate?:string;organiser:string;url:string;description?:string;body:string}
+export interface SeniorTapeItem {slug:string;title:string;url:string;thumbnail?:string;description:string;source:string;type:"article"|"video";order:number;body:string}
+export interface FindPeopleItem {slug:string;title:string;description:string;url:string;buttonLabel:string;order:number;body:string}
+export type ConfigSectionType = Exclude<SectionType,"people"> | "blogs";
 export interface PersonItem {
   slug: string;
   name: string;
@@ -88,7 +92,7 @@ export interface Roadmap {
 }
 export interface SectionsConfig {
   version: 1;
-  sections: { type: Exclude<SectionType, "people">; title?: string }[];
+  sections: { type: ConfigSectionType; title?: string }[];
 }
 export interface SectionTypeDef {
   kind: "items" | "json";
@@ -109,6 +113,7 @@ export declare const MAX_LEADERBOARD_BYTES: number;
 export declare const CLUB_TEAMS: string[];
 export declare const PEOPLE_TEAMS: string[];
 export declare const SECTION_TYPES: Record<SectionType, SectionTypeDef>;
+export declare const CONFIG_SECTION_TYPES: ConfigSectionType[];
 export declare const VERTICAL_SECTION_TYPES: Exclude<SectionType, "people">[];
 export declare function validateSectionsConfig(json: unknown): { ok: boolean; errors: string[]; config: SectionsConfig | null };
 export declare function validateItem(

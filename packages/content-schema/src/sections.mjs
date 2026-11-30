@@ -41,7 +41,7 @@ const image = z.string().refine(isImageRef, "must be an https image link (.png/.
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date like 2026-12-01")
-  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "isn't a real date");
+  .refine((d) => { const stamp = Date.parse(`${d}T00:00:00Z`); return !Number.isNaN(stamp) && new Date(stamp).toISOString().slice(0, 10) === d; }, "isn't a real date");
 const list = (itemMax, count) => z.array(z.string().trim().min(1).max(itemMax)).max(count).default([]);
 
 const EventSchema = z
@@ -97,6 +97,17 @@ const ResourceSchema = z
     source: text(60),
   })
   .strict();
+
+const HackathonSchema = z.object({
+ title:text(120),date:isoDate,endDate:isoDate.optional(),organiser:text(100),url:https,description:optText(300),
+}).strict().refine(e=>!e.endDate||e.endDate>=e.date,{message:"endDate must be on or after date",path:["endDate"]});
+const SeniorTapeSchema = z.object({
+ title:text(100),url:https,thumbnail:image.optional(),description:text(240),source:text(60),
+ type:z.enum(["article","video"]).default("video"),order:z.number().int().min(0).max(999).default(100),
+}).strict();
+const FindPeopleSchema = z.object({
+ title:text(120),description:text(300),url:https,buttonLabel:text(60),order:z.number().int().min(0).max(999).default(100),
+}).strict();
 
 const PersonSchema = z
   .object({
@@ -170,6 +181,9 @@ export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
   events: { kind: "items", dir: "events", label: "Events", scopes: ["vertical", "club"], schema: EventSchema, body: "story" },
   projects: { kind: "items", dir: "projects", label: "Projects", scopes: ["vertical"], schema: ProjectSchema, body: "details" },
   "hall-of-fame": { kind: "items", dir: "hall-of-fame", label: "Hall of Fame", scopes: ["vertical"], schema: HallOfFameSchema, body: "detail" },
+  "hackathon-calendar": {kind:"items",dir:"hackathon-calendar",label:"Hackathon Calendar",scopes:["vertical"],schema:HackathonSchema,body:null},
+  "senior-tapes": {kind:"items",dir:"senior-tapes",label:"Senior Tapes",scopes:["vertical"],schema:SeniorTapeSchema,body:null},
+  "find-people": {kind:"items",dir:"find-people",label:"Find Your People",scopes:["vertical"],schema:FindPeopleSchema,body:null},
   resources: { kind: "items", dir: "resources", label: "Resources", scopes: ["vertical"], schema: ResourceSchema, body: null },
   leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical"], schema: LeaderboardSchema, live: true },
   roadmap: { kind: "json", file: "roadmap.json", label: "Roadmap", scopes: ["vertical", "club"], schema: RoadmapSchema },
@@ -178,6 +192,7 @@ export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
 /** Section types a vertical can switch on in sections.json (people is a club section). */
 export const VERTICAL_SECTION_TYPES = Object.keys(SECTION_TYPES).filter((t) => SECTION_TYPES[t].scopes.includes("vertical"));
 
+export const CONFIG_SECTION_TYPES = ["blogs",...VERTICAL_SECTION_TYPES];
 const SectionsConfigSchema = z
   .object({
     version: z.literal(1),
@@ -185,12 +200,12 @@ const SectionsConfigSchema = z
       .array(
         z
           .object({
-            type: z.enum(VERTICAL_SECTION_TYPES),
+            type: z.enum(CONFIG_SECTION_TYPES),
             title: optText(40),
           })
           .strict()
       )
-      .max(VERTICAL_SECTION_TYPES.length),
+      .max(CONFIG_SECTION_TYPES.length),
   })
   .strict()
   .refine((c) => new Set(c.sections.map((s) => s.type)).size === c.sections.length, "a section type can only be listed once");
@@ -295,7 +310,7 @@ export function sectionPath(scope, type, team) {
 
 /** Parse a repo path back into { scope, type, team?, slug? } for section content, or null. */
 export function parseSectionPath(path) {
-  let m = /^content\/verticals\/([a-z0-9-]+)\/(events|projects|hall-of-fame|resources)\/([a-z0-9-]+)\.md$/.exec(path);
+  let m = /^content\/verticals\/([a-z0-9-]+)\/(events|projects|hall-of-fame|resources|hackathon-calendar|senior-tapes|find-people)\/([a-z0-9-]+)\.md$/.exec(path);
   if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2], slug: m[3] };
   m = /^content\/verticals\/([a-z0-9-]+)\/(leaderboard|roadmap)\.json$/.exec(path);
   if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2] };

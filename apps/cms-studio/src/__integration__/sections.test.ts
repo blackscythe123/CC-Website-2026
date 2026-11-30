@@ -362,3 +362,29 @@ describe("sections: save all access for a vertical at once", () => {
     expect((await setAccess("sa1", { events: ["m1"] })).status).toBe(200);
   });
 });
+
+
+describe("new portal collections use the existing reviewed section pipeline",()=>{
+  const cases=[
+    {type:"hackathon-calendar",fm:{title:"External hack",date:"2026-12-02",organiser:"Host",url:"https://example.org/hack"}},
+    {type:"senior-tapes",fm:{title:"Interview",url:"https://example.org/interview",description:"Lessons",source:"Club"}},
+    {type:"find-people",fm:{title:"Team",url:"https://example.org/team",description:"Meet people",buttonLabel:"Find teammates"}},
+  ];
+  for(const {type,fm} of cases) it(`${type}: section-specific grant, validated save and publish`,async()=>{
+    expect((await save("m1",{type,fm,body:""})).status).toBe(403);
+    expect((await grant("h1","m1",type)).status).toBe(200);
+    expect((await save("m1",{type,fm:{...fm,url:"javascript:alert(1)"},body:""})).status).toBe(400);
+    const request=await save("m1",{type,fm,body:""});
+    expect(request.status).toBe(200);
+    expect((await publish("m1",request.json.pullNumber)).status).toBe(200);
+    expect(matter(w.fake.readText("main",`content/verticals/ai-ml/${type}/orientation.md`)!).data).toMatchObject(fm);
+    expect((await save("m1",{scope:"full-stack",type,fm,body:""})).status).toBe(403);
+  });
+  it("publishes a configuration with Blogs between the new sections",async()=>{
+    const config={version:1,sections:[{type:"events"},{type:"hackathon-calendar"},{type:"find-people"},{type:"hall-of-fame"},{type:"blogs"},{type:"senior-tapes"}]};
+    const request=await w.call("h1","POST","/api/sections",{change:{target:target("sections"),mode:"config",data:config}});
+    expect(request.status).toBe(200);
+    expect((await publish("h1",request.json.pullNumber)).status).toBe(200);
+    expect(w.fake.readJson("main","content/verticals/ai-ml/sections.json")).toEqual(config);
+  });
+});

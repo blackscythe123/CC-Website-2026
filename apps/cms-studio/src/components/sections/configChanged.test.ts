@@ -8,6 +8,11 @@ describe("configChanged", () => {
     expect(configChanged(null, { version: 1, sections: [] })).toBe(false);
     expect(configChanged({ sections: [] }, { version: 1, sections: [] })).toBe(false);
   });
+  it("implicit Blogs remains unchanged until moved or renamed", () => {
+    const saved={sections:[{type:"events" as const}]};
+    expect(configChanged(saved,{version:1,sections:[{type:"blogs"},{type:"events"}]})).toBe(false);
+    expect(configChanged(saved,{version:1,sections:[{type:"events"},{type:"blogs"}]})).toBe(true);
+  });
   it("turning on, reordering or renaming a section is a change", () => {
     expect(configChanged(null, { version: 1, sections: [{ type: "events" }] })).toBe(true);
     const saved = { sections: [{ type: "events" as const }, { type: "projects" as const }] };

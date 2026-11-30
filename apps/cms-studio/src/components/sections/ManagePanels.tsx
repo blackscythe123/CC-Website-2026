@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType } from "@coding-club/content-schema/sections";
+import { SECTION_TYPES, CONFIG_SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType, type ConfigSectionType } from "@coding-club/content-schema/sections";
 import { Badge, Button, Card, Field, IconButton, Input, Select } from "@/components/ui";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
@@ -19,7 +19,8 @@ export interface ManagedVertical {
   people: { login: string; role: string }[];
 }
 
-type ConfigType = (typeof VERTICAL_SECTION_TYPES)[number];
+type ConfigType = ConfigSectionType;
+const configLabel=(type:ConfigType)=>type==="blogs"?"Blogs":SECTION_TYPES[type].label;
 interface Row {
   type: ConfigType;
   on: boolean;
@@ -27,9 +28,10 @@ interface Row {
 }
 
 function rowsFrom(data: { sections?: { type: ConfigType; title?: string }[] } | null): Row[] {
-  const listed = data?.sections ?? [];
+  const saved = data?.sections ?? [];
+  const listed = saved.some(s=>s.type==="blogs")?saved:[{type:"blogs" as const},...saved];
   const on: Row[] = listed.map((s) => ({ type: s.type, on: true, title: s.title ?? "" }));
-  const off: Row[] = VERTICAL_SECTION_TYPES.filter((t) => !listed.some((s) => s.type === t)).map((type) => ({ type, on: false, title: "" }));
+  const off: Row[] = CONFIG_SECTION_TYPES.filter((t) => !listed.some((s) => s.type === t)).map((type) => ({ type, on: false, title: "" }));
   return [...on, ...off];
 }
 
@@ -37,7 +39,7 @@ type ConfigData = { sections?: { type: ConfigType; title?: string }[] } | null;
 
 /** Whether the edited list shows something different from what is saved (no file = nothing switched on). */
 export function configChanged(saved: ConfigData, next: { version?: number; sections: { type: string; title?: string }[] }): boolean {
-  const key = (list: { type: string; title?: string }[]) => JSON.stringify(list.map((s) => [s.type, s.title?.trim() || ""]));
+  const key = (list: { type: string; title?: string }[]) => JSON.stringify((list.some(s=>s.type==="blogs")?list:[{type:"blogs"},...list]).map((s) => [s.type, s.title?.trim() || ""]));
   return key(saved?.sections ?? []) !== key(next.sections);
 }
 
@@ -90,18 +92,18 @@ export function ConfigPanel({
       <div>
         <h3 className="text-base font-bold">Shown on the portal</h3>
         <p className="mt-0.5 text-sm text-muted">
-          Choose which sections {scopeName(scope)}&apos;s website shows, and in what order. Blogs are always shown.
+          Choose which sections {scopeName(scope)}&apos;s website shows, and in what order. Blogs are always shown, but can be moved within the list.
         </p>
       </div>
       <ul className="space-y-2">
         {rows.map((r, i) => (
           <li key={r.type} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
             <label className="flex min-w-36 flex-1 items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" checked={r.on} onChange={(e) => patch(i, { on: e.target.checked })} className="h-4 w-4" />
-              {SECTION_TYPES[r.type].label}
+              <input type="checkbox" checked={r.on} disabled={r.type==="blogs"} onChange={(e) => patch(i, { on: e.target.checked })} className="h-4 w-4" />
+              {configLabel(r.type)}
             </label>
             <Input
-              aria-label={`Custom title for ${SECTION_TYPES[r.type].label}`}
+              aria-label={`Custom title for ${configLabel(r.type)}`}
               placeholder="Custom title (optional)"
               maxLength={40}
               disabled={!r.on}
@@ -109,8 +111,8 @@ export function ConfigPanel({
               value={r.title}
               onChange={(e) => patch(i, { title: e.target.value })}
             />
-            <IconButton icon={ArrowUp} size="sm" label={`Move ${SECTION_TYPES[r.type].label} up`} disabled={i === 0} onClick={() => move(i, -1)} />
-            <IconButton icon={ArrowDown} size="sm" label={`Move ${SECTION_TYPES[r.type].label} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
+            <IconButton icon={ArrowUp} size="sm" label={`Move ${configLabel(r.type)} up`} disabled={i === 0} onClick={() => move(i, -1)} />
+            <IconButton icon={ArrowDown} size="sm" label={`Move ${configLabel(r.type)} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
           </li>
         ))}
       </ul>
@@ -165,11 +167,11 @@ function AccessGrid({ people, draft, onChange }: { people: { login: string; role
             {types.map((t) => (
               <th key={t} scope="col" className="px-3 py-2 text-center font-semibold">
                 <label className="flex flex-col items-center gap-1">
-                  {SECTION_TYPES[t as ConfigType].label}
+                  {configLabel(t as ConfigType)}
                   <input
                     type="checkbox"
                     className="h-4 w-4"
-                    aria-label={`Give everyone access to ${SECTION_TYPES[t as ConfigType].label}`}
+                    aria-label={`Give everyone access to ${configLabel(t as ConfigType)}`}
                     checked={everyoneHas(draft, t, logins)}
                     onChange={(e) => onChange(setSectionAccess(draft, t, logins, e.target.checked))}
                   />
@@ -192,7 +194,7 @@ function AccessGrid({ people, draft, onChange }: { people: { login: string; role
                   <input
                     type="checkbox"
                     className="h-4 w-4"
-                    aria-label={`@${r.login} can edit ${SECTION_TYPES[t as ConfigType].label}`}
+                    aria-label={`@${r.login} can edit ${configLabel(t as ConfigType)}`}
                     checked={hasAccess(draft, t, r.login)}
                     onChange={(e) => onChange(setAccess(draft, t, r.login, e.target.checked))}
                   />

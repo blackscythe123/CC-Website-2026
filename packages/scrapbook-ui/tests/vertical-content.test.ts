@@ -23,3 +23,10 @@ test('no sample data ships with the package',async()=>{
  assert.equal(fs.existsSync(new URL('../src/data/projects.ts',import.meta.url)),false);
  assert.equal(fs.existsSync(new URL('../src/data/events.ts',import.meta.url)),false);
 });
+
+test('explicit Blogs position and enabled sections drive the SSN Hacks navbar',()=>{
+ const order=['events','hackathon-calendar','find-people','hall-of-fame','blogs','senior-tapes'];
+ assert.deepEqual(portalTabs('ssnhacks',order.map(type=>({type}))),order);
+ assert.deepEqual(portalTabs('ssnhacks',[{type:'events'},{type:'blogs'}]),['events','blogs']);
+ assert.deepEqual(portalTabs('ai-ml',[{type:'events'},{type:'blogs'}]),['events','blogs','dispatches']);
+});

@@ -73,12 +73,15 @@ Owner rule (2026-11-28): **nothing on a portal is hardcoded content.** Each bloc
 | Events | `content/verticals/<v>/events/<slug>.md` (club-wide: `content/club/events/`) | upcoming/past by date, IST |
 | Projects | `content/verticals/<v>/projects/<slug>.md` | |
 | Hall of Fame | `content/verticals/<v>/hall-of-fame/<slug>.md` | |
+| Hackathon Calendar | `content/verticals/<v>/hackathon-calendar/<slug>.md` | external dated links, separate from Events |
+| Senior Tapes | `content/verticals/<v>/senior-tapes/<slug>.md` | interviews/preparation links, separate from Resources |
+| Find Your People | `content/verticals/<v>/find-people/<slug>.md` | primary invitation/link by display order |
 | Resources | `content/verticals/<v>/resources/<slug>.md` | the vertical's blogs are listed too |
 | Leaderboard | `content/verticals/<v>/leaderboard.json` | **live**: portals re-read it every ~5 min, no redeploy |
 | Roadmap | `content/verticals/<v>/roadmap.json` (club: `content/club/roadmap.json`) | exactly 5 stops |
 | People (main site) | `content/club/people/<team>/<slug>.md` | team = office-bearers, pr or a vertical |
 
-- `content/verticals/<v>/sections.json` lists which sections are on and in what order; it drives the portal home and nav. No file = blogs only.
+- `content/verticals/<v>/sections.json` lists which sections are on and in what order; it drives the portal home and nav. No file = blogs only. An explicit `blogs` entry positions Blogs within that order; legacy lists without it keep Blogs first. Blogs remains always enabled.
 - One shared schema (`packages/content-schema/src/sections.mjs`) is used by CI, the portals and the CMS. Shared components show an empty state, never sample data.
 - **Who edits:** a Superadmin (everything), the vertical's Head (their vertical; turns sections on/off and gives section access), Members/Deputies the Head granted a section to (`section_editors` in `roles.json`), PR Heads (`pr_heads`, every People entry; appointed by Superadmins). Club events and the club roadmap are Superadmin-only.
 - **How it publishes:** every change is a PR on `section/<scope>/<type>-<id>` changing exactly one section file (+ new images under `apps/main-portal/public/uploads/sections/<scope>/`). Anyone allowed to edit that section publishes it from the Studio after the server re-checks the file allowlist, everyone's permission on `main` at that moment, the schema on the exact commit, "nothing newer on main" and green CI; it then merges with the publish token and a `Published-by:` trailer (who pressed Publish; older commits say `Section-edited-by:`).

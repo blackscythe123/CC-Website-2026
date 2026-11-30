@@ -194,6 +194,37 @@ test("CMS trailers are enforced as a set (one Authored-by + one Approved-by or S
   bad(`feat(ai-ml): hand-made commit\n\n${A}\n${P}`); // not a Studio merge subject
 });
 
+test("Published-by: the CMS section publish trailer, only as a full CMS set with a section role", () => {
+  const A = "Authored-by: @octo-cat <octo-cat@users.noreply.github.com>";
+  for (const role of ["superadmin", "vertical_head", "pr_head", "editor"]) {
+    ok(`feat(open-source): update resources (13 changes) (#57)
+
+${A}
+Published-by: @boss <boss@users.noreply.github.com> (${role})`);
+  }
+  bad(`feat(open-source): x (#1)
+
+${A}
+Published-by: @boss <boss@users.noreply.github.com> (member)`);
+  bad(`feat(open-source): x (#1)
+
+Published-by: @boss <boss@users.noreply.github.com> (editor)`);
+  bad(`feat: sneaky
+
+${A}
+Published-by: @boss <boss@users.noreply.github.com> (editor)`);
+  bad(`feat(open-source): x (#1)
+
+${A}
+Published-by: @boss <boss@users.noreply.github.com> (editor)
+Section-edited-by: @boss <boss@users.noreply.github.com> (editor)`);
+  bad(`feat(open-source): x (#1)
+
+${A}
+Published-by: @boss <other@users.noreply.github.com> (editor)`);
+});
+
+// Legacy name, still on main before 2026-11-30 (e.g. #50, #57); kept valid so history keeps passing.
 test("Section-edited-by: only as a full CMS set, with a section role", () => {
   const A = "Authored-by: @octo-cat <octo-cat@users.noreply.github.com>";
   for (const role of ["superadmin", "vertical_head", "pr_head", "editor"]) {

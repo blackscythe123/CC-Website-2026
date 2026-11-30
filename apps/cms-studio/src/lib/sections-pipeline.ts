@@ -5,7 +5,7 @@
 // Publishing re-verifies everything against main at that moment (never the PR branch): the file allowlist,
 // the editor's live permission, every contributor's permission, the content schema at the exact commit,
 // "nothing newer on main" and green CI. The merge then uses the publish token (GitHub never counts an
-// approval from the PR's opener) and records `Section-edited-by` on main.
+// approval from the PR's opener) and records `Published-by` (who pressed Publish) on main.
 import { ciStateFromMessage, type PublishCode } from "@/components/sections/sectionsState";
 import crypto from "node:crypto";
 import { safeMatter } from "@coding-club/content-schema/frontmatter";
@@ -693,7 +693,7 @@ export async function publishSectionRequest(p: {
       sha: headSha,
       merge_method: "squash",
       commit_title: subject,
-      commit_message: `Authored-by: @${prAuthor} <${prAuthor}@users.noreply.github.com>\nSection-edited-by: @${p.login} <${p.login}@users.noreply.github.com> (${role})`,
+      commit_message: `Authored-by: @${prAuthor} <${prAuthor}@users.noreply.github.com>\nPublished-by: @${p.login} <${p.login}@users.noreply.github.com> (${role})`,
     });
     if (!merged.merged) return { status: 409, message: `GitHub did not publish it: ${merged.message}` };
   } catch (e) {

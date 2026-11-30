@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe("sections: Head and Superadmin", () => {
-  it("the Head adds an event and publishes it; main gets one squash commit with Section-edited-by", async () => {
+  it("the Head adds an event and publishes it; main gets one squash commit with Published-by", async () => {
     const r = await save("h1");
     expect(r.status).toBe(200);
     expect(r.json.branch).toMatch(/^section\/ai-ml\/events-orientation-\d+$/);
@@ -60,7 +60,9 @@ describe("sections: Head and Superadmin", () => {
     const msg = lastMainMessage();
     expect(msg.split("\n")[0]).toBe(`feat(ai-ml): update events orientation (#${r.json.pullNumber})`);
     expect(msg).toContain("Authored-by: @h1 <h1@users.noreply.github.com>");
-    expect(msg).toContain("Section-edited-by: @h1 <h1@users.noreply.github.com> (vertical_head)");
+    expect(msg).toContain("Published-by: @h1 <h1@users.noreply.github.com> (vertical_head)");
+    // Owner decision 2026-11-30: the commit names who pressed Publish plainly; the old name read as "edited by".
+    expect(msg).not.toContain("Section-edited-by");
     expect(w.fake.branches("section/")).toEqual([]);
   });
 
@@ -178,7 +180,7 @@ describe("sections: granted editors", () => {
     const r = await save("m1");
     expect(r.status).toBe(200);
     expect((await publish("m1", r.json.pullNumber)).status).toBe(200);
-    expect(lastMainMessage()).toContain("Section-edited-by: @m1 <m1@users.noreply.github.com> (editor)");
+    expect(lastMainMessage()).toContain("Published-by: @m1 <m1@users.noreply.github.com> (editor)");
   });
 
   it("only the Head or a Superadmin grants, and only to that vertical's Members and Deputies", async () => {

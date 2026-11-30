@@ -167,3 +167,27 @@ test("new collections validate their fields, URLs, ranges and paths", () => {
   assert.equal(validateSectionsConfig({version:1,sections:[{type:"events"},{type:"blogs"},{type:"senior-tapes"}]}).ok,true);
   assert.equal(validateSectionsConfig({version:1,sections:[{type:"blogs"},{type:"blogs"}]}).ok,false);
 });
+
+
+test("Hall of Fame requires an individual portrait and selects three by priority",async()=>{
+ const {loadPortalSections}=await import("../../packages/content-render/src/sections.ts");
+ const schema=SECTION_TYPES["hall-of-fame"].schema;
+ const person={name:"Asha",photo:"https://example.org/asha.jpg",result:"Winner",event:"Hack",year:"2026",summary:"A winning project"};
+ assert.equal(schema.safeParse(person).success,true);
+ assert.equal(schema.safeParse({...person,people:[{name:"Asha"}]}).success,false);
+ assert.equal(schema.safeParse({...person,photo:"javascript:alert(1)"}).success,false);
+ const {photo,...missing}=person;
+ assert.equal(schema.safeParse(missing).success,false);
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"cc-individual-honours-"));
+ const base=path.join(root,"verticals","ssnhacks");
+ try{
+  fs.mkdirSync(path.join(base,"hall-of-fame"),{recursive:true});
+  fs.writeFileSync(path.join(base,"sections.json"),JSON.stringify({version:1,sections:[{type:"hall-of-fame"}]}));
+  for(const [slug,name,order,year] of [["archive","Archive",9,"2026"],["asha","Asha",1,"2026"],["older","Older",1,"2025"],["first","First",0,"2024"]]){
+   const fm={...person,name,order,year};
+   fs.writeFileSync(path.join(base,"hall-of-fame",slug+".md"),`---\n${Object.entries(fm).map(([k,v])=>`${k}: ${JSON.stringify(v)}`).join("\n")}\n---\n`);
+  }
+  assert.deepEqual(loadPortalSections(root,"ssnhacks").hallOfFame.map(p=>p.slug),["first","asha","older"]);
+  assert.equal(fs.readdirSync(path.join(base,"hall-of-fame")).length,4);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

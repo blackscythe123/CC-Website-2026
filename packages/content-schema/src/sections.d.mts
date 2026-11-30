@@ -27,11 +27,12 @@ export interface ProjectItem {
 }
 export interface HallOfFameItem {
   slug: string;
-  team: string;
+  name: string;
+  photo: string;
+  order: number;
   result: string;
   event: string;
   year: string;
-  people: { name: string; photo?: string }[];
   summary: string;
   body: string;
 }

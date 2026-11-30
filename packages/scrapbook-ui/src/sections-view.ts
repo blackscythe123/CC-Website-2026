@@ -48,7 +48,7 @@ export function toEvents(items:(EventItem&{scope?:string})[],category:string,ver
 export type AchievementPortrait={name:string;image:string;position?:string};
 export type Achievement={id:string;team:string;title:string;event:string;year:string;members:string;portraits:AchievementPortrait[];story:string;detail:string};
 export function toAchievements(items:HallOfFameItem[]):Achievement[]{
- return items.map(a=>({id:a.slug,team:a.team,title:a.result,event:a.event,year:a.year,members:a.people.map(p=>p.name).join(' · '),portraits:a.people.map(p=>({name:p.name,image:p.photo||''})),story:a.summary,detail:a.body}));
+ return items.map(a=>({id:a.slug,team:a.name,title:a.result,event:a.event,year:a.year,members:a.name,portraits:[{name:a.name,image:a.photo}],story:a.summary,detail:a.body}));
 }
 
 /** The portal home (and its /verticals preview). Section links and aria-current only make sense there. */

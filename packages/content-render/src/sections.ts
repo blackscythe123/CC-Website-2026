@@ -119,7 +119,7 @@ export function loadPortalSections(contentRoot: string, vertical: string): Porta
     events: on.has("events") ? loadItems<EventItem>(contentRoot, vertical, "events").sort(byDate) : [],
     projects: on.has("projects") ? loadItems<ProjectItem>(contentRoot, vertical, "projects").sort((a, b) => a.title.localeCompare(b.title)) : [],
     hallOfFame: on.has("hall-of-fame")
-      ? loadItems<HallOfFameItem>(contentRoot, vertical, "hall-of-fame").sort((a, b) => b.year.localeCompare(a.year) || a.team.localeCompare(b.team))
+      ? loadItems<HallOfFameItem>(contentRoot, vertical, "hall-of-fame").sort((a, b) => a.order - b.order || b.year.localeCompare(a.year) || a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug)).slice(0, 3)
       : [],
     resources: on.has("resources") ? loadItems<ResourceItem>(contentRoot, vertical, "resources").sort((a, b) => a.title.localeCompare(b.title)) : [],
     hackathons:on.has("hackathon-calendar")?loadItems<HackathonItem>(contentRoot,vertical,"hackathon-calendar").sort(byDate):[],

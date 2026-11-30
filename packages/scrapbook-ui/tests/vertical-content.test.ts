@@ -15,8 +15,8 @@ test('event items map to the calendar shape without inventing links',()=>{
 test('projects and achievements keep only what the files say',()=>{
  const [p]=toProjects([{slug:'algo',title:'Algo',tagline:'t',summary:'s',features:[],stack:['C++'],status:'completed',body:''}],'CP','competitive-programming');
  assert.equal(p.name,'Algo');assert.equal(p.note,'shipped.');assert.equal(p.url,undefined);
- const [a]=toAchievements([{slug:'win',team:'Team A',result:'1st',event:'Hack',year:'2026',people:[{name:'Asha'}],summary:'s',body:'d'}]);
- assert.equal(a.portraits[0].image,'');assert.equal(a.members,'Asha');
+ const [a]=toAchievements([{slug:'win',name:'Asha',photo:'https://example.org/asha.jpg',order:1,result:'1st',event:'Hack',year:'2026',summary:'s',body:'d'}]);
+ assert.equal(a.portraits[0].image,'https://example.org/asha.jpg');assert.equal(a.portraits.length,1);assert.equal(a.members,'Asha');
 });
 test('no sample data ships with the package',async()=>{
  const fs=await import('node:fs');

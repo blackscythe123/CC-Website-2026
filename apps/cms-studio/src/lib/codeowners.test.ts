@@ -22,6 +22,13 @@ describe("buildCodeowners", () => {
     expect(lines.find((l) => l.startsWith("content/verticals/ai-ml/"))).toBe("content/verticals/ai-ml/** @sa1 @sa2");
   });
 
+  // Owner decision 2026-11-30: code changes go through the repository maintainer only (site.json repo owner).
+  it("all code is owned by the repository maintainer alone, never by other superadmins", () => {
+    expect(lines.filter((l) => l.startsWith("* "))).toEqual(["* @blackscythe123"]);
+    const codeLines = lines.filter((l) => l.trim() && !l.startsWith("#") && !l.startsWith("content/"));
+    expect(codeLines).toEqual(["* @blackscythe123"]);
+  });
+
   it("nobody is listed twice", () => {
     const both = normalizeClubRoles({ superadmins: ["sa1"], deputies: { "full-stack": ["SA1", "dep"] } });
     expect(buildCodeowners(both).split("\n").find((l) => l.startsWith("content/verticals/full-stack/"))).toBe("content/verticals/full-stack/** @sa1 @dep");

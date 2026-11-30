@@ -1,7 +1,8 @@
 # SSN Coding Club CMS - Code Owners & Editorial Approval Mapping
 # Auto-generated from content/club/roles.json
 
-* @blackscythe123 @techierahul17
+# Code: the repository maintainer only
+* @blackscythe123
 
 # Announcements & Club Core
 content/club/** @blackscythe123 @techierahul17

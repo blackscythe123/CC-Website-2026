@@ -605,7 +605,10 @@ export function buildCodeowners(roles: ClubRoles): string {
 # Auto-generated from content/club/roles.json
 
 `;
-  out += `* ${owners(supers)}
+  // Owner decision 2026-11-30: every code change (apps, packages, scripts, .github, anything outside content/)
+  // is owned by the repository maintainer alone, not by other Superadmins. Content below keeps its editors.
+  out += `# Code: the repository maintainer only
+* @${OWNER}
 
 `;
   out += `# Announcements & Club Core

@@ -305,3 +305,7 @@ so no complete build pass is claimed. The generated site was served locally and 
 390px mobile widths: seventh navbar entry, direct anchor, entrance replay, stacked margin note, readable
 paper and no horizontal document overflow. Local giscus origin restrictions produced the expected direct
 GitHub fallback; authenticated posting and live moderation were not tested or performed.
+
+The unavailable-widget fallback is scoped to the current stable term in GitHub Discussions search.
+It must not send readers to the repository-wide feed and imply an unrelated blog thread is this Q&A board.
+The first real question/reaction creates the dedicated thread through giscus; no example questions are seeded.

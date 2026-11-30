@@ -55,6 +55,13 @@ export function giscusWidgetUrl(config: CommentsConfig, term: string, pageUrl: s
   return `${GISCUS_ORIGIN}/en/widget?${params.toString()}`;
 }
 
+/** Keep the fallback scoped to the same thread instead of sending readers to unrelated blog discussions. */
+export function discussionSearchUrl(config: CommentsConfig, term: string): string {
+  const url = new URL(`https://github.com/${config.repo}/discussions`);
+  url.searchParams.set("discussions_q", `"${term}" in:title`);
+  return url.toString();
+}
+
 function Frame({ config, term, title, returnAnchor }: { config: CommentsConfig; term: string; title: string; returnAnchor?:string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState<string | null>(null);
@@ -98,7 +105,7 @@ function Frame({ config, term, title, returnAnchor }: { config: CommentsConfig; 
   if (!src) return null;
   return (
     <div className="cc-comments__embed">
-    {!ready&&<div className="cc-comments__embed-status" role="status">{unavailable?<>The discussion couldn’t load here.<a href={`https://github.com/${config.repo}/discussions`} target="_blank" rel="noopener noreferrer">Open GitHub Discussions ↗</a></>:"Opening the conversation…"}</div>}
+    {!ready&&<div className="cc-comments__embed-status" role="status">{unavailable?<>The discussion couldn’t load here.<a href={discussionSearchUrl(config,term)} target="_blank" rel="noopener noreferrer">Find this conversation on GitHub ↗</a></>:"Opening the conversation…"}</div>}
     <iframe
       ref={ref}
       src={src}

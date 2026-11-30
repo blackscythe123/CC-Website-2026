@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commentTerm, commentsOn, type CommentsConfig } from "@coding-club/content-render";
-import { giscusWidgetUrl } from "@coding-club/content-render/comments";
+import { giscusWidgetUrl, discussionSearchUrl } from "@coding-club/content-render/comments";
 
 const config: CommentsConfig = {
   enabled: true,
@@ -56,4 +56,10 @@ it("Q&A sign-in returns to its section without changing older article URLs",()=>
  expect(url.searchParams.get("backLink")).toBe("https://cc-ssnhacks-portal.vercel.app/#section-q-and-a");
  expect(url.searchParams.get("term")).toBe("section:ssnhacks/q-and-a");
  expect(new URL(giscusWidgetUrl(config,"post:ssnhacks/blog","https://cc-ssnhacks-portal.vercel.app/posts/blog#heading","session")).searchParams.get("origin")).toBe("https://cc-ssnhacks-portal.vercel.app/posts/blog");
+});
+
+it("the GitHub fallback is scoped to the exact board instead of unrelated blog threads",()=>{
+ const url=new URL(discussionSearchUrl(config,"section:ssnhacks/q-and-a"));
+ expect(url.pathname).toBe("/example-org/example-repo/discussions");
+ expect(url.searchParams.get("discussions_q")).toBe('"section:ssnhacks/q-and-a" in:title');
 });

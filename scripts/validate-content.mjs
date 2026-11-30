@@ -11,6 +11,7 @@ import {
   validateItem,
   validateJsonSection,
   validateSectionsConfig,
+  validateHallOfFameCollection,
 } from "../packages/content-schema/src/sections.mjs";
 
 const ROOT_DIR = process.cwd();
@@ -238,6 +239,7 @@ if (fs.existsSync(VERTICALS_DIR)) {
   }
 }
 
+const hallCollections = new Map();
 for (const filePath of allPostFiles) {
   validatedCount++;
   const relativePath = path.relative(ROOT_DIR, filePath).split(path.sep).join("/");
@@ -297,6 +299,11 @@ for (const filePath of allPostFiles) {
       continue;
     }
     const result = validateItem(where.type, where.slug, item.data, item.content, { bytes: Buffer.byteLength(item.raw) });
+    if(where.type === "hall-of-fame" && result.ok) {
+      const collection = hallCollections.get(where.scope) || [];
+      collection.push(result.item);
+      hallCollections.set(where.scope,collection);
+    }
     for (const issue of result.errors) {
       hasErrors = true;
       errors.push({ file: relativePath, issue });
@@ -475,6 +482,10 @@ const sectionFile = (rel, type, abs) => {
 const itemDirs = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && !d.teamDirs).map((d) => d.dir);
 for (const vertical of TECH_VERTICALS) {
   const base = path.join(VERTICALS_DIR, vertical);
+  for(const issue of validateHallOfFameCollection(hallCollections.get(vertical) || []).errors) {
+    hasErrors = true;
+    errors.push({file:`content/verticals/${vertical}/hall-of-fame/`,issue});
+  }
   if (!fs.existsSync(base)) continue;
   for (const [file, type] of [["sections.json", "sections"], ["leaderboard.json", "leaderboard"], ["roadmap.json", "roadmap"]]) {
     if (fs.existsSync(path.join(base, file))) sectionFile(`content/verticals/${vertical}/${file}`, type, path.join(base, file));

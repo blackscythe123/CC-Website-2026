@@ -27,8 +27,9 @@ export interface ProjectItem {
 }
 export interface HallOfFameItem {
   slug: string;
-  name: string;
-  photo: string;
+  team?: string;
+  people: { name: string; photo?: string }[];
+  featured: boolean;
   order: number;
   result: string;
   event: string;
@@ -131,3 +132,6 @@ export declare function validateJsonSection(type: SectionType, json: unknown, ct
 export declare function rankEntries<T extends { score: number; name: string }>(entries: T[]): (T & { rank: number })[];
 export declare function sectionPath(scope: string, type: SectionType, team?: string): string | null;
 export declare function parseSectionPath(path: string): { scope: string; type: SectionType; team?: string; slug?: string } | null;
+
+export const MAX_FEATURED_PEOPLE: number;
+export function validateHallOfFameCollection(items: readonly Pick<HallOfFameItem,"featured"|"people">[]): {ok:boolean;errors:string[];featuredPeople:number};

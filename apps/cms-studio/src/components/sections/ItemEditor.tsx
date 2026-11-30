@@ -8,13 +8,13 @@ import { imagesTooLarge } from "@/lib/hooks/apiClient";
 import { fingerprint } from "@/lib/hooks/useStudioState";
 import { imageProblem, sentence } from "./sectionsState";
 import { useReportDirty } from "./useReportDirty";
-import { buildFrontmatter, formFromItem, slugify, TYPE_FORMS, type FieldDef, type FormState } from "./sectionForms";
+import { buildFrontmatter, formFromItem, removePersonPortrait, slugify, TYPE_FORMS, type FieldDef, type FormState } from "./sectionForms";
 
 export interface ItemSubmit {
   slug: string;
   frontmatter: Record<string, unknown>;
   body: string;
-  images: { field: "poster" | "photo"; filename: string; base64: string }[];
+  images: { field: "poster" | "photo" | `people.${number}.photo`; filename: string; base64: string }[];
 }
 
 function readBase64(file: File): Promise<string> {
@@ -71,7 +71,8 @@ export default function ItemEditor({
 
   const setValue = (key: string, value: string) => {
     setForm((f) => {
-      const next = { ...f, values: { ...f.values, [key]: value } };
+      const person = /^people\.([0-7])\.photo$/.exec(key);
+      const next = person ? {...f,people:f.people.map((p,i)=>i===Number(person[1])?{...p,photo:value}:p)} : { ...f, values: { ...f.values, [key]: value } };
       return next;
     });
     if (mode === "create" && !slugTouched && key === def.titleKey) setSlug(slugify(value, ITEM_SLUG_MAX));
@@ -80,7 +81,12 @@ export default function ItemEditor({
   const { errors, frontmatter } = useMemo(() => {
     const fm = buildFrontmatter(type, form);
     const toValidate = { ...fm };
-    for (const k of Object.keys(pending)) toValidate[k] = `/uploads/sections/${scope}/pending.png`;
+    for (const k of Object.keys(pending)) {
+      const person = /^people\.([0-7])\.photo$/.exec(k);
+      if (person && Array.isArray(toValidate.people)) {
+        toValidate.people = toValidate.people.map((p: {name:string;photo?:string}, i:number) => i === Number(person[1]) ? {...p,photo:`/uploads/sections/${scope}/pending.png`} : p);
+      } else toValidate[k] = `/uploads/sections/${scope}/pending.png`;
+    }
     const errs: string[] = [];
     if (mode === "create" && (!ITEM_SLUG_RE.test(slug) || slug.length > ITEM_SLUG_MAX)) {
       errs.push(`Short name: use lowercase words joined by dashes, at most ${ITEM_SLUG_MAX} characters.`);
@@ -106,7 +112,7 @@ export default function ItemEditor({
     try {
       const base64 = await readBase64(file);
       setPending((p) => ({ ...p, [field.key]: { filename: file.name, base64 } }));
-      setForm((f) => ({ ...f, values: { ...f.values, [field.key]: "" } }));
+      setValue(field.key, "");
     } catch (err) {
       setImageError("Couldn't read that picture. Try another one.");
     }
@@ -115,7 +121,7 @@ export default function ItemEditor({
   const submit = () => {
     setShowErrors(true);
     if (errors.length) return;
-    const images = Object.entries(pending).map(([field, v]) => ({ field: field as "poster" | "photo", filename: v.filename, base64: v.base64 }));
+    const images = Object.entries(pending).map(([field, v]) => ({ field: field as ItemSubmit["images"][number]["field"], filename: v.filename, base64: v.base64 }));
     if (imagesTooLarge(images)) return setImageError("These pictures are too big to send together (about 4 MB in total). Remove one or pick smaller ones.");
     setImageError(null);
     onSubmit({ slug, frontmatter, body: form.body, images });
@@ -123,11 +129,14 @@ export default function ItemEditor({
 
   const renderField = (f: FieldDef) => {
     const id = `f-${f.key}`;
-    const value = form.values[f.key] ?? "";
+    const person = /^people\.([0-7])\.photo$/.exec(f.key);
+    const value = person ? form.people[Number(person[1])]?.photo ?? "" : form.values[f.key] ?? "";
     const err = fieldError(f.key);
     const counter = f.max && (f.kind === "text" || f.kind === "textarea") ? { value: value.length, max: f.max } : undefined;
     let control;
-    if (f.kind === "textarea") {
+    if (f.kind === "boolean") {
+      control = <input id={id} type="checkbox" checked={value === "true"} onChange={e=>setValue(f.key,String(e.target.checked))} />;
+    } else if (f.kind === "textarea") {
       control = <Textarea id={id} rows={3} value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)} />;
     } else if (f.kind === "list") {
       control = <Textarea id={id} rows={4} value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)} />;
@@ -239,7 +248,7 @@ export default function ItemEditor({
 
       {def.people ? (
         <fieldset className="space-y-2">
-          <legend className="mb-1.5 text-[13px] font-semibold">People in the team</legend>
+          <legend className="mb-1.5 text-[13px] font-semibold">Honourees (one person for an individual achievement)</legend>
           {form.people.map((p, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
               <Input
@@ -247,19 +256,13 @@ export default function ItemEditor({
                 placeholder="Name"
                 className="min-w-0 flex-1 basis-40"
                 value={p.name}
-                onChange={(e) => setForm((f) => ({ ...f, people: f.people.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))}
+                onChange={(e) => {const name=e.target.value;setForm((f) => ({ ...f, people: f.people.map((x, j) => (j === i ? { ...x, name } : x)) }));if(i===0&&mode==="create"&&!slugTouched&&!form.values.team)setSlug(slugify(name,ITEM_SLUG_MAX));}}
               />
-              <Input
-                aria-label={`Person ${i + 1} photo link`}
-                placeholder="Photo link (optional, https://...)"
-                className="min-w-0 flex-1 basis-48"
-                value={p.photo}
-                onChange={(e) => setForm((f) => ({ ...f, people: f.people.map((x, j) => (j === i ? { ...x, photo: e.target.value } : x)) }))}
-              />
+              {renderField({key:`people.${i}.photo`,label:`Person ${i+1} portrait`,kind:"image",upload:"photo",hint:"Upload a portrait or paste an HTTPS image link (optional)."})}
               <IconButton
                 icon={Trash2}
                 label={`Remove person ${i + 1}`}
-                onClick={() => setForm((f) => ({ ...f, people: f.people.filter((_, j) => j !== i) }))}
+                onClick={() => {setForm((f) => ({ ...f, people: f.people.filter((_, j) => j !== i) }));setPending(old=>removePersonPortrait(old,i));}}
               />
             </div>
           ))}

@@ -193,8 +193,7 @@ The published SSN Hacks configuration is:
 5. Blogs
 6. Senior Tapes
 
-Projects and standalone Q&A are not enabled. Hall of Fame's individual-entry schema and form-response
-workflow, standalone Q&A, and learning-track/roadmap/resource linking are separate follow-up work.
+Projects and standalone Q&A are not enabled. Standalone Q&A and learning-track/roadmap/resource linking are separate follow-up work. Hall of Fame is documented in §13.
 No content means an appropriate empty/coming-soon state, not a broken link or an invented entry.
 
 ### Editing and verification
@@ -219,26 +218,53 @@ retry. A complete production-build pass is therefore not claimed; framework upgr
 section-registration change. No external CMS request, PR merge or deployment was performed in testing.
 
 
-## 13. Individual Hall of Fame entries (2026-11-30)
+## 13. Compatible Hall of Fame and featured-person capacity (2026-11-30)
 
-Hall of Fame now stores one individual per markdown item, replacing `team` and the repeatable `people`
-list with required `name` and `photo`. Required achievement fields remain `result`, `event`, `year` and
-`summary`; the optional markdown body holds the longer story. `order` is an integer 0–999, default 100.
-The portal shows at most three individuals: lowest order first, then newest year, name and slug. The CMS
-still lists all entries so leads can retain older honourees and change who occupies the three places.
-No published Hall of Fame files existed at this migration; old team-shaped submissions now fail validation.
+Hall of Fame retains the original `people` array (1–8 `{name, photo?}` objects), `result`, `event`, `year`,
+`summary` and optional story. `team` is optional: leave it blank for an individual with one person. The
+UI title then uses their name. Old team-shaped items remain valid. `featured` defaults to false, retaining
+old entries in the archive until explicitly featured; `order` defaults to 100 (integer 0–999).
+CMS lists the complete archive. Portals show featured entries by order, newest year, display name and slug.
+The regal frames, curtains, mobile interaction and Google Form CTA are unchanged.
 
-The editor accepts a portrait upload or an existing safe image reference. Portrait uploads use the same
-size/type validation, draft-branch isolation and referenced-image publish checks as People photos.
-Hall of Fame now joins Events and People in the upload allowlist; other types remain unchanged.
-The existing regal frames, curtain transitions, mobile carousel and Google Form CTA are retained.
+Each vertical may feature at most THREE PEOPLE, not three entries. A featured two-person team uses two
+places; four people in one featured entry is invalid. Unfeatured entries may keep up to eight people.
+`validateHallOfFameCollection` is the shared invariant:
+- CI validates all files, then counts the whole collection, even if its section is disabled.
+- CMS save reads a complete immutable main snapshot, applies all batch adds/updates/removals and checks
+  the resulting collection before creating any branch. The request is parented to that same snapshot.
+- Publish applies the signed request over latest main and rechecks every resulting file and the count.
+  Two separately valid requests do not reserve places; a later publish must still fit current main.
+  Conflicts keep the request open and main unchanged. Unfeature/delete and replace in one batch.
 
-Readers submit via the existing Google Form. A lead reviews responses, creates the individual entry in
-CMS Studio → Sections → Hall of Fame, stages it, saves a request and publishes after the existing checks.
-There is no automatic Google Forms ingestion or unreviewed publishing. The public submission link is
-https://forms.gle/wBse21iGCKcVn97D7 .
+Publish uses an exclusive Git lightweight tag `cms-hall-of-fame-lock-<vertical>`, created with the publish
+credential and pointing to the request head. It serializes Hall of Fame publishes across CMS instances.
+A second publisher receives a retry message. Under the lock, item staleness and whole-collection capacity
+are rechecked before the normal squash merge. Cleanup runs in finally, including failure paths. No timer
+steals a lock: after an instance crash/API cleanup failure, a Superadmin must verify no publish is running,
+inspect PR/main state, then remove the stale lock tag. This fails closed without a database or local mutex.
+Direct repository changes must follow full-collection CI and merge governance and must not bypass the
+lock during an active CMS publish. Collection reads use a recursive Git tree pinned to a SHA; truncated
+or unreadable collections block saves/publishes rather than silently undercounting a capped directory.
 
-Validation: CMS 806 tests, shared UI 40 tests and section/content 9 tests passed. CMS and SSN Hacks
-TypeScript checks passed. Integration coverage verifies rejection of team fields and missing portraits,
-unauthorised saves, draft-only image isolation, and successful reviewed publication of a real PNG.
-Loader coverage verifies the priority/year ordering, three-person display limit and retention of archive files.
+Each person row accepts an optional upload or safe existing image reference. Nested upload slots are
+`people.0.photo` through `people.7.photo`; Event posters and People photos remain top-level. Invalid or
+out-of-range slots, duplicate slots, unsafe/unreferenced images and cross-scope files are rejected.
+Existing per-image, aggregate request-size and file-count limits remain. Portraits stay on the request
+branch until reviewed publication. Removing a person row reindexes pending portrait slots; blank rows
+must be removed or completed so images cannot silently shift to a different person.
+
+Readers use https://forms.gle/wBse21iGCKcVn97D7 . Leads review responses and create the achievement in
+CMS Studio → Sections → Hall of Fame, stage, save a request and publish after checks. There is no automatic
+Google Forms ingestion or unreviewed publication.
+
+Regression coverage: legacy teams, optional team, boolean roundtrips, archive preservation, mixed-entry
+portrait counts, whole-collection CI with the section disabled, batch capacity, atomic replacement,
+nested portrait isolation/invalid indices, and sequential plus simultaneous competing requests.
+
+Validation for this revision: CMS 812 tests, shared UI 40 tests and script/content/CI 99 tests passed.
+CMS and SSN Hacks TypeScript checks pass. The monorepo build was run; a TypeScript error found there
+was corrected. Compilation/type checks and page generation proceed, but builds still exit with the
+existing Next.js 16.4.4 SecurityFatalError upgrade notification (including the CMS retry). A complete
+production-build pass is not claimed; dependency remediation is separate from this Hall of Fame change.
+All publishing/concurrency tests use the fake GitHub service; no real CMS request or merge was made.

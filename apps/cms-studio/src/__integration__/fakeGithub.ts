@@ -627,7 +627,7 @@ export class FakeGitHub {
       const ref = String(c.body?.ref || "");
       const sha = String(c.body?.sha || "");
       const key = ref.replace(/^refs\//, "");
-      if (!ref.startsWith("refs/heads/")) throw new HttpError(422, "Reference name is invalid");
+      if (!/^refs\/(heads|tags)\//.test(ref)) throw new HttpError(422, "Reference name is invalid");
       if (this.refs.has(key)) throw new HttpError(422, "Reference already exists");
       if (!this.commits.has(sha)) throw new HttpError(422, "Object does not exist");
       this.refs.set(key, sha);

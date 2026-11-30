@@ -1,6 +1,6 @@
 import type { SectionType } from "@coding-club/content-schema/sections";
 
-export type FieldKind = "text" | "textarea" | "date" | "time" | "select" | "url" | "list" | "image" | "number";
+export type FieldKind = "text" | "textarea" | "date" | "time" | "select" | "url" | "list" | "image" | "number" | "boolean";
 
 export interface FieldDef {
   key: string;
@@ -61,17 +61,18 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
     ],
   },
   "hall-of-fame": {
-    noun: "honouree",
-    titleKey: "name",
-    bodyLabel: "Achievement story (optional)",
+    noun: "achievement",
+    titleKey: "team",
+    people: true,
+    bodyLabel: "Achievement story",
     fields: [
-      { key: "name", label: "Person’s name", kind: "text", required: true, max: 60 },
-      { key: "photo", label: "Portrait", kind: "image", required: true, upload: "photo", hint: "Upload their portrait, or paste an HTTPS image link. One individual per entry." },
-      { key: "result", label: "Achievement / result", kind: "text", required: true, max: 40, placeholder: "Winner, 1st place…" },
+      { key: "team", label: "Team name (leave blank for an individual)", kind: "text", max: 80 },
+      { key: "result", label: "Achievement / result", kind: "text", required: true, max: 40 },
       { key: "event", label: "Hackathon / event", kind: "text", required: true, max: 80 },
       { key: "year", label: "Year", kind: "text", required: true, placeholder: "2026" },
       { key: "summary", label: "Short achievement summary", kind: "textarea", required: true, max: 300 },
-      { key: "order", label: "Display priority", kind: "number", hint: "Lowest first; default 100. Only the first three honourees appear. Ties use newest year, then name." },
+      { key: "featured", label: "Feature in the hall", kind: "boolean", hint: "At most three people can be featured across this vertical’s collection. A team uses one place per person. Unfeatured entries remain in the archive." },
+      { key: "order", label: "Display order", kind: "number", hint: "Lowest first; default 100. Ties use newest year, then name." },
     ],
   },
   "hackathon-calendar": {noun:"hackathon",titleKey:"title",bodyLabel:null,fields:[
@@ -190,6 +191,8 @@ export function buildFrontmatter(type: SectionType, form: FormState): Record<str
         .split("\n")
         .map((l) => l.trim())
         .filter(Boolean);
+    } else if (f.kind === "boolean") {
+      out[f.key] = raw === "true";
     } else if (f.kind === "number") {
       if (raw.trim() !== "") out[f.key] = Number(raw);
     } else if (raw.trim() !== "") {
@@ -198,7 +201,6 @@ export function buildFrontmatter(type: SectionType, form: FormState): Record<str
   }
   if (def?.people) {
     out.people = form.people
-      .filter((p) => p.name.trim() || p.photo.trim())
       .map((p) => (p.photo.trim() ? { name: p.name.trim(), photo: p.photo.trim() } : { name: p.name.trim() }));
   }
   return out;
@@ -206,7 +208,7 @@ export function buildFrontmatter(type: SectionType, form: FormState): Record<str
 
 export function itemTitle(type: SectionType, fm: Record<string, unknown>, slug: string): string {
   const def = TYPE_FORMS[type];
-  const main = String(fm[def?.titleKey ?? "title"] ?? slug);
+  const main = type === "hall-of-fame" ? String(fm.team || (Array.isArray(fm.people) ? fm.people.map((p: {name?:string}) => p.name).filter(Boolean).join(" · ") : "") || slug) : String(fm[def?.titleKey ?? "title"] ?? slug);
   if (type === "hall-of-fame") return `${main}${fm.result ? ` (${String(fm.result)})` : ""}`;
   if (type === "people" && fm.role) return `${main}, ${String(fm.role)}`;
   return main;
@@ -218,4 +220,15 @@ export function itemSubtitle(type: SectionType, fm: Record<string, unknown>): st
   if (type === "hall-of-fame") return [fm.event, fm.year].filter(Boolean).map(String).join(" · ");
   if (type === "resources") return String(fm.source ?? "");
   return "";
+}
+
+
+/** Keep queued portraits attached to their people when a preceding row is removed. */
+export function removePersonPortrait<T>(pending: Record<string,T>, index: number): Record<string,T> {
+  return Object.fromEntries(Object.entries(pending).flatMap(([key,value])=>{
+    const person = /^people\.([0-7])\.photo$/.exec(key);
+    if(!person) return [[key,value]];
+    const position = Number(person[1]);
+    return position === index ? [] : [[`people.${position > index ? position-1 : position}.photo`,value]];
+  }));
 }

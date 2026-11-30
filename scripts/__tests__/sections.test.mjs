@@ -169,25 +169,34 @@ test("new collections validate their fields, URLs, ranges and paths", () => {
 });
 
 
-test("Hall of Fame requires an individual portrait and selects three by priority",async()=>{
+
+test("Hall of Fame preserves teams, optional team, featured people and ordering",async()=>{
  const {loadPortalSections}=await import("../../packages/content-render/src/sections.ts");
  const schema=SECTION_TYPES["hall-of-fame"].schema;
- const person={name:"Asha",photo:"https://example.org/asha.jpg",result:"Winner",event:"Hack",year:"2026",summary:"A winning project"};
- assert.equal(schema.safeParse(person).success,true);
- assert.equal(schema.safeParse({...person,people:[{name:"Asha"}]}).success,false);
- assert.equal(schema.safeParse({...person,photo:"javascript:alert(1)"}).success,false);
- const {photo,...missing}=person;
- assert.equal(schema.safeParse(missing).success,false);
- const root=fs.mkdtempSync(path.join(os.tmpdir(),"cc-individual-honours-"));
+ const entry={people:[{name:"Asha",photo:"https://example.org/asha.jpg"}],result:"Winner",event:"Hack",year:"2026",summary:"A winning project"};
+ assert.equal(schema.safeParse({...entry,team:"Team Byte"}).success,true);
+ assert.equal(schema.parse(entry).featured,false);
+ assert.equal(schema.safeParse({...entry,featured:"true"}).success,false);
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"cc-compatible-honours-"));
  const base=path.join(root,"verticals","ssnhacks");
  try{
   fs.mkdirSync(path.join(base,"hall-of-fame"),{recursive:true});
   fs.writeFileSync(path.join(base,"sections.json"),JSON.stringify({version:1,sections:[{type:"hall-of-fame"}]}));
-  for(const [slug,name,order,year] of [["archive","Archive",9,"2026"],["asha","Asha",1,"2026"],["older","Older",1,"2025"],["first","First",0,"2024"]]){
-   const fm={...person,name,order,year};
+  for(const [slug,order,featured,count] of [["archive",0,false,8],["team",2,true,2],["first",1,true,1]]){
+   const fm={...entry,order,featured,people:Array.from({length:count},(_,i)=>({name:`Person ${i}`}))};
    fs.writeFileSync(path.join(base,"hall-of-fame",slug+".md"),`---\n${Object.entries(fm).map(([k,v])=>`${k}: ${JSON.stringify(v)}`).join("\n")}\n---\n`);
   }
-  assert.deepEqual(loadPortalSections(root,"ssnhacks").hallOfFame.map(p=>p.slug),["first","asha","older"]);
-  assert.equal(fs.readdirSync(path.join(base,"hall-of-fame")).length,4);
+  assert.deepEqual(loadPortalSections(root,"ssnhacks").hallOfFame.map(p=>p.slug),["first","team"]);
+  // Full CI checks collection capacity even when Hall of Fame is disabled.
+  fs.cpSync(path.join(repoRoot,"content"),path.join(root,"content"),{recursive:true});
+  fs.copyFileSync(path.join(repoRoot,"giscus.json"),path.join(root,"giscus.json"));
+  const target=path.join(root,"content","verticals","ssnhacks","hall-of-fame");
+  fs.cpSync(path.join(base,"hall-of-fame"),target,{recursive:true});
+  assert.equal(runValidator(root).status,0,runValidator(root).out);
+  const fm={...entry,featured:true};
+  fs.writeFileSync(path.join(target,"fourth.md"),`---\n${Object.entries(fm).map(([k,v])=>`${k}: ${JSON.stringify(v)}`).join("\n")}\n---\n`);
+  fs.writeFileSync(path.join(root,"content","verticals","ssnhacks","sections.json"),JSON.stringify({version:1,sections:[]}));
+  const invalid=runValidator(root);
+  assert.notEqual(invalid.status,0);assert.match(invalid.out,/at most 3 people.*4/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

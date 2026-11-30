@@ -20,6 +20,8 @@ import {
   validateItem,
   validateJsonSection,
   validateSectionsConfig,
+  validateHallOfFameCollection,
+  type HallOfFameItem,
   type SectionType,
 } from "@coding-club/content-schema/sections";
 import {
@@ -206,6 +208,37 @@ function sealKey(): Buffer {
   if (!secret) throw fail("Publishing isn't set up on this server (missing session secret).", 503);
   return crypto.createHash("sha256").update(`cms-section-seal:${secret}`).digest();
 }
+/** Validate the resulting whole collection at an immutable main snapshot, including all batch edits/removals.
+ * A recursive Git tree avoids the Contents API's directory listing cap; truncated/unreadable trees fail closed.
+ */
+async function hallCollectionProblems(octokit: Octokit, scope: string, mainSha: string, changes: {path:string;text:string|null}[]): Promise<string[]> {
+  const prefix = `content/verticals/${scope}/hall-of-fame/`;
+  const {data:tree} = await octokit.git.getTree({owner:OWNER,repo:REPO,tree_sha:mainSha,recursive:"1"});
+  if(tree.truncated) return ["Couldn't read the complete Hall of Fame collection. Nothing was saved or published."];
+  const paths = tree.tree.filter(f=>f.type === "blob" && f.path?.startsWith(prefix)).map(f=>f.path!);
+  const files = new Map<string,string|null>(paths.map(path=>[path,null]));
+  for(const change of changes) {
+    if(change.text === null) files.delete(change.path);
+    else files.set(change.path,change.text);
+  }
+  const items:HallOfFameItem[]=[];
+  const errors = await mapWithConcurrency([...files],GITHUB_FANOUT_LIMIT,async ([path,text])=>{
+    const where = parseSectionPath(path);
+    if(!where || where.type !== "hall-of-fame" || !where.slug) return `${path}: not a valid Hall of Fame file.`;
+    const raw = text ?? (await readAt(octokit,path,mainSha))?.text;
+    if(raw === undefined) return `${path}: couldn't read the entry.`;
+    try {
+      const parsed = safeMatter(raw);
+      const result = validateItem("hall-of-fame",where.slug,parsed.data,parsed.content,{bytes:Buffer.byteLength(raw)});
+      if(!result.ok) return `${where.slug}: ${result.errors.join(" · ")}`;
+      items.push(result.item as unknown as HallOfFameItem);
+    } catch { return `${where.slug}: couldn't read the entry's fields.`; }
+    return null;
+  });
+  const invalid = errors.filter((e):e is string=>e!==null);
+  return invalid.length ? invalid : validateHallOfFameCollection(items).errors;
+}
+
 /** HMAC over the branch and the exact commit the Studio created. */
 export function studioSeal(branch: string, sha: string): string {
   return crypto.createHmac("sha256", sealKey()).update(`${branch}
@@ -255,8 +288,8 @@ export type SectionChange =
   | { target: { scope: string; type: "sections" }; mode: "config"; data: unknown };
 
 export interface SectionImage {
-  /** Top-level frontmatter field the image goes into (poster, photo). */
-  field: "poster" | "photo";
+  /** Image slot: Event poster, People photo, or an indexed Hall of Fame person portrait. */
+  field: "poster" | "photo" | `people.${number}.photo`;
   filename: string;
   base64: string;
 }
@@ -297,8 +330,8 @@ interface Prepared {
 const verb = (s: Prepared["status"]) => (s === "removed" ? "remove" : s === "added" ? "add" : "edit");
 
 /** Build one change's file (and new images) after checking it against main. Nothing is written. */
-async function prepareChange(octokit: Octokit, change: SectionChange, path: string, images: SectionImage[] | undefined, seq: { n: number }): Promise<Prepared> {
-  const onMain = await readAt(octokit, path, MAIN);
+async function prepareChange(octokit: Octokit, change: SectionChange, path: string, images: SectionImage[] | undefined, seq: { n: number }, mainRef = MAIN): Promise<Prepared> {
+  const onMain = await readAt(octokit, path, mainRef);
   let text: string | null = null;
   const uploads: Prepared["uploads"] = [];
   // What the editor started from (a fingerprint) must still be what is on main; otherwise their change would
@@ -320,17 +353,20 @@ async function prepareChange(octokit: Octokit, change: SectionChange, path: stri
     if (!change.frontmatter || typeof change.frontmatter !== "object" || Array.isArray(change.frontmatter)) throw fail("Missing the item's fields.", 400);
     if (change.body !== undefined && typeof change.body !== "string") throw fail("The text must be plain text.", 400);
     for (const k of Object.keys(change.frontmatter)) if (!/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k)) throw fail("Unknown field in this item.", 400);
-    const fm = { ...change.frontmatter };
+    const fm: Record<string, unknown> & {people?: Record<string, unknown>[]} = { ...change.frontmatter, ...(Array.isArray(change.frontmatter.people) ? {people:change.frontmatter.people.map(p=>({...p}))} : {}) };
     if (images?.length) {
       if (new Set(images.map((i) => i.field)).size !== images.length) throw fail("Only one image per field.", 400);
       assertSafePendingImages(images.map((i) => ({ filename: i.filename, base64: i.base64, placeholderUrl: "" })));
-      const allowedField = change.target.type === "events" ? "poster" : (change.target.type === "people" || change.target.type === "hall-of-fame") ? "photo" : null;
+      const allowedField = change.target.type === "events" ? "poster" : change.target.type === "people" ? "photo" : null;
       for (const img of images) {
-        if (img.field !== allowedField) throw fail("This section doesn't take an uploaded image there.", 400);
+        const person = /^people\.([0-7])\.photo$/.exec(img.field);
+        const nested = change.target.type === "hall-of-fame" && person && Array.isArray(fm.people) && fm.people[Number(person[1])] && typeof fm.people[Number(person[1])].name === "string";
+        if (!nested && img.field !== allowedField) throw fail("This section doesn't take an uploaded image there.", 400);
         const ext = img.filename.toLowerCase().match(/\.(png|jpe?g|webp|gif)$/)![1];
         const name = `${change.slug}-${Date.now().toString(36)}${seq.n++}.${ext}`;
         uploads.push({ path: `apps/main-portal/public/uploads/sections/${change.target.scope}/${name}`, content: img.base64 });
-        fm[img.field] = `/uploads/sections/${change.target.scope}/${name}`;
+        if(nested) fm.people![Number(person![1])].photo = `/uploads/sections/${change.target.scope}/${name}`;
+        else fm[img.field] = `/uploads/sections/${change.target.scope}/${name}`;
       }
     }
     text = itemFileText(fm, change.body || "");
@@ -380,7 +416,7 @@ export async function submitSectionChange(p: {
       if (!c || typeof c !== "object" || !c.target || typeof c.target !== "object") throw fail("Missing change.", 400);
       if (c.mode !== "save" && c.mode !== "delete") throw fail("Only items can be saved together; JSON sections are saved on their own.", 400);
       const { images, ...change } = c;
-      if (images !== undefined && (!Array.isArray(images) || images.length > 2)) throw fail("Too many images.", 400);
+      if (images !== undefined && (!Array.isArray(images) || images.length > 8)) throw fail("Too many images.", 400);
       return { change: change as SectionChange, images };
     });
   } else if (p.change) {
@@ -415,12 +451,14 @@ export async function submitSectionChange(p: {
     if (!role || ROLE_RANK.indexOf(r) > ROLE_RANK.indexOf(role)) role = r;
   }
 
+  // Hall of Fame's whole-collection check and branch creation use the same immutable base.
+  const hallBase = t0.type === "hall-of-fame" ? (await octokit.git.getRef({owner:OWNER,repo:REPO,ref:`heads/${MAIN}`})).data.object.sha : null;
   // Validate every change against main before writing.
   const seq = { n: 0 };
   // Read a few at a time; the first failure in list order is the one reported.
   const results = await mapWithConcurrency(list, GITHUB_FANOUT_LIMIT, async (x, i) => {
     try {
-      return { ok: true as const, value: await prepareChange(octokit, x.change, paths[i], x.images, seq) };
+      return { ok: true as const, value: await prepareChange(octokit, x.change, paths[i], x.images, seq, hallBase ?? MAIN) };
     } catch (e) {
       return { ok: false as const, error: e as Error };
     }
@@ -436,6 +474,10 @@ export async function submitSectionChange(p: {
   const keep = prepared.map((x, i) => ({ x, change: list[i].change })).filter((e) => !e.x.unchanged);
   if (keep.length === 0) throw fail("Nothing changed.", 400);
   const changed = keep.map((e) => e.x);
+  if(hallBase) {
+    const problems = await hallCollectionProblems(octokit,t0.scope,hallBase,changed);
+    if(problems.length) throw fail(problems.join(" · "),400);
+  }
 
   const files: { path: string; content: string | null; encoding?: "base64" }[] = [];
   for (const x of changed) {
@@ -445,7 +487,7 @@ export async function submitSectionChange(p: {
   if (files.length > MAX_SECTION_PR_FILES) throw fail(`A request may change at most ${MAX_SECTION_PR_FILES} files, pictures included. Save fewer changes at once.`, 400);
 
   // One commit on a fresh branch from main: the section file(s) (+ any new images).
-  const { data: ref } = await octokit.git.getRef({ owner: OWNER, repo: REPO, ref: `heads/${MAIN}` });
+  const ref = hallBase ? {object:{sha:hallBase}} : (await octokit.git.getRef({ owner: OWNER, repo: REPO, ref: `heads/${MAIN}` })).data;
   const { data: base } = await octokit.git.getCommit({ owner: OWNER, repo: REPO, commit_sha: ref.object.sha });
   const tree = [];
   for (const f of files) {
@@ -650,6 +692,7 @@ export async function publishSectionRequest(p: {
     if (check.kind === "content" && SECTION_TYPES[check.type].kind === "items") {
       const fm = safeMatter(file.text).data;
       for (const field of ["poster", "photo"]) if (typeof fm[field] === "string") usedImages.add(fm[field] as string);
+      if(check.type === "hall-of-fame" && Array.isArray(fm.people)) for(const person of fm.people) if(typeof person.photo === "string") usedImages.add(person.photo);
     }
   }
   // New images: real pictures within the size limit, and each one is the poster/photo of an added or edited item.
@@ -685,8 +728,28 @@ export async function publishSectionRequest(p: {
         ? `${check.status === "removed" ? "remove" : "update"} ${label} ${check.slug}`
         : `update ${label}`;
   const subject = `${allRemoved ? "chore" : "feat"}(${check.scope}): ${what} (#${p.pullNumber})`;
+  const writer = getOctokit(publishToken);
+  const isHall = check.kind === "content" && check.type === "hall-of-fame";
+  const lockRef = `tags/cms-hall-of-fame-lock-${check.scope}`;
+  let locked = false;
   try {
-    const { data: merged } = await getOctokit(publishToken).pulls.merge({
+    if(isHall) {
+      // Git ref creation is exclusive across CMS instances. Never steal a lock on a time-based guess.
+      try {
+        await writer.git.createRef({owner:OWNER,repo:REPO,ref:`refs/${lockRef}`,sha:headSha});
+        locked = true;
+      } catch(e) {
+        if((e as {status?:number}).status === 422) return {status:409,message:"Another Hall of Fame publish is in progress. Retry when it finishes. If this persists, ask a Superadmin to check the publish lock."};
+        throw e;
+      }
+      const latestStale = await changedOnMainSinceBranchingMany(writer,entries.map(e=>e.path),headSha);
+      if(latestStale) return {status:409,message:latestStale.message,code:"stale"};
+      const mainSha = (await writer.git.getRef({owner:OWNER,repo:REPO,ref:`heads/${MAIN}`})).data.object.sha;
+      const changes = entries.map(it=>({path:it.path,text:it.status === "removed" ? null : read[toRead.findIndex(r=>r.path===it.path)]!.text}));
+      const problems = await hallCollectionProblems(writer,check.scope,mainSha,changes);
+      if(problems.length) return {status:409,message:problems.join(" · ")};
+    }
+    const { data: merged } = await writer.pulls.merge({
       owner: OWNER,
       repo: REPO,
       pull_number: p.pullNumber,
@@ -699,6 +762,11 @@ export async function publishSectionRequest(p: {
   } catch (e) {
     const status = (e as { status?: number }).status;
     return { status: status && status >= 400 && status < 500 ? status : 502, message: (e as Error).message };
+  } finally {
+    if(locked) {
+      try { await writer.git.deleteRef({owner:OWNER,repo:REPO,ref:lockRef}); }
+      catch(e) { console.error("Hall of Fame publish lock needs manual cleanup:",lockRef,e); }
+    }
   }
   try {
     await octokit.issues.createComment({

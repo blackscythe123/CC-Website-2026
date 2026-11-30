@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
   } else if (!body.change || typeof body.change !== "object" || !body.change.target) {
     return NextResponse.json({ error: "Missing change." }, { status: 400 });
   }
-  if (body.images !== undefined && (!Array.isArray(body.images) || body.images.length > 2)) {
+  if (body.images !== undefined && (!Array.isArray(body.images) || body.images.length > 8)) {
     return NextResponse.json({ error: "Too many images." }, { status: 400 });
   }
   try {

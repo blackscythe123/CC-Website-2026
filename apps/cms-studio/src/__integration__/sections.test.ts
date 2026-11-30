@@ -390,24 +390,67 @@ describe("new portal collections use the existing reviewed section pipeline",()=
 });
 
 
-describe("individual Hall of Fame",()=>{
-  const honouree={name:"Asha",photo:"https://example.org/asha.jpg",result:"Winner",event:"Hack",year:"2026",summary:"Built a winning project",order:1};
-  it("rejects teams and missing portraits",async()=>{
-    expect((await save("h1",{type:"hall-of-fame",fm:{...honouree,team:"Team"}})).status).toBe(400);
-    const {photo,...missing}=honouree;
-    expect((await save("h1",{type:"hall-of-fame",fm:missing})).status).toBe(400);
-    expect((await save("m1",{type:"hall-of-fame",fm:honouree})).status).toBe(403);
+
+describe("compatible Hall of Fame and whole-collection featured limit",()=>{
+  const entry=(count=1,over:Record<string,unknown>={})=>({people:Array.from({length:count},(_,i)=>({name:`Person ${i+1}`})),featured:true,result:"Winner",event:"Hack",year:"2026",summary:"Built a winning project",...over});
+  const file=(slug:string)=>`content/verticals/ai-ml/hall-of-fame/${slug}.md`;
+  const seed=(slug:string,fm:Record<string,unknown>)=>w.fake.push("main",{[file(slug)]:matter.stringify("Story",fm)});
+  const add=(slug:string,fm:Record<string,unknown>)=>save("h1",{type:"hall-of-fame",slug,fm});
+  it("accepts legacy teams without new fields and optional team for individuals",async()=>{
+    const {featured,...legacy}=entry(2,{team:"Team Byte"});
+    expect((await add("legacy",legacy)).status).toBe(200);
+    expect((await add("individual",entry())).status).toBe(200);
+    expect((await save("m1",{type:"hall-of-fame",fm:entry()})).status).toBe(403);
   });
-  it("isolates a portrait until the authorised request is published",async()=>{
-    const r=await w.call("h1","POST","/api/sections",{change:{target:target("hall-of-fame"),mode:"save",slug:"asha",create:true,frontmatter:{...honouree,photo:""},body:"Her achievement story."},images:[{field:"photo",filename:"asha.png",base64:PNG_B64}]});
-    expect(r.status).toBe(200);
-    const file="content/verticals/ai-ml/hall-of-fame/asha.md";
-    expect(w.fake.readText("main",file)).toBeNull();
-    const portrait=matter(w.fake.readText(r.json.branch,file)!).data.photo;
-    expect(portrait).toMatch(/^\/uploads\/sections\/ai-ml\/asha-/);
-    expect(w.fake.readText("main",`apps/main-portal/public${portrait}`)).toBeNull();
-    expect((await publish("h1",r.json.pullNumber)).status).toBe(200);
-    expect(matter(w.fake.readText("main",file)!).data).toMatchObject({...honouree,photo:portrait});
-    expect(w.fake.readText("main",`apps/main-portal/public${portrait}`)).not.toBeNull();
+  it("counts every person, including teams and changes in one batch, before writing",async()=>{
+    seed("two",entry(2));
+    const before=w.fake.branches("section/");
+    const bad=await add("two-more",entry(2));
+    expect(bad.status).toBe(400);
+    expect(bad.json.error).toMatch(/at most 3 people.*4/);
+    expect(w.fake.branches("section/")).toEqual(before);
+    const batch=await w.call("h1","POST","/api/sections",{changes:["one","another"].map(slug=>({target:target("hall-of-fame"),mode:"save",slug,create:true,frontmatter:entry(),body:""}))});
+    expect(batch.status).toBe(400);
+    expect(batch.json.error).toMatch(/at most 3 people/);
+    expect((await add("archive",entry(8,{featured:false}))).status).toBe(200);
+  });
+  it("rechecks latest main: two valid requests cannot publish a fourth person",async()=>{
+    seed("existing",entry(2));
+    const a=await add("first",entry()),b=await add("second",entry());
+    expect(a.status).toBe(200);expect(b.status).toBe(200);
+    expect((await publish("h1",a.json.pullNumber)).status).toBe(200);
+    const tip=w.mainTip();
+    const blocked=await publish("h1",b.json.pullNumber);
+    expect(blocked.status).toBe(409);expect(blocked.json.error).toMatch(/at most 3 people.*4/);
+    expect(w.mainTip()).toBe(tip);expect(w.fake.readText("main",file("second"))).toBeNull();
+    expect((await add("third",entry())).status).toBe(400);
+  });
+  it("serializes simultaneous publishes and releases the lock on failure",async()=>{
+    seed("existing",entry(2));
+    const a=await add("first",entry()),b=await add("second",entry());
+    const results=await Promise.all([publish("h1",a.json.pullNumber),publish("h1",b.json.pullNumber)]);
+    expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+    const loser=results[0].status===409?a:b;
+    const again=await publish("h1",loser.json.pullNumber);
+    expect(again.status).toBe(409);expect(again.json.error).toMatch(/at most 3 people/);
+    // A valid archive save/publish after the rejected request proves cleanup did not leave the lock stuck.
+    const archive=await add("archive",entry(1,{featured:false}));
+    expect((await publish("h1",archive.json.pullNumber)).status).toBe(200);
+  });
+  it("can unfeature or delete and replace people atomically in one request",async()=>{
+    seed("old",entry(3));
+    const request=await w.call("h1","POST","/api/sections",{changes:[{target:target("hall-of-fame"),mode:"delete",slug:"old"},{target:target("hall-of-fame"),mode:"save",slug:"new",create:true,frontmatter:entry(3),body:""}]});
+    expect(request.status).toBe(200);
+    expect((await publish("h1",request.json.pullNumber)).status).toBe(200);
+    expect(w.fake.readText("main",file("old"))).toBeNull();
+  });
+  it("isolates nested portrait uploads and publishes only referenced people images",async()=>{
+    const request=await w.call("h1","POST","/api/sections",{change:{target:target("hall-of-fame"),mode:"save",slug:"asha",create:true,frontmatter:entry(2),body:"Story"},images:[0,1].map(i=>({field:`people.${i}.photo`,filename:`portrait-${i}.png`,base64:PNG_B64}))});
+    expect(request.status).toBe(200);
+    const portraits=matter(w.fake.readText(request.json.branch,file("asha"))!).data.people.map((p:{photo:string})=>p.photo);
+    for(const photo of portraits) expect(w.fake.readFile("main",`apps/main-portal/public${photo}`)).toBeNull();
+    expect((await publish("h1",request.json.pullNumber)).status).toBe(200);
+    for(const photo of portraits) expect(w.fake.readFile("main",`apps/main-portal/public${photo}`)).not.toBeNull();
+    expect((await w.call("h1","POST","/api/sections",{change:{target:target("hall-of-fame"),mode:"save",slug:"bad-index",create:true,frontmatter:entry(),body:""},images:[{field:"people.7.photo",filename:"p.png",base64:PNG_B64}]})).status).toBe(400);
   });
 });

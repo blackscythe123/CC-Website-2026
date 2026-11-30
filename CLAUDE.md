@@ -72,7 +72,7 @@ Owner rule (2026-11-28): **nothing on a portal is hardcoded content.** Each bloc
 |---|---|---|
 | Events | `content/verticals/<v>/events/<slug>.md` (club-wide: `content/club/events/`) | upcoming/past by date, IST |
 | Projects | `content/verticals/<v>/projects/<slug>.md` | |
-| Hall of Fame | `content/verticals/<v>/hall-of-fame/<slug>.md` | individual name + portrait; first three by priority |
+| Hall of Fame | `content/verticals/<v>/hall-of-fame/<slug>.md` | optional team + people; at most three featured people across the collection |
 | Hackathon Calendar | `content/verticals/<v>/hackathon-calendar/<slug>.md` | external dated links, separate from Events |
 | Senior Tapes | `content/verticals/<v>/senior-tapes/<slug>.md` | interviews/preparation links, separate from Resources |
 | Find Your People | `content/verticals/<v>/find-people/<slug>.md` | primary invitation/link by display order |

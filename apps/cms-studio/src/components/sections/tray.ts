@@ -5,7 +5,7 @@ import { MAX_REQUEST_IMAGE_BYTES } from "@/lib/hooks/apiClient";
 
 export type StagedOp = "add" | "edit" | "remove";
 export interface StagedImage {
-  field: "poster" | "photo";
+  field: "poster" | "photo" | `people.${number}.photo`;
   filename: string;
   base64: string;
 }
@@ -285,7 +285,7 @@ export function parseTray(raw: string | null): Tray {
       if (x.team !== undefined && typeof x.team !== "string") continue;
       if (x.op !== "remove" && (!x.frontmatter || typeof x.frontmatter !== "object" || Array.isArray(x.frontmatter))) continue;
       const images = Array.isArray(x.images)
-        ? x.images.filter((i) => i && (i.field === "poster" || i.field === "photo") && typeof i.filename === "string" && typeof i.base64 === "string")
+        ? x.images.filter((i) => i && (i.field === "poster" || i.field === "photo" || /^people\.[0-7]\.photo$/.test(i.field)) && typeof i.filename === "string" && typeof i.base64 === "string")
         : undefined;
       const c: StagedChange = { op: x.op, slug: x.slug, title: x.title, ...(x.team ? { team: x.team } : {}) };
       if (x.op === "add") c.base = null;

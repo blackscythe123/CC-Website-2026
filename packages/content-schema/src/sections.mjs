@@ -74,8 +74,9 @@ const ProjectSchema = z
 
 const HallOfFameSchema = z
   .object({
-    name: text(60),
-    photo: image,
+    team: optText(80),
+    people: z.array(z.object({ name: text(60), photo: image.optional() }).strict()).min(1, "needs at least one person").max(8),
+    featured: z.boolean().default(false),
     result: text(40),
     event: text(80),
     year: z.string().regex(/^\d{4}$/, "must be a year like 2026"),
@@ -236,6 +237,16 @@ export function validateItem(type, slug, frontmatter, body = "", ctx = {}) {
   if (typeof body !== "string" || body.length > 20000) errors.push("The text below the fields is too long.");
   if (errors.length) return { ok: false, errors, item: null };
   return { ok: true, errors: [], item: { slug, ...r.data, body: (body || "").trim() } };
+}
+
+export const MAX_FEATURED_PEOPLE = 3;
+/** Count portraits, not entries. Callers validate every item before checking the whole collection. */
+export function validateHallOfFameCollection(items) {
+  const featuredPeople = items.reduce((n, item) => n + (item.featured ? item.people.length : 0), 0);
+  const errors = featuredPeople > MAX_FEATURED_PEOPLE
+    ? [`Hall of Fame can feature at most ${MAX_FEATURED_PEOPLE} people across the collection; these entries feature ${featuredPeople}. Unfeature people or entries in the same request.`]
+    : [];
+  return { ok: errors.length === 0, errors, featuredPeople };
 }
 
 /** Validate content/verticals/<v>/leaderboard.json. */

@@ -487,7 +487,7 @@ for (const vertical of TECH_VERTICALS) {
     errors.push({file:`content/verticals/${vertical}/hall-of-fame/`,issue});
   }
   if (!fs.existsSync(base)) continue;
-  for (const [file, type] of [["sections.json", "sections"], ["leaderboard.json", "leaderboard"], ["roadmap.json", "roadmap"]]) {
+  for (const [file, type] of [["sections.json", "sections"], ["leaderboard.json", "leaderboard"], ["roadmap.json", "roadmap"], ["q-and-a.json", "q-and-a"]]) {
     if (fs.existsSync(path.join(base, file))) sectionFile(`content/verticals/${vertical}/${file}`, type, path.join(base, file));
   }
   for (const dir of itemDirs) {

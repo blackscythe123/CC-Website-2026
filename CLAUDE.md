@@ -76,6 +76,7 @@ Owner rule (2026-11-28): **nothing on a portal is hardcoded content.** Each bloc
 | Hackathon Calendar | `content/verticals/<v>/hackathon-calendar/<slug>.md` | external dated links, separate from Events |
 | Senior Tapes | `content/verticals/<v>/senior-tapes/<slug>.md` | interviews/preparation links, separate from Resources |
 | Find Your People | `content/verticals/<v>/find-people/<slug>.md` | primary invitation/link by display order |
+| Q&A | `content/verticals/<v>/q-and-a.json` | editable introduction/guidance; separate GitHub Discussions thread |
 | Resources | `content/verticals/<v>/resources/<slug>.md` | the vertical's blogs are listed too |
 | Leaderboard | `content/verticals/<v>/leaderboard.json` | **live**: portals re-read it every ~5 min, no redeploy |
 | Roadmap | `content/verticals/<v>/roadmap.json` (club: `content/club/roadmap.json`) | exactly 5 stops |

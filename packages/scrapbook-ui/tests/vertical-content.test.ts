@@ -30,3 +30,9 @@ test('explicit Blogs position and enabled sections drive the SSN Hacks navbar',(
  assert.deepEqual(portalTabs('ssnhacks',[{type:'events'},{type:'blogs'}]),['events','blogs']);
  assert.deepEqual(portalTabs('ai-ml',[{type:'events'},{type:'blogs'}]),['events','blogs','dispatches']);
 });
+
+test('the standalone SSN Hacks board follows Senior Tapes only when configured',()=>{
+ const order=['events','hackathon-calendar','find-people','hall-of-fame','blogs','senior-tapes','q-and-a'];
+ assert.deepEqual(portalTabs('ssnhacks',order.map(type=>({type}))),order);
+ assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
+});

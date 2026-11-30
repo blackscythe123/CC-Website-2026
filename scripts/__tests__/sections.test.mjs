@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { SECTION_TYPES, VERTICAL_SECTION_TYPES, rankEntries, validateSectionsConfig, parseSectionPath } from "../../packages/content-schema/src/sections.mjs";
+import { SECTION_TYPES, VERTICAL_SECTION_TYPES, rankEntries, validateSectionsConfig, parseSectionPath, validateJsonSection } from "../../packages/content-schema/src/sections.mjs";
 import { shouldDeployApp } from "../lib/affected-apps.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -198,5 +198,31 @@ test("Hall of Fame preserves teams, optional team, featured people and ordering"
   fs.writeFileSync(path.join(root,"content","verticals","ssnhacks","sections.json"),JSON.stringify({version:1,sections:[]}));
   const invalid=runValidator(root);
   assert.notEqual(invalid.status,0);assert.match(invalid.out,/at most 3 people.*4/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("Q&A is configured, independently loaded and validated without inventing questions",async()=>{
+ const {loadPortalSections}=await import("../../packages/content-render/src/sections.ts");
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"cc-question-board-"));
+ try{
+  fs.cpSync(path.join(repoRoot,"content"),path.join(root,"content"),{recursive:true});
+  fs.copyFileSync(path.join(repoRoot,"giscus.json"),path.join(root,"giscus.json"));
+  const content=path.join(root,"content"),base=path.join(content,"verticals","ssnhacks"),file=path.join(base,"q-and-a.json");
+  const board={version:1,introduction:"Ask the community.",guidance:"Add context."};
+  fs.writeFileSync(file,JSON.stringify(board));
+  fs.writeFileSync(path.join(base,"sections.json"),JSON.stringify({version:1,sections:[{type:"blogs"},{type:"q-and-a"}]}));
+  const portal=loadPortalSections(content,"ssnhacks");
+  assert.deepEqual(portal.questions,board);assert.equal(portal.questionsComments.enabled,true);
+  assert.equal(parseSectionPath("content/verticals/ssnhacks/q-and-a.json").type,"q-and-a");
+  assert.equal(shouldDeployApp("ssnhacks-portal",["content/verticals/ssnhacks/q-and-a.json"]).build,true);
+  assert.equal(runValidator(root).status,0,runValidator(root).out);
+  fs.writeFileSync(path.join(content,"club","comments.json"),JSON.stringify({...portal.questionsComments,disabledVerticals:["ssnhacks"]}));
+  assert.equal(loadPortalSections(content,"ssnhacks").questionsComments,null);
+  fs.writeFileSync(path.join(base,"sections.json"),JSON.stringify({version:1,sections:[]}));
+  const off=loadPortalSections(content,"ssnhacks");assert.equal(off.questions,null);assert.equal(off.questionsComments,null);
+  fs.writeFileSync(file,JSON.stringify({...board,thread:"other"}));
+  assert.notEqual(runValidator(root).status,0);
+  assert.equal(validateJsonSection("q-and-a",{...board,introduction:""}).ok,false);
+  assert.equal(validateJsonSection("q-and-a",board,{bytes:50000}).ok,false);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

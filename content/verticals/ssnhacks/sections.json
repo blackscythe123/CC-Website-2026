@@ -1,11 +1,32 @@
 {
- "version":1,
- "sections":[
-  {"type":"events","title":"Upcoming events"},
-  {"type":"hackathon-calendar","title":"Hackathon calendar"},
-  {"type":"find-people","title":"Find people"},
-  {"type":"hall-of-fame","title":"Hall of fame"},
-  {"type":"blogs"},
-  {"type":"senior-tapes","title":"Senior tapes"}
- ]
+  "version": 1,
+  "sections": [
+    {
+      "type": "events",
+      "title": "Upcoming events"
+    },
+    {
+      "type": "hackathon-calendar",
+      "title": "Hackathon calendar"
+    },
+    {
+      "type": "find-people",
+      "title": "Find people"
+    },
+    {
+      "type": "hall-of-fame",
+      "title": "Hall of fame"
+    },
+    {
+      "type": "blogs"
+    },
+    {
+      "type": "senior-tapes",
+      "title": "Senior tapes"
+    },
+    {
+      "type": "q-and-a",
+      "title": "Q&A"
+    }
+  ]
 }

@@ -388,3 +388,26 @@ describe("new portal collections use the existing reviewed section pipeline",()=
     expect(w.fake.readJson("main","content/verticals/ai-ml/sections.json")).toEqual(config);
   });
 });
+
+
+describe("individual Hall of Fame",()=>{
+  const honouree={name:"Asha",photo:"https://example.org/asha.jpg",result:"Winner",event:"Hack",year:"2026",summary:"Built a winning project",order:1};
+  it("rejects teams and missing portraits",async()=>{
+    expect((await save("h1",{type:"hall-of-fame",fm:{...honouree,team:"Team"}})).status).toBe(400);
+    const {photo,...missing}=honouree;
+    expect((await save("h1",{type:"hall-of-fame",fm:missing})).status).toBe(400);
+    expect((await save("m1",{type:"hall-of-fame",fm:honouree})).status).toBe(403);
+  });
+  it("isolates a portrait until the authorised request is published",async()=>{
+    const r=await w.call("h1","POST","/api/sections",{change:{target:target("hall-of-fame"),mode:"save",slug:"asha",create:true,frontmatter:{...honouree,photo:""},body:"Her achievement story."},images:[{field:"photo",filename:"asha.png",base64:PNG_B64}]});
+    expect(r.status).toBe(200);
+    const file="content/verticals/ai-ml/hall-of-fame/asha.md";
+    expect(w.fake.readText("main",file)).toBeNull();
+    const portrait=matter(w.fake.readText(r.json.branch,file)!).data.photo;
+    expect(portrait).toMatch(/^\/uploads\/sections\/ai-ml\/asha-/);
+    expect(w.fake.readText("main",`apps/main-portal/public${portrait}`)).toBeNull();
+    expect((await publish("h1",r.json.pullNumber)).status).toBe(200);
+    expect(matter(w.fake.readText("main",file)!).data).toMatchObject({...honouree,photo:portrait});
+    expect(w.fake.readText("main",`apps/main-portal/public${portrait}`)).not.toBeNull();
+  });
+});

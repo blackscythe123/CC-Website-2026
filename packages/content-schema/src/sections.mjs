@@ -74,14 +74,12 @@ const ProjectSchema = z
 
 const HallOfFameSchema = z
   .object({
-    team: text(80),
+    name: text(60),
+    photo: image,
     result: text(40),
     event: text(80),
     year: z.string().regex(/^\d{4}$/, "must be a year like 2026"),
-    people: z
-      .array(z.object({ name: text(60), photo: image.optional() }).strict())
-      .min(1, "needs at least one person")
-      .max(8),
+    order: z.number().int().min(0).max(999).default(100),
     summary: text(300),
   })
   .strict();

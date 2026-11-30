@@ -217,3 +217,28 @@ Collabicx CTA and the coming-soon tape state. CMS and SSN Hacks compile and gene
 `next build` exits with the existing Next.js 16.4.4 `SecurityFatalError` upgrade notification, including on
 retry. A complete production-build pass is therefore not claimed; framework upgrades are outside this
 section-registration change. No external CMS request, PR merge or deployment was performed in testing.
+
+
+## 13. Individual Hall of Fame entries (2026-11-30)
+
+Hall of Fame now stores one individual per markdown item, replacing `team` and the repeatable `people`
+list with required `name` and `photo`. Required achievement fields remain `result`, `event`, `year` and
+`summary`; the optional markdown body holds the longer story. `order` is an integer 0–999, default 100.
+The portal shows at most three individuals: lowest order first, then newest year, name and slug. The CMS
+still lists all entries so leads can retain older honourees and change who occupies the three places.
+No published Hall of Fame files existed at this migration; old team-shaped submissions now fail validation.
+
+The editor accepts a portrait upload or an existing safe image reference. Portrait uploads use the same
+size/type validation, draft-branch isolation and referenced-image publish checks as People photos.
+Hall of Fame now joins Events and People in the upload allowlist; other types remain unchanged.
+The existing regal frames, curtain transitions, mobile carousel and Google Form CTA are retained.
+
+Readers submit via the existing Google Form. A lead reviews responses, creates the individual entry in
+CMS Studio → Sections → Hall of Fame, stages it, saves a request and publishes after the existing checks.
+There is no automatic Google Forms ingestion or unreviewed publishing. The public submission link is
+https://forms.gle/wBse21iGCKcVn97D7 .
+
+Validation: CMS 806 tests, shared UI 40 tests and section/content 9 tests passed. CMS and SSN Hacks
+TypeScript checks passed. Integration coverage verifies rejection of team fields and missing portraits,
+unauthorised saves, draft-only image isolation, and successful reviewed publication of a real PNG.
+Loader coverage verifies the priority/year ordering, three-person display limit and retention of archive files.

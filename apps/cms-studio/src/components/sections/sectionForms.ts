@@ -11,7 +11,7 @@ export interface FieldDef {
   options?: { value: string; label: string }[];
   hint?: string;
   placeholder?: string;
-  /** Image fields the Studio can upload a file for (the API only accepts events poster and people photo). */
+  /** Image fields the Studio can upload a file for (the API accepts Event posters, People photos and Hall of Fame portraits). */
   upload?: "poster" | "photo";
 }
 
@@ -61,16 +61,17 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
     ],
   },
   "hall-of-fame": {
-    noun: "entry",
-    titleKey: "team",
-    bodyLabel: "The story",
-    people: true,
+    noun: "honouree",
+    titleKey: "name",
+    bodyLabel: "Achievement story (optional)",
     fields: [
-      { key: "team", label: "Team name", kind: "text", required: true, max: 80 },
-      { key: "result", label: "Result", kind: "text", required: true, max: 40, placeholder: "Winners, 2nd place..." },
-      { key: "event", label: "Event", kind: "text", required: true, max: 80 },
+      { key: "name", label: "Person’s name", kind: "text", required: true, max: 60 },
+      { key: "photo", label: "Portrait", kind: "image", required: true, upload: "photo", hint: "Upload their portrait, or paste an HTTPS image link. One individual per entry." },
+      { key: "result", label: "Achievement / result", kind: "text", required: true, max: 40, placeholder: "Winner, 1st place…" },
+      { key: "event", label: "Hackathon / event", kind: "text", required: true, max: 80 },
       { key: "year", label: "Year", kind: "text", required: true, placeholder: "2026" },
-      { key: "summary", label: "Short summary", kind: "textarea", required: true, max: 300 },
+      { key: "summary", label: "Short achievement summary", kind: "textarea", required: true, max: 300 },
+      { key: "order", label: "Display priority", kind: "number", hint: "Lowest first; default 100. Only the first three honourees appear. Ties use newest year, then name." },
     ],
   },
   "hackathon-calendar": {noun:"hackathon",titleKey:"title",bodyLabel:null,fields:[

@@ -73,7 +73,7 @@ export type SectionChangeCheck =
 
 /**
  * A section request changes either exactly one JSON section file / sections.json, or one or MANY item files of
- * the same scope and type (people may span teams), plus newly added images (events/people only) in that
+ * the same scope and type (people may span teams), plus newly added images (events/people/hall-of-fame only) in that
  * scope's upload folder. Nothing else.
  */
 export function classifySectionFiles(files: PRFile[]): SectionChangeCheck {
@@ -112,7 +112,7 @@ export function classifySectionFiles(files: PRFile[]): SectionChangeCheck {
     if (parsed.every((x) => x.f.status === "removed")) {
       return { ok: false, error: rest.length === 1 ? "A removal can't include images." : "A request that only removes items can't include images." };
     }
-    if (where.type !== "events" && where.type !== "people") return { ok: false, error: "Only events and people can include uploaded images." };
+    if (where.type !== "events" && where.type !== "people" && where.type !== "hall-of-fame") return { ok: false, error: "Only events, people and hall of fame can include uploaded images." };
     if (uploads.some((u) => SECTION_UPLOAD_RE.exec(u.filename)![1] !== where.scope)) {
       return { ok: false, error: "Images must be added to this section's own upload folder." };
     }
@@ -324,7 +324,7 @@ async function prepareChange(octokit: Octokit, change: SectionChange, path: stri
     if (images?.length) {
       if (new Set(images.map((i) => i.field)).size !== images.length) throw fail("Only one image per field.", 400);
       assertSafePendingImages(images.map((i) => ({ filename: i.filename, base64: i.base64, placeholderUrl: "" })));
-      const allowedField = change.target.type === "events" ? "poster" : change.target.type === "people" ? "photo" : null;
+      const allowedField = change.target.type === "events" ? "poster" : (change.target.type === "people" || change.target.type === "hall-of-fame") ? "photo" : null;
       for (const img of images) {
         if (img.field !== allowedField) throw fail("This section doesn't take an uploaded image there.", 400);
         const ext = img.filename.toLowerCase().match(/\.(png|jpe?g|webp|gif)$/)![1];

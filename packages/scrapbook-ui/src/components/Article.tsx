@@ -13,7 +13,8 @@ export type ArticleLink={title:string;href:string};
 export default function Article({post,kicker,before,previous,next,related=[],tagHref=defaultTagHref,children}:{post:ArticleData;kicker?:ReactNode;before?:ReactNode;previous?:ArticleLink|null;next?:ArticleLink|null;related?:ArticleLink[];tagHref?:(tag:string)=>string;children?:ReactNode}){
  const initials=initialsOf(post.author);
  return <article className="ccp-article">
-  {before}
+  <div className="ccp-backlinks">{before}</div>
+  <div className="ccp-masthead"><span>THE SSN CHRONICLE</span></div>
   <header className="ccp-header">
    {kicker&&<div className="ccp-kicker">{kicker}</div>}
    <h1>{post.title}</h1>

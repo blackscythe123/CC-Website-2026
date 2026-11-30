@@ -81,6 +81,7 @@ export default function RequestsList({
   onRefresh,
   refreshing,
   disabled = false,
+  title = "Requests waiting to be published",
 }: {
   requests: SectionRequest[];
   highlight: number | null;
@@ -90,6 +91,8 @@ export default function RequestsList({
   refreshing: boolean;
   /** Another save is in flight: don't start a publish or withdrawal at the same time. */
   disabled?: boolean;
+  /** Heading above the list (Reviews calls it "Sections changes"). */
+  title?: string;
 }) {
   const toast = useToast();
   const [publishing, setPublishing] = useState<number | null>(null);
@@ -200,7 +203,7 @@ export default function RequestsList({
     <section className="mt-6 space-y-2" aria-labelledby="section-requests">
       <div className="flex items-center justify-between gap-2">
         <h2 id="section-requests" className="text-[13px] font-bold uppercase tracking-wide text-muted">
-          Requests waiting to be published
+          {title}
         </h2>
         <Button size="sm" icon={RefreshCw} loading={refreshing} onClick={onRefresh}>
           Refresh

@@ -16,6 +16,7 @@ import { AllCaughtUp, NoDrafts } from "@/components/illustrations";
 import ReviewCard from "@/components/reviews/ReviewCard";
 import ReviewPreviewDrawer, { type PreviewArticle } from "@/components/reviews/ReviewPreviewDrawer";
 import RequestChangesDialog from "@/components/reviews/RequestChangesDialog";
+import { CodeChanges, SectionsChanges } from "@/components/reviews/OtherChanges";
 import {
   DEFAULT_FILTERS,
   KIND_LABELS,
@@ -425,6 +426,10 @@ export default function ReviewsPage() {
           )}
         </TabPanel>
       </div>
+
+      {/* Only articles and tracks are approved above. These two lists cover every other open change. */}
+      <SectionsChanges />
+      <CodeChanges items={queue.codeChanges} />
 
       <ReviewPreviewDrawer
         article={preview}

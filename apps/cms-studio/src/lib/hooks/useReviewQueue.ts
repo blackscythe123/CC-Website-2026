@@ -28,6 +28,16 @@ export interface ReviewPr {
   reviews: { user: string; state: string; body: string; date: string }[];
 }
 
+/** An open code change (not an article, track or Sections change): shown read-only, merged on GitHub. */
+export interface CodeChange {
+  number: number;
+  title: string;
+  author: string;
+  authorAvatar: string;
+  createdAt: string;
+  htmlUrl: string;
+}
+
 export interface InboxItem {
   number: number;
   title: string;
@@ -48,6 +58,7 @@ export function isReviewerRole(roleInfo: UserRoleInfo | null): boolean {
  */
 export function useReviewQueue(user: UserProfile | null, roleInfo: UserRoleInfo | null) {
   const [prs, setPrs] = useState<ReviewPr[]>([]);
+  const [codeChanges, setCodeChanges] = useState<CodeChange[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [roles, setRoles] = useState<RoleLists | null>(null);
@@ -84,6 +95,7 @@ export function useReviewQueue(user: UserProfile | null, roleInfo: UserRoleInfo 
           reviews: p.reviews || [],
         }))
       );
+      setCodeChanges(Array.isArray(data.codeChanges) ? (data.codeChanges as CodeChange[]) : []);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load reviews");
@@ -146,7 +158,7 @@ export function useReviewQueue(user: UserProfile | null, roleInfo: UserRoleInfo 
     };
   }, [prs, user, roleInfo, roles]);
 
-  return { prs, loading, error, refresh, patch, roles, ...derived };
+  return { prs, codeChanges, loading, error, refresh, patch, roles, ...derived };
 }
 
 export type ReviewQueue = ReturnType<typeof useReviewQueue>;

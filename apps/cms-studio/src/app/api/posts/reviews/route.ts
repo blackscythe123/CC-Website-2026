@@ -10,6 +10,8 @@ import {
 import { getUserRoleInfo, canUserApproveVertical, getLiveClubRoles } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
 
+import { NOT_REVIEWABLE_HERE, prQueue } from "@/lib/prQueue";
+
 export async function GET(request: NextRequest) {
   const token = getSessionToken(request);
 
@@ -49,7 +51,13 @@ export async function GET(request: NextRequest) {
       }
       return NextResponse.json({ success: true, article });
     }
-    const prs = await listPendingReviewPRs(token);
+    const all = await listPendingReviewPRs(token);
+    // Only articles and tracks can be approved here. Sections changes are listed by /api/sections (with
+    // their own Publish checks); code changes are shown to everyone read-only, with a GitHub link.
+    const prs = all.filter((pr) => prQueue(pr.branch) === "review");
+    const codeChanges = all
+      .filter((pr) => prQueue(pr.branch) === "code")
+      .map((pr) => ({ number: pr.number, title: pr.title, author: pr.author, authorAvatar: pr.authorAvatar, createdAt: pr.createdAt, htmlUrl: pr.htmlUrl }));
 
     // Filter PRs by user permissions (Authors always see their own submitted articles)
     const visiblePRs = prs.filter((pr) => {
@@ -65,6 +73,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       prs: visiblePRs,
+      codeChanges,
       roleInfo,
     });
   } catch (err: unknown) {
@@ -128,6 +137,10 @@ export async function POST(request: NextRequest) {
 
     // Anti-IDOR: the PR author and the vertical come from GitHub, never from the request
     const prData = await getPRDetails(token, pullNumber);
+    const queue = prQueue(prData.head?.ref);
+    if (queue !== "review") {
+      return NextResponse.json(NOT_REVIEWABLE_HERE[queue], { status: 409 });
+    }
     const authorUsername = prData.user?.login || "unknown";
 
     // The true vertical comes from the article file location (fail closed: no title/branch fallback)

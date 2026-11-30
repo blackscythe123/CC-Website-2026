@@ -40,3 +40,22 @@
 
 /* Use the homepage About header gutter, not a centred content-column gutter. */
 @media(min-width:761px){.hackathon-calendar,.find-your-people,.senior-tapes,.community-extra.royal-hall,.community-extra.resource-room,.community-extra.coding-league{padding-inline:clamp(20px,4vw,65px)}.ssn-scroll-site.vertical-portal #section-events .events-board{padding-inline:clamp(20px,4vw,65px)}}
+
+/* Phone scenes use the same usable viewport as the homepage, with larger focal objects. */
+@media(max-width:700px){
+ .vertical-portal[data-vertical="ssnhacks"]{--hacks-screen:calc(100svh - var(--site-nav-height,100px))}
+ .vertical-portal[data-vertical="ssnhacks"] :is(.hackathon-calendar,.find-your-people,.senior-tapes,.royal-hall,.questions-board){min-height:var(--hacks-screen);box-sizing:border-box}
+ .vertical-portal[data-vertical="ssnhacks"] :is(.find-your-people,.senior-tapes){height:var(--hacks-screen)}
+ .vertical-portal[data-vertical="ssnhacks"] .st-canvas{width:100%}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-cast{height:175px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-person{height:175px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-figure{--figure-scale:.55;scale:.55;translate:0 -22px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-bubble h3{font-size:28px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-scene{justify-content:space-evenly;gap:18px}
+}
+@media(max-width:700px) and (max-height:740px){
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-cast,.vertical-portal[data-vertical="ssnhacks"] .fyp-person{height:135px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-figure{--figure-scale:.43;scale:.43;translate:0 -25px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-scene{gap:8px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-bubble h3{font-size:25px}
+}

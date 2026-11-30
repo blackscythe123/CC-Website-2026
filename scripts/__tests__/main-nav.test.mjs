@@ -7,13 +7,10 @@ import { homePages } from "../../apps/main-portal/src/lib/home-pages.ts";
 
 const none = { projects: false, events: false, people: false, roadmap: false };
 
-test("the main nav only lists home sections that exist", () => {
-  assert.deepEqual(homePages(none).map(([id]) => id), ["home", "about", "verticals", "blogs", "join"]);
-  assert.deepEqual(
-    homePages({ ...none, events: true, roadmap: true }).map(([id]) => id),
-    ["home", "about", "verticals", "events", "blogs", "roadmap", "join"]
-  );
-  assert.equal(homePages({ projects: true, events: true, people: true, roadmap: true }).length, 9);
+test("production navigation retains intended sections before the first publication", () => {
+  const expected = ["home", "about", "verticals", "projects", "events", "blogs", "people", "roadmap", "join"];
+  assert.deepEqual(homePages(none).map(([id]) => id), expected);
+  assert.deepEqual(homePages({ ...none, events: true, roadmap: true }).map(([id]) => id), expected);
 });
 
 test("the home page and the nav use the same list", async () => {

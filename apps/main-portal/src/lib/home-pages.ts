@@ -1,5 +1,5 @@
-// The main site's home sections, in order. Projects, events, people and roadmap only appear when they have
-// real CMS content, and the nav and the home page both use this list (scripts/__tests__/main-nav.test.mjs).
+// The main site keeps its intended sections visible, using coming-soon designs until content is published.
+// Navigation, terminal commands and the home page share this order.
 export type HomeAvailability = { projects: boolean; events: boolean; people: boolean; roadmap: boolean };
 
 const ALL: [id: string, label: string, optional?: keyof HomeAvailability][] = [
@@ -14,11 +14,11 @@ const ALL: [id: string, label: string, optional?: keyof HomeAvailability][] = [
   ["join", "join us"],
 ];
 
-export function homePages(available: HomeAvailability): [id: string, label: string][] {
-  return ALL.filter(([, , opt]) => !opt || available[opt] || (process.env.NODE_ENV==='development'&&(opt==='projects'||opt==='events'))).map(([id, label]) => [id, label]);
+export function homePages(_available: HomeAvailability): [id: string, label: string][] {
+  return ALL.map(([id, label]) => [id, label]);
 }
 
-// Terminal commands offered by the landing page. Optional ones only exist when their section does.
+// Terminal commands offered by the landing page. Empty sections retain their commands.
 const COMMANDS: [command: string, description: string, color: string, optional?: keyof HomeAvailability][] = [
   ["about", "know more about us", "#74468b"],
   ["verticals", "explore our verticals", "#ef2d86"],
@@ -30,8 +30,8 @@ const COMMANDS: [command: string, description: string, color: string, optional?:
   ["join", "find your people", "#13866d"],
 ];
 
-export function landingCommands(available: HomeAvailability): [command: string, description: string, color: string][] {
-  return COMMANDS.filter(([, , , opt]) => !opt || available[opt] || (process.env.NODE_ENV==='development'&&(opt==='projects'||opt==='events'))).map(([c, d, col]) => [c, d, col]);
+export function landingCommands(_available: HomeAvailability): [command: string, description: string, color: string][] {
+  return COMMANDS.map(([c, d, col]) => [c, d, col]);
 }
 
 // Commands that are also real pages; everything else only exists as a section of the home page.

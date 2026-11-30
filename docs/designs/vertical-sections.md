@@ -309,3 +309,10 @@ GitHub fallback; authenticated posting and live moderation were not tested or pe
 The unavailable-widget fallback is scoped to the current stable term in GitHub Discussions search.
 It must not send readers to the repository-wide feed and imply an unrelated blog thread is this Q&A board.
 The first real question/reaction creates the dedicated thread through giscus; no example questions are seeded.
+
+
+## Production empty designs (2026-12-01)
+
+Enabled sections keep their original interactive design when awaiting their first publication, in production as well as locally. Projects use the unrolling charts; Events use the books and shelf; Hall of Fame uses empty portrait frames and curtains; Leaderboard uses an unranked coming-soon podium; Roadmap retains its journey. These are explicitly labelled empty designs, never published sample entries. Real CMS data replaces the empty design automatically on the next content deployment (or live leaderboard refresh).
+
+The main portal retains Projects, Events, People and Roadmap in its navbar and terminal even without content. Each vertical's intended sections are now explicitly registered in its `sections.json`, including Blogs in its original position. CMS configuration remains authoritative: disabling a section removes it; no production-only hardcoded injection overrides the CMS. SSN Hacks intentionally has no Projects section. Development-only fallback plans remain a local aid for configurations that do not exist.

@@ -1,4 +1,4 @@
-export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people" | "hackathon-calendar" | "senior-tapes" | "find-people";
+export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people" | "hackathon-calendar" | "senior-tapes" | "find-people" | "q-and-a";
 
 export interface EventItem {
   slug: string;
@@ -135,3 +135,5 @@ export declare function parseSectionPath(path: string): { scope: string; type: S
 
 export const MAX_FEATURED_PEOPLE: number;
 export function validateHallOfFameCollection(items: readonly Pick<HallOfFameItem,"featured"|"people">[]): {ok:boolean;errors:string[];featuredPeople:number};
+
+export interface QuestionsConfig {version:1;introduction:string;guidance?:string}

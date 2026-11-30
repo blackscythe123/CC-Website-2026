@@ -13,7 +13,8 @@
     "./comments": "./src/react/Comments.tsx",
     "./sections": "./src/sections.ts",
     "./repo": "./src/repo.ts",
-    "./comments-theme": "./src/comments-theme.ts"
+    "./comments-theme": "./src/comments-theme.ts",
+    "./comments-config": "./src/comments-config.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0"

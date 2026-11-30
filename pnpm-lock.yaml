@@ -659,6 +659,9 @@ importers:
 
   packages/scrapbook-ui:
     dependencies:
+      '@coding-club/content-render':
+        specifier: workspace:*
+        version: link:../content-render
       '@coding-club/content-schema':
         specifier: workspace:*
         version: link:../content-schema

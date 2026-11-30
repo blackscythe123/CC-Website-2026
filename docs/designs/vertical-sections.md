@@ -268,3 +268,40 @@ was corrected. Compilation/type checks and page generation proceed, but builds s
 existing Next.js 16.4.4 SecurityFatalError upgrade notification (including the CMS retry). A complete
 production-build pass is not claimed; dependency remediation is separate from this Hall of Fame change.
 All publishing/concurrency tests use the fake GitHub service; no real CMS request or merge was made.
+
+
+## 14. Dedicated community Q&A (2026-11-30)
+
+`q-and-a` is a vertical JSON section with `version:1`, required `introduction` (1–300 characters) and
+optional `guidance` (up to 240). It has no author-editable thread identifier. CMS Studio → Sections → Q&A
+uses the existing section grants, signed request, live permission, schema, CI, staleness and publish checks.
+Introduction/guidance edits redeploy normally; visitor questions/replies are live through the existing
+GitHub Discussions/giscus service, not a new database or content-file collection.
+
+SSN Hacks enables Q&A after Senior Tapes through sections.json; navbar, restore anchors and page order
+follow that configuration. Other verticals gain the reusable capability but stay unchanged unless enabled.
+The board reuses margin-notes styling with a pinned guidance note, left-aligned terminal heading, scroll
+assembly/exit and replay on navbar navigation. It does not intercept scrolling. Thread height grows with
+content in the document instead of trapping the reader in a fixed-height nested scroll area.
+
+Stable term: `section:<vertical>/q-and-a` (SSN Hacks: `section:ssnhacks/q-and-a`). Post, track and topic
+terms are unchanged. Titles, custom copy, domains and section ordering never change this identity.
+The existing configured category (currently Announcements) and GitHub sign-in are reused; no new category
+or permissions were created. GitHub discussion permissions/moderation apply. This is an open question/
+reply board, not a seeded FAQ or a promise of accepted-answer controls. Readers can read without signing
+in; GitHub sign-in is required to participate. Sign-in returns to #section-q-and-a. Existing articles keep
+their original return-URL behavior.
+
+Disabled/unconfigured comments, disabled verticals or absent Q&A content show an honest unavailable state.
+Widget failures retain the existing retry/loading and direct GitHub fallback. Development origins are not
+added to giscus.json; local UI checks cannot prove authenticated posting, and tests never publish fake
+questions. Registry/schema/CI, CMS save/publish/grants, independent loading/disable behavior, stable terms,
+sign-in return anchors and configured section ordering have regression coverage.
+
+Verification: 822 CMS tests, 41 shared UI tests and 102 script/content/CI tests pass. CMS and SSN Hacks
+TypeScript checks pass. Production SSN Hacks compilation, TypeScript and static generation complete;
+the command and full monorepo build still exit with the pre-existing Next.js security upgrade warning,
+so no complete build pass is claimed. The generated site was served locally and checked at desktop and
+390px mobile widths: seventh navbar entry, direct anchor, entrance replay, stacked margin note, readable
+paper and no horizontal document overflow. Local giscus origin restrictions produced the expected direct
+GitHub fallback; authenticated posting and live moderation were not tested or performed.

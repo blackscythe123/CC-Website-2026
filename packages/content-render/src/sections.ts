@@ -4,6 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
+import {loadCommentsConfig} from "@coding-club/content-render/comments-config";
+import {commentsOn, type CommentsConfig} from "@coding-club/content-render";
 import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import {
   ITEM_SLUG_RE,
@@ -11,6 +13,7 @@ import {
   validateItem,
   validateJsonSection,
   validateSectionsConfig,
+  type QuestionsConfig,
   type EventItem,
   type HackathonItem,
   type SeniorTapeItem,
@@ -108,14 +111,19 @@ export interface PortalSections {
   findPeople: FindPeopleItem[];
   leaderboard: Leaderboard | null;
   roadmap: Roadmap | null;
+  questions: QuestionsConfig | null;
+  questionsComments: CommentsConfig | null;
 }
 
 /** Published collections are independent and loaded only when their section is enabled. */
 export function loadPortalSections(contentRoot: string, vertical: string): PortalSections {
   const sections = loadSectionsConfig(contentRoot, vertical);
   const on = new Set(sections.map((s) => s.type));
+  const comments = on.has("q-and-a") ? loadCommentsConfig(contentRoot) : null;
   return {
     sections,
+    questions: on.has("q-and-a") ? loadJsonSection<QuestionsConfig>(contentRoot,vertical,"q-and-a") : null,
+    questionsComments: commentsOn(comments,vertical) ? comments : null,
     events: on.has("events") ? loadItems<EventItem>(contentRoot, vertical, "events").sort(byDate) : [],
     projects: on.has("projects") ? loadItems<ProjectItem>(contentRoot, vertical, "projects").sort((a, b) => a.title.localeCompare(b.title)) : [],
     hallOfFame: on.has("hall-of-fame")

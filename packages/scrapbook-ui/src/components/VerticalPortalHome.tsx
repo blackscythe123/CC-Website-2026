@@ -7,6 +7,7 @@ import PlannedSectionPreview from './PlannedSectionPreview';
 import HackathonCalendar from './HackathonCalendar';
 import FindYourPeople from './FindYourPeople';
 import SeniorTapes from './SeniorTapes';
+import QuestionsBoard from './QuestionsBoard';
 import '../../styles/new-section-layout.css';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'));
@@ -52,6 +53,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  const blocks:Record<string,()=>React.ReactNode>={
   blogs:()=><section key="blogs" id="section-blogs" className="ssn-scroll-panel" aria-label={`${category} blogs`}><BlogsIsolated items={blogs} title={title("blogs")?.toUpperCase()}/></section>,
   dispatches:()=><ClubBroadcast key="dispatches" items={broadcastItems}/>,
+  'q-and-a':()=><QuestionsBoard key="q-and-a" vertical={slug} title={title('q-and-a')} settings={data.questions} commentsConfig={data.questionsComments}/>,
   'find-people':()=><FindYourPeople key="find-people" links={data.findPeople||[]} title={title("find-people")}/>,
   'senior-tapes':()=><SeniorTapes key="senior-tapes" tapes={data.seniorTapes||[]} title={title("senior-tapes")}/>,
   'hackathon-calendar':()=><HackathonCalendar key="hackathon-calendar" title={title('hackathon-calendar')?.toUpperCase()} entries={(data.hackathons||[]).map(event=>({id:event.slug,title:event.title,date:event.date,endDate:event.endDate,url:event.url,source:event.organiser,description:event.description}))}/>,

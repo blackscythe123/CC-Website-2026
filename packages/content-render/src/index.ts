@@ -272,10 +272,10 @@ const SAFE_PART = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
  * Discussion term (also the Discussion title) for a page. Stable across domains:
- *   post:<vertical|club>/<slug>, track:<vertical>/<track>, topic:<vertical>/<track>/<section-id>
+ *   post:<vertical|club>/<slug>, track:<vertical>/<track>, topic:<vertical>/<track>/<section-id>, section:<vertical>/<section-type>
  * Returns null for anything that isn't a safe kebab-case part.
  */
-export function commentTerm(kind: "post" | "track" | "topic", ...parts: string[]): string | null {
+export function commentTerm(kind: "post" | "track" | "topic" | "section", ...parts: string[]): string | null {
   const expected = kind === "topic" ? 3 : 2;
   // Each part stays well under GitHub's 256-character Discussion title limit (older slugs exceed 80 chars).
   if (parts.length !== expected || !parts.every((p) => typeof p === "string" && p.length <= 120 && SAFE_PART.test(p))) return null;

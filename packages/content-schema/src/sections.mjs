@@ -85,6 +85,12 @@ const HallOfFameSchema = z
   })
   .strict();
 
+const QuestionsSchema = z.object({
+  version: z.literal(1),
+  introduction: text(300),
+  guidance: optText(240),
+}).strict();
+
 const ResourceSchema = z
   .object({
     title: text(100),
@@ -183,6 +189,7 @@ export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
   "hackathon-calendar": {kind:"items",dir:"hackathon-calendar",label:"Hackathon Calendar",scopes:["vertical"],schema:HackathonSchema,body:null},
   "senior-tapes": {kind:"items",dir:"senior-tapes",label:"Senior Tapes",scopes:["vertical"],schema:SeniorTapeSchema,body:null},
   "find-people": {kind:"items",dir:"find-people",label:"Find Your People",scopes:["vertical"],schema:FindPeopleSchema,body:null},
+  "q-and-a": { kind: "json", file: "q-and-a.json", label: "Q&A", scopes: ["vertical"], schema: QuestionsSchema },
   resources: { kind: "items", dir: "resources", label: "Resources", scopes: ["vertical"], schema: ResourceSchema, body: null },
   leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical"], schema: LeaderboardSchema, live: true },
   roadmap: { kind: "json", file: "roadmap.json", label: "Roadmap", scopes: ["vertical", "club"], schema: RoadmapSchema },
@@ -280,6 +287,12 @@ export function validateJsonSection(type, json, ctx = {}) {
     const r = validateLeaderboard(json, ctx);
     return { ok: r.ok, errors: r.errors, data: r.leaderboard };
   }
+  if (type === "q-and-a") {
+    const result = QuestionsSchema.safeParse(json);
+    const errors = ctx.bytes > MAX_ITEM_FILE_BYTES ? ["Q&A configuration is larger than 40 KB."] : [];
+    if (!result.success) errors.push(...issues(result.error));
+    return {ok: errors.length === 0, errors, data: errors.length ? null : result.data};
+  }
   if (type === "roadmap") {
     const r = validateRoadmap(json);
     return { ok: r.ok, errors: r.errors, data: r.roadmap };
@@ -321,7 +334,7 @@ export function sectionPath(scope, type, team) {
 export function parseSectionPath(path) {
   let m = /^content\/verticals\/([a-z0-9-]+)\/(events|projects|hall-of-fame|resources|hackathon-calendar|senior-tapes|find-people)\/([a-z0-9-]+)\.md$/.exec(path);
   if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2], slug: m[3] };
-  m = /^content\/verticals\/([a-z0-9-]+)\/(leaderboard|roadmap)\.json$/.exec(path);
+  m = /^content\/verticals\/([a-z0-9-]+)\/(leaderboard|roadmap|q-and-a)\.json$/.exec(path);
   if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2] };
   if (path === "content/club/roadmap.json") return { scope: "club", type: "roadmap" };
   m = /^content\/club\/events\/([a-z0-9-]+)\.md$/.exec(path);

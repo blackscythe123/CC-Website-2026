@@ -15,6 +15,8 @@ describe("reader comments", () => {
   it("builds stable, domain-independent terms and refuses unsafe parts", () => {
     expect(commentTerm("post", "competitive-programming", "two-pointers")).toBe("post:competitive-programming/two-pointers");
     expect(commentTerm("post", "club", "welcome")).toBe("post:club/welcome");
+    expect(commentTerm("section", "ssnhacks", "q-and-a")).toBe("section:ssnhacks/q-and-a");
+    expect(commentTerm("section", "ssnhacks", "../q-and-a")).toBeNull();
     expect(commentTerm("track", "ai-ml", "ml-basics")).toBe("track:ai-ml/ml-basics");
     expect(commentTerm("topic", "ai-ml", "ml-basics", "attention-x1y2")).toBe("topic:ai-ml/ml-basics/attention-x1y2");
     expect(commentTerm("topic", "ai-ml", "ml-basics")).toBeNull();
@@ -46,4 +48,12 @@ describe("reader comments", () => {
     expect(p.get("categoryId")).toBe("DIC_kwDOVDzCD84Cx");
     expect(p.get("theme")).toBe("https://cc-ai-ml-portal.vercel.app/api/comments-theme?v=margin-notes-1");
   });
+});
+
+it("Q&A sign-in returns to its section without changing older article URLs",()=>{
+ const url=new URL(giscusWidgetUrl(config,"section:ssnhacks/q-and-a","https://cc-ssnhacks-portal.vercel.app/?giscus=old#section-events","session","section-q-and-a"));
+ expect(url.searchParams.get("origin")).toBe("https://cc-ssnhacks-portal.vercel.app/#section-q-and-a");
+ expect(url.searchParams.get("backLink")).toBe("https://cc-ssnhacks-portal.vercel.app/#section-q-and-a");
+ expect(url.searchParams.get("term")).toBe("section:ssnhacks/q-and-a");
+ expect(new URL(giscusWidgetUrl(config,"post:ssnhacks/blog","https://cc-ssnhacks-portal.vercel.app/posts/blog#heading","session")).searchParams.get("origin")).toBe("https://cc-ssnhacks-portal.vercel.app/posts/blog");
 });

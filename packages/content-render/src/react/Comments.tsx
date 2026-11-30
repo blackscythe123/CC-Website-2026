@@ -32,10 +32,10 @@ function readSession(): string {
 }
 
 /** Widget URL for a term. Exported for tests. */
-export function giscusWidgetUrl(config: CommentsConfig, term: string, pageUrl: string, session: string): string {
+export function giscusWidgetUrl(config: CommentsConfig, term: string, pageUrl: string, session: string, returnAnchor?: string): string {
   const page = new URL(pageUrl);
   page.searchParams.delete("giscus");
-  page.hash = "";
+  page.hash = returnAnchor && /^section-[a-z0-9-]+$/.test(returnAnchor) ? returnAnchor : "";
   const params = new URLSearchParams({
     origin: page.toString(),
     session,
@@ -55,7 +55,7 @@ export function giscusWidgetUrl(config: CommentsConfig, term: string, pageUrl: s
   return `${GISCUS_ORIGIN}/en/widget?${params.toString()}`;
 }
 
-function Frame({ config, term, title }: { config: CommentsConfig; term: string; title: string }) {
+function Frame({ config, term, title, returnAnchor }: { config: CommentsConfig; term: string; title: string; returnAnchor?:string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [height, setHeight] = useState(180);
@@ -65,8 +65,8 @@ function Frame({ config, term, title }: { config: CommentsConfig; term: string; 
   useEffect(() => {if(ready||!src)return;const timer=setTimeout(()=>setUnavailable(true),12000);return()=>clearTimeout(timer)}, [src, ready]);
 
   useEffect(() => {
-    setSrc(giscusWidgetUrl(config, term, window.location.href, readSession()));
-  }, [config, term]);
+    setSrc(giscusWidgetUrl(config, term, window.location.href, readSession(), returnAnchor));
+  }, [config, term, returnAnchor]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -80,7 +80,7 @@ function Frame({ config, term, title }: { config: CommentsConfig; term: string; 
         } catch {
           // storage unavailable
         }
-        setSrc(giscusWidgetUrl(config, term, window.location.href, ""));
+        setSrc(giscusWidgetUrl(config, term, window.location.href, "", returnAnchor));
       }
       const error = typeof data.error === "string" ? data.error : "";
       if (/Bad credentials|Invalid state value|State has expired/.test(error)) {
@@ -93,7 +93,7 @@ function Frame({ config, term, title }: { config: CommentsConfig; term: string; 
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [config, term]);
+  }, [config, term, returnAnchor]);
 
   if (!src) return null;
   return (
@@ -118,6 +118,8 @@ function Frame({ config, term, title }: { config: CommentsConfig; term: string; 
  * Comments for one page or section.
  * - mode "inline": loads when scrolled near (blog and track pages).
  * - mode "button": a "Discuss" toggle; opening one closes any other on the page (topic sections).
+ * - mode "board": the inline paper without a duplicate heading, for a dedicated community section.
+ * returnAnchor optionally preserves that section through the GitHub sign-in round trip.
  * Render nothing when `config` is null (comments off or not configured).
  */
 export default function Comments({
@@ -125,18 +127,20 @@ export default function Comments({
   term,
   mode = "inline",
   label = "Questions & conversations",
+  returnAnchor,
 }: {
   config: CommentsConfig | null;
   term: string | null;
-  mode?: "inline" | "button";
+  mode?: "inline" | "button" | "board";
   label?: string;
+  returnAnchor?:string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (mode !== "inline" || !config || !term) return;
+    if (mode === "button" || !config || !term) return;
     const node = box.current;
     if (!node) return;
     if (typeof IntersectionObserver === "undefined") {
@@ -182,15 +186,15 @@ export default function Comments({
         >
           <span aria-hidden="true">↳</span> {open ? "Close margin notes" : "Questions & replies"} <span aria-hidden="true">{open ? "−" : "+"}</span>
         </button>
-        {open ? <div className="cc-comments__paper"><div className="cc-comments__paper-label">THE MARGIN NOTES <span aria-hidden="true">✧</span></div><p className="cc-comments__note">Ask a question, share an idea or leave a reply. Sign in with GitHub to participate.</p><Frame config={config} term={term} title={label} /></div> : null}
+        {open ? <div className="cc-comments__paper"><div className="cc-comments__paper-label">THE MARGIN NOTES <span aria-hidden="true">✧</span></div><p className="cc-comments__note">Ask a question, share an idea or leave a reply. Sign in with GitHub to participate.</p><Frame config={config} term={term} title={label} returnAnchor={returnAnchor} /></div> : null}
       </div>
     );
   }
 
   return (
     <section ref={box} className="cc-comments" aria-label={label}>
-      <header className="cc-comments__intro"><p className="cc-comments__terminal">ssn@codingclub:~$ <b>discussion_</b></p><h2 className="cc-comments__heading"><em>//</em> {label === "Comments" || label === "Discuss this track" ? "Questions & conversations" : label}</h2><p className="cc-comments__note">Ask a question, share an idea or leave a reply.</p></header>
-      <div className="cc-comments__paper"><div className="cc-comments__paper-label">THE MARGIN NOTES <span aria-hidden="true">✧</span></div><p className="cc-comments__note">Sign in with GitHub to join the conversation.</p>{visible ? <Frame config={config} term={term} title={label} /> : <div className="cc-comments__placeholder" role="status">Opening the discussion…</div>}</div>
+      {mode !== "board" && <header className="cc-comments__intro"><p className="cc-comments__terminal">ssn@codingclub:~$ <b>discussion_</b></p><h2 className="cc-comments__heading"><em>//</em> {label === "Comments" || label === "Discuss this track" ? "Questions & conversations" : label}</h2><p className="cc-comments__note">Ask a question, share an idea or leave a reply.</p></header>}
+      <div className="cc-comments__paper"><div className="cc-comments__paper-label">THE MARGIN NOTES <span aria-hidden="true">✧</span></div><p className="cc-comments__note">Sign in with GitHub to join the conversation.</p>{visible ? <Frame config={config} term={term} title={label} returnAnchor={returnAnchor} /> : <div className="cc-comments__placeholder" role="status">Opening the discussion…</div>}</div>
     </section>
   );
 }

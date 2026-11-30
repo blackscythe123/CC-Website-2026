@@ -495,3 +495,20 @@ describe("compatible Hall of Fame and whole-collection featured limit",()=>{
     expect((await w.call("h1","POST","/api/sections",{change:{target:target("hall-of-fame"),mode:"save",slug:"bad-index",create:true,frontmatter:entry(),body:""},images:[{field:"people.7.photo",filename:"p.png",base64:PNG_B64}]})).status).toBe(400);
   });
 });
+
+
+describe("dedicated Q&A section publishing",()=>{
+ const board={version:1,introduction:"Ask the community.",guidance:"Add some context."};
+ const submit=(login:string,data:unknown,scope="ai-ml")=>w.call(login,"POST","/api/sections",{change:{target:target("q-and-a",scope),mode:"json",data}});
+ it("validates the board and uses section-specific permissions and reviewed publishing",async()=>{
+  expect((await submit("m1",board)).status).toBe(403);
+  expect((await grant("h1","m1","q-and-a")).status).toBe(200);
+  expect((await submit("m1",{...board,introduction:""})).status).toBe(400);
+  expect((await submit("m1",{...board,thread:"post:ai-ml/other"})).status).toBe(400);
+  const request=await submit("m1",board);expect(request.status).toBe(200);
+  expect((await publish("m1",request.json.pullNumber)).status).toBe(200);
+  expect(w.fake.readJson("main","content/verticals/ai-ml/q-and-a.json")).toEqual(board);
+  expect((await submit("m1",board,"full-stack")).status).toBe(403);
+  expect((await submit("sa1",board,"club")).status).toBe(400);
+ });
+});

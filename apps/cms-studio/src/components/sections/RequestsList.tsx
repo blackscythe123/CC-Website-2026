@@ -130,6 +130,10 @@ export default function RequestsList({
         toast.success(PUBLISHED_NOTICE);
         setWaiting((w) => ({ ...w, [r.pullNumber]: false }));
         onChanged(r.pullNumber, "published");
+      } else if (status === 409 && data.code === "closed") {
+        // Merged or closed somewhere else (for example on GitHub): it is not waiting any more, so drop the card.
+        toast.info(data.error || "This request is already closed.");
+        onChanged(r.pullNumber, "published");
       } else if (status === 409 && data.code === "ci-waiting") {
         setWaiting((w) => ({ ...w, [r.pullNumber]: true }));
         toast.info(WAITING);
@@ -154,6 +158,14 @@ export default function RequestsList({
           body: JSON.stringify({ pullNumber: withdrawing.pullNumber }),
         })
       );
+      if (!ok && data.code === "closed") {
+        // Already merged or closed somewhere else: nothing to withdraw, so drop the card from the list.
+        toast.info(data.error || "This request is already closed.");
+        const gone = withdrawing.pullNumber;
+        setWithdrawing(null);
+        onChanged(gone, "withdrawn");
+        return;
+      }
       if (!ok) throw new Error(data.error || "Couldn't withdraw this request");
       toast.success(data.message || "Request withdrawn.");
       const closed = withdrawing.pullNumber;

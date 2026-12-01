@@ -184,14 +184,14 @@ const RoadmapSchema = z
  */
 export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
   events: { kind: "items", dir: "events", label: "Events", scopes: ["vertical", "club"], schema: EventSchema, body: "story" },
-  projects: { kind: "items", dir: "projects", label: "Projects", scopes: ["vertical"], schema: ProjectSchema, body: "details" },
-  "hall-of-fame": { kind: "items", dir: "hall-of-fame", label: "Hall of Fame", scopes: ["vertical"], schema: HallOfFameSchema, body: "detail" },
-  "hackathon-calendar": {kind:"items",dir:"hackathon-calendar",label:"Hackathon Calendar",scopes:["vertical"],schema:HackathonSchema,body:null},
-  "senior-tapes": {kind:"items",dir:"senior-tapes",label:"Senior Tapes",scopes:["vertical"],schema:SeniorTapeSchema,body:null},
-  "find-people": {kind:"items",dir:"find-people",label:"Find Your People",scopes:["vertical"],schema:FindPeopleSchema,body:null},
-  "q-and-a": { kind: "json", file: "q-and-a.json", label: "Q&A", scopes: ["vertical"], schema: QuestionsSchema },
-  resources: { kind: "items", dir: "resources", label: "Resources", scopes: ["vertical"], schema: ResourceSchema, body: null },
-  leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical"], schema: LeaderboardSchema, live: true },
+  projects: { kind: "items", dir: "projects", label: "Projects", scopes: ["vertical", "club"], schema: ProjectSchema, body: "details" },
+  "hall-of-fame": { kind: "items", dir: "hall-of-fame", label: "Hall of Fame", scopes: ["vertical", "club"], schema: HallOfFameSchema, body: "detail" },
+  "hackathon-calendar": {kind:"items",dir:"hackathon-calendar",label:"Hackathon Calendar",scopes:["vertical","club"],schema:HackathonSchema,body:null},
+  "senior-tapes": {kind:"items",dir:"senior-tapes",label:"Senior Tapes",scopes:["vertical","club"],schema:SeniorTapeSchema,body:null},
+  "find-people": {kind:"items",dir:"find-people",label:"Find Your People",scopes:["vertical","club"],schema:FindPeopleSchema,body:null},
+  "q-and-a": { kind: "json", file: "q-and-a.json", label: "Q&A", scopes: ["vertical", "club"], schema: QuestionsSchema },
+  resources: { kind: "items", dir: "resources", label: "Resources", scopes: ["vertical", "club"], schema: ResourceSchema, body: null },
+  leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical", "club"], schema: LeaderboardSchema, live: true },
   roadmap: { kind: "json", file: "roadmap.json", label: "Roadmap", scopes: ["vertical", "club"], schema: RoadmapSchema },
   people: { kind: "items", dir: "people", label: "People", scopes: ["club"], schema: PersonSchema, body: null, teamDirs: true },
 }));
@@ -199,30 +199,39 @@ export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
 export const VERTICAL_SECTION_TYPES = Object.keys(SECTION_TYPES).filter((t) => SECTION_TYPES[t].scopes.includes("vertical"));
 
 export const CONFIG_SECTION_TYPES = ["blogs",...VERTICAL_SECTION_TYPES];
-const SectionsConfigSchema = z
-  .object({
-    version: z.literal(1),
-    sections: z
-      .array(
-        z
-          .object({
-            type: z.enum(CONFIG_SECTION_TYPES),
-            title: optText(40),
-          })
-          .strict()
-      )
-      .max(CONFIG_SECTION_TYPES.length),
-  })
-  .strict()
-  .refine((c) => new Set(c.sections.map((s) => s.type)).size === c.sections.length, "a section type can only be listed once");
+/** Section types the Club (main site) can switch on in content/club/sections.json: every type usable at club scope. */
+export const CLUB_SECTION_TYPES = Object.keys(SECTION_TYPES).filter((t) => SECTION_TYPES[t].scopes.includes("club"));
+/** Where the Club's own sections config lives (owner decision 2026-12-01). */
+export const CLUB_CONFIG_PATH = "content/club/sections.json";
+const configSchema = (types) =>
+  z
+    .object({
+      version: z.literal(1),
+      sections: z
+        .array(
+          z
+            .object({
+              type: z.enum(types),
+              title: optText(40),
+            })
+            .strict()
+        )
+        .max(types.length),
+    })
+    .strict()
+    .refine((c) => new Set(c.sections.map((s) => s.type)).size === c.sections.length, "a section type can only be listed once");
+const SectionsConfigSchema = configSchema(CONFIG_SECTION_TYPES);
+// The Club never lists "blogs": the main site has its own blog.
+const ClubSectionsConfigSchema = configSchema(CLUB_SECTION_TYPES);
 
 function issues(err) {
   return err.issues.map((i) => `${i.path.length ? i.path.join(".") + " " : ""}${i.message}`);
 }
 
 /** Validate content/verticals/<v>/sections.json. */
-export function validateSectionsConfig(json) {
-  const r = SectionsConfigSchema.safeParse(json);
+/** scope "club" validates content/club/sections.json (club types, no blogs); anything else a vertical config. */
+export function validateSectionsConfig(json, scope) {
+  const r = (scope === "club" ? ClubSectionsConfigSchema : SectionsConfigSchema).safeParse(json);
   return r.success ? { ok: true, errors: [], config: r.data } : { ok: false, errors: issues(r.error), config: null };
 }
 
@@ -330,16 +339,27 @@ export function sectionPath(scope, type, team) {
   return `${base}/${def.dir}/`;
 }
 
-/** Parse a repo path back into { scope, type, team?, slug? } for section content, or null. */
+/** Parse a repo path back into { scope, type, team?, slug? } for section content, or null. Derived from the registry. */
 export function parseSectionPath(path) {
-  let m = /^content\/verticals\/([a-z0-9-]+)\/(events|projects|hall-of-fame|resources|hackathon-calendar|senior-tapes|find-people)\/([a-z0-9-]+)\.md$/.exec(path);
-  if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2], slug: m[3] };
-  m = /^content\/verticals\/([a-z0-9-]+)\/(leaderboard|roadmap|q-and-a)\.json$/.exec(path);
-  if (m && TRACK_VERTICALS.includes(m[1])) return { scope: m[1], type: m[2] };
-  if (path === "content/club/roadmap.json") return { scope: "club", type: "roadmap" };
-  m = /^content\/club\/events\/([a-z0-9-]+)\.md$/.exec(path);
-  if (m) return { scope: "club", type: "events", slug: m[1] };
-  m = /^content\/club\/people\/([a-z0-9-]+)\/([a-z0-9-]+)\.md$/.exec(path);
-  if (m && PEOPLE_TEAMS.includes(m[1])) return { scope: "club", type: "people", team: m[1], slug: m[2] };
+  let m = /^content\/(?:verticals\/([a-z0-9-]+)|(club))\/(.+)$/.exec(path);
+  if (!m) return null;
+  const scope = m[1] || "club";
+  if (scope !== "club" && !TRACK_VERTICALS.includes(scope)) return null;
+  const rest = m[3];
+  const where = scope === "club" ? "club" : "vertical";
+  for (const [type, def] of Object.entries(SECTION_TYPES)) {
+    if (!def.scopes.includes(where)) continue;
+    if (def.kind === "json") {
+      if (rest === def.file) return { scope, type };
+      continue;
+    }
+    if (def.teamDirs) {
+      const t = new RegExp(`^${def.dir}/([a-z0-9-]+)/([a-z0-9-]+)\\.md$`).exec(rest);
+      if (t && PEOPLE_TEAMS.includes(t[1])) return { scope, type, team: t[1], slug: t[2] };
+      continue;
+    }
+    const i = new RegExp(`^${def.dir}/([a-z0-9-]+)\\.md$`).exec(rest);
+    if (i) return { scope, type, slug: i[1] };
+  }
   return null;
 }

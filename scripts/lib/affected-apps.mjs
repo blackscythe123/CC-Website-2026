@@ -122,7 +122,7 @@ function packageAffectsApp(app, pkgDir, repoRoot) {
  * @returns {{ build: boolean, reason: string }}
  */
 /** Content read live at request time (see apps/*-portal/src/app/api/leaderboard/route.ts). */
-export const LIVE_CONTENT_PATTERNS = [/^content\/verticals\/[a-z0-9-]+\/leaderboard\.json$/];
+export const LIVE_CONTENT_PATTERNS = [/^content\/verticals\/[a-z0-9-]+\/leaderboard\.json$/, /^content\/club\/leaderboard\.json$/];
 
 export function shouldDeployApp(app, changedFiles, { repoRoot = DEFAULT_REPO_ROOT } = {}) {
   const ignored = changedFiles.filter((f) => !GLOBAL_IGNORE_PATTERNS.some((p) => p.test(f)));

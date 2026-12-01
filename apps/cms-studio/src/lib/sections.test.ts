@@ -66,7 +66,8 @@ describe("section permissions", () => {
     expect(sectionEditorRole(roles, "sa", { scope: "full-stack", type: "events" })).toBe("superadmin");
   });
 
-  it("club scope: events/roadmap are Superadmin-only; people go to PR Heads and a vertical's own Head", () => {
+  it("club scope: other sections need Superadmin, Office Bearer or a grant; people go to PR Heads and a vertical's own Head", () => {
+    // Owner decision 2026-12-01: club sections are no longer Superadmin-only (Office Bearers and grants; see clubAccess.test.ts).
     expect(sectionEditorRole(roles, "h", { scope: "club", type: "events" })).toBeNull();
     expect(sectionEditorRole(roles, "p", { scope: "club", type: "roadmap" })).toBeNull();
     expect(sectionEditorRole(roles, "p", { scope: "club", type: "people", team: "office-bearers" })).toBe("pr_head");

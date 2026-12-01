@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { Octokit } from "@octokit/rest";
 import { VERTICAL_SECTION_TYPES } from "@coding-club/content-schema/sections";
-import { GRANTABLE_SECTION_TYPES } from "./sections-auth";
+import { CLUB_GRANTABLE_SECTION_TYPES, GRANTABLE_SECTION_TYPES } from "./sections-auth";
 import { OWNER, REPO, MAIN_BRANCH, FULL_NAME } from "@/lib/repo";
 
 export interface RoleRequest {
@@ -28,6 +28,10 @@ export interface ClubRoles {
   section_editors?: Record<string, Record<string, string[]>>;
   /** PR Heads: may edit every People entry on the main site. Assigned by Superadmins. */
   pr_heads?: string[];
+  /** Office Bearers: edit every club section except People and switch club sections on/off. Appointed by Superadmins only. */
+  office_bearers?: string[];
+  /** Club section grants given by a Superadmin: { <club section type>: [logins] }. No vertical membership needed. */
+  club_section_editors?: Record<string, string[]>;
 }
 
 export type UserRoleType = "superadmin" | "vertical_head" | "deputy" | "member";
@@ -96,6 +100,8 @@ export function normalizeClubRoles(raw: any): ClubRoles {
     pending_requests: Array.isArray(raw?.pending_requests) ? raw.pending_requests : [],
     section_editors: normalizeSectionEditors(raw?.section_editors),
     pr_heads: uniqueLogins(raw?.pr_heads),
+    office_bearers: uniqueLogins(raw?.office_bearers),
+    club_section_editors: normalizeClubGrants(raw?.club_section_editors),
   };
 }
 
@@ -140,6 +146,18 @@ export function normalizeSectionEditors(raw: unknown): Record<string, Record<str
       const list = uniqueLogins(logins);
       if (list.length) (out[v] ??= {})[t] = list;
     }
+  }
+  return out;
+}
+
+/** Only real club section types survive (never "people"); empty lists are dropped. */
+export function normalizeClubGrants(raw: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [t, logins] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(CLUB_GRANTABLE_SECTION_TYPES as readonly string[]).includes(t)) continue;
+    const list = uniqueLogins(logins);
+    if (list.length) out[t] = list;
   }
   return out;
 }
@@ -472,6 +490,8 @@ export function cloneRoles(roles: ClubRoles): ClubRoles {
       Object.entries(roles.section_editors || {}).map(([v, t]) => [v, Object.fromEntries(Object.entries(t).map(([k, l]) => [k, [...l]]))])
     ),
     pr_heads: [...(roles.pr_heads || [])],
+    office_bearers: [...(roles.office_bearers || [])],
+    club_section_editors: Object.fromEntries(Object.entries(roles.club_section_editors || {}).map(([t, l]) => [t, [...l]])),
   };
 }
 

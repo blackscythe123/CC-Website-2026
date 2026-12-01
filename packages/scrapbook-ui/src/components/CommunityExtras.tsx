@@ -83,7 +83,7 @@ function RoyalPortrait({person}:{person:AchievementPortrait}){
  const [failed,setFailed]=useState(false);useEffect(()=>setFailed(false),[person.image]);
  return <div className="royal-photo">{person.image&&!failed?<img src={person.image} alt={person.name} style={{objectPosition:person.position||'center 30%'}} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>:<div className="royal-photo-empty"><span aria-hidden="true">✧</span><span>Your place here</span></div>}</div>
 }
-export function HallOfFame({title,label,entries}:{title?:string;label:string;entries:Achievement[]}){
+export function HallOfFame({title,label,entries,showSubmission=true}:{title?:string;label:string;entries:Achievement[];showSubmission?:boolean}){
  const wheelTime=useRef(0),suppressClick=useRef(false);const ref=useReveal();const [current,setCurrent]=useState(0),[selected,setSelected]=useState<Achievement|null>(null);const start=useRef<{x:number;y:number}|null>(null);
  const honours=entries.flatMap(item=>item.portraits.map(person=>({item,person}))).slice(0,3);const index=Math.min(current,Math.max(0,honours.length-1));
  const move=(direction:number)=>setCurrent(n=>Math.max(0,Math.min(honours.length-1,n+direction)));
@@ -104,7 +104,7 @@ export function HallOfFame({title,label,entries}:{title?:string;label:string;ent
  <div className="royal-base" aria-hidden="true" data-award-part><i/><i/><i/></div>
  </div>
  {honours.length>1&&<nav className="royal-navigation" aria-label="Browse honourees"><button aria-label="Previous honouree" disabled={index===0} onClick={()=>move(-1)}>←</button><span aria-live="polite">{String(index+1).padStart(2,'0')} / {String(honours.length).padStart(2,'0')}</span><button aria-label="Next honouree" disabled={index===honours.length-1} onClick={()=>move(1)}>→</button></nav>}
- <div className="royal-invitation"><RoyalLaurel/><div><h3>Your place among the remarkable.</h3><p>Share your achievement with the club.</p></div><a href="https://forms.gle/wBse21iGCKcVn97D7" target="_blank" rel="noopener noreferrer">Submit your achievement <ArrowUpRight size={18}/><span className="sr-only"> (opens in a new tab)</span></a></div>
+ {showSubmission&&<div className="royal-invitation"><RoyalLaurel/><div><h3>Your place among the remarkable.</h3><p>Share your achievement with the club.</p></div><a href="https://forms.gle/wBse21iGCKcVn97D7" target="_blank" rel="noopener noreferrer">Submit your achievement <ArrowUpRight size={18}/><span className="sr-only"> (opens in a new tab)</span></a></div>}
  {selected&&<Dialog title={selected.team} onClose={()=>setSelected(null)}><div className="royal-detail-photos">{selected.portraits.map((person,i)=><RoyalPortrait key={i} person={person}/>)}</div><h3>{selected.portraits.map(p=>p.name).join(', ')}</h3><p className="achievement-result">{selected.title} · {selected.event} · {selected.year}</p><p>{selected.story}</p><p>{selected.detail}</p></Dialog>}
  </section>;
 }

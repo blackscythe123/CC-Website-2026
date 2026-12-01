@@ -39,3 +39,24 @@ test("no_app_or_package_imports_a_ci_only_package_file", () => {
   }
   assert.deepEqual(offenders, [], "these files import a CI-only package file; remove it from CI_ONLY_PACKAGE_FILES");
 });
+
+// Decision 2026-12-01: a shared package's tests folder is never shipped, so changing a test there redeploys nothing
+// (it used to redeploy 9 sites). Guarded by checking that no app or package source imports from a tests folder.
+test("a_change_to_a_shared_package_test_redeploys_nothing", () => {
+  for (const app of DEPLOYABLE_APPS) {
+    assert.equal(shouldDeployApp(app, ["packages/scrapbook-ui/tests/vertical-content.test.ts"]).build, false, app);
+  }
+  assert.equal(shouldDeployApp("cp-portal", ["packages/scrapbook-ui/src/sections-view.ts"]).build, true);
+});
+
+test("no_app_or_package_source_imports_from_a_tests_folder", () => {
+  const offenders = [];
+  for (const root of ["apps", "packages"]) {
+    for (const file of sourceFiles(path.join(repo, root))) {
+      const rel = path.relative(repo, file).split(path.sep).join("/");
+      if (/^packages\/[^/]+\/tests\//.test(rel) || /\.test\.(m?[jt]sx?)$/.test(rel)) continue;
+      if (/from\s+["'][^"']*\/tests\/|import\(\s*["'][^"']*\/tests\//.test(fs.readFileSync(file, "utf8"))) offenders.push(rel);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});

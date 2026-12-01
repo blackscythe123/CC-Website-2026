@@ -30,7 +30,7 @@ describe("the review drawer", () => {
   it("the_drawer_names_the_kind_of_change_links_the_live_page_and_says_what_approve_does", () => {
     const html = render({});
     expect(html).toContain("Edit of a live article");
-    expect(html).toContain("/blog/ai-ml/post");
+    expect(html).toContain("https://cc-ai-ml-portal.vercel.app/posts/post");
     expect(html).toContain("Approve (1 of 2 deputy approvals)");
     expect(html).toContain("only records your approval");
   });

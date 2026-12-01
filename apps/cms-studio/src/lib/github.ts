@@ -880,8 +880,25 @@ export async function getPRArticleContent(token: string, pullNumber: number) {
     if (fmVertical && fmVertical !== check.vertical) {
       throw new Error(`Frontmatter vertical '${fmVertical}' does not match file location '${check.vertical}'.`);
     }
+    // An edit changes a live file; the live author decides who may approve it (see checkReviewPreconditions).
+    const isEdit = check.kind === "unpublish" || check.articleStatus === "modified";
+    let baseAuthorUsername = "";
+    if (check.kind === "publish" && check.articleStatus === "modified") {
+      try {
+        const { data: baseFile } = await octokit.repos.getContent({ owner: REPO_OWNER, repo: REPO_NAME, path: mdFile.filename, ref: prData.base.sha });
+        if (!Array.isArray(baseFile) && "content" in baseFile && typeof baseFile.content === "string") {
+          const live = safeMatter(Buffer.from(baseFile.content, "base64").toString("utf-8")).data;
+          baseAuthorUsername = typeof live.authorUsername === "string" ? live.authorUsername : "";
+        }
+      } catch {
+        // the server still re-checks who may approve; the preview just can't name the live author
+      }
+    }
     return {
       kind: check.kind as "publish" | "unpublish",
+      isEdit,
+      baseAuthorUsername,
+      slug: mdFile.filename.replace(/^.*\/([a-z0-9-]+)\.md$/, "$1"),
       filePath: mdFile.filename,
       frontmatter: parsed.data,
       markdownBody: parsed.content,
@@ -1894,6 +1911,9 @@ async function getPRTrackContent(
       : validateTrack(head.json, { vertical: check.vertical, slug, bytes: Buffer.byteLength(head.raw) });
   return {
     kind: "track" as const,
+    /** true when the track already exists on main (an edit or a deletion). */
+    isEdit: check.articleStatus === "modified" || removing,
+    baseAuthorUsername: "",
     filePath: check.articlePath,
     vertical: check.vertical,
     slug,

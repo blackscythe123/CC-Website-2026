@@ -4,7 +4,10 @@ import Link from "next/link";
 import { Check, CircleAlert, ExternalLink, Eye, GitPullRequestArrow, MessageSquare, ShieldCheck, Undo2 } from "lucide-react";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
 import { verticalLabel } from "@/lib/verticals";
-import { Avatar, Badge, Button, VerticalIcon, buttonClasses } from "@/components/ui";
+import { friendlyRequestTitle, fullDateTime } from "@/lib/friendly";
+import { Badge, Button, PersonName, VerticalIcon, buttonClasses } from "@/components/ui";
+import type { ApproveOutcome } from "./approveOutcome";
+import type { ChangeKind } from "./changeKind";
 
 export function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -27,6 +30,12 @@ export interface ReviewCardProps {
   onPreview: () => void;
   onApprove: () => void;
   onRequestChanges: () => void;
+  /** What Approve will do (publish now or record a vote). */
+  outcome?: ApproveOutcome;
+  /** Why Approve is off (the preview of this exact version was not opened yet). Shown as text. */
+  blockedReason?: string | null;
+  /** What kind of change this request is, when known. */
+  change?: ChangeKind | null;
   /** Close this request without publishing (author or Superadmin). */
   onWithdraw?: () => void;
   /** Bulk selection: when given, a checkbox is shown on the card. */
@@ -39,11 +48,19 @@ export function cardActions(o: { isMine: boolean; canReview: boolean }): "publis
   return o.canReview ? "review" : "none";
 }
 
-export default function ReviewCard({ pr, progress, isMine, canReview, hasApproved, approving, previewing, onPreview, onApprove, onRequestChanges, onWithdraw, selection }: ReviewCardProps) {
+export default function ReviewCard({ pr, progress, isMine, canReview, hasApproved, approving, previewing, onPreview, onApprove, onRequestChanges, outcome, blockedReason = null, change = null, onWithdraw, selection }: ReviewCardProps) {
   // Superadmins and the vertical's Head may publish their own requests directly.
   const actions = cardActions({ isMine, canReview });
   const selfPublish = actions === "publish";
   const badge = selfPublish ? { text: "you can publish", tone: "success" as const, title: "Superadmins and the vertical's head can publish their own work" } : progress;
+  const approveLabel = hasApproved ? "Approved" : outcome?.label ?? "Approve";
+  const approveDisabled = hasApproved || Boolean(blockedReason) || outcome?.allowed === false;
+  const approveNote = hasApproved ? null : blockedReason ?? outcome?.detail ?? null;
+  const note = approveNote ? (
+    <p data-testid="approve-note" className={`text-[13px] ${blockedReason ? "font-semibold text-warning" : "text-muted"}`}>
+      {approveNote}
+    </p>
+  ) : null;
   return (
     <article className="rounded-xl border border-border bg-bg p-4 shadow-card sm:p-5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -60,13 +77,14 @@ export default function ReviewCard({ pr, progress, isMine, canReview, hasApprove
           <VerticalIcon slug={pr.vertical} className="h-3 w-3" />
           {verticalLabel(pr.vertical)}
         </Badge>
+        {change ? <Badge tone={change.tone}>{change.label}</Badge> : null}
         {pr.changesRequested ? (
           <Badge tone="warning" icon={CircleAlert}>
             Changes requested
           </Badge>
         ) : null}
-        <span className="min-w-0 truncate text-[13px] text-muted">
-          #{pr.number} · @{pr.author} · {timeAgo(pr.createdAt)}
+        <span className="inline-flex min-w-0 items-center gap-1 truncate text-[13px] text-muted">
+          <PersonName login={pr.author} size={18} /> · <time dateTime={pr.createdAt} title={fullDateTime(pr.createdAt)}>{timeAgo(pr.createdAt)}</time>
         </span>
         <span className="flex-1" />
         <Badge tone={badge.tone} icon={badge.tone === "success" ? Check : undefined} title={badge.title}>
@@ -76,8 +94,8 @@ export default function ReviewCard({ pr, progress, isMine, canReview, hasApprove
 
       {/* On phones the title opens the preview; Approve and Request changes are on the card itself */}
       <h3 className="mt-2.5 text-base font-bold leading-snug tracking-tight sm:text-[17px]">
-        <button type="button" onClick={onPreview} className="text-left hover:underline sm:pointer-events-none sm:no-underline">
-          {pr.title}
+        <button type="button" onClick={onPreview} title={pr.title} className="text-left hover:underline sm:pointer-events-none sm:no-underline">
+          {friendlyRequestTitle(pr.title)}
         </button>
       </h3>
 
@@ -93,7 +111,7 @@ export default function ReviewCard({ pr, progress, isMine, canReview, hasApprove
           <span>Approved by</span>
           {pr.approvers.map((a) => (
             <span key={a} className="inline-flex items-center gap-1 rounded-full bg-surface-2 py-0.5 pl-0.5 pr-2 text-xs font-medium text-text">
-              <Avatar login={a} size={18} />@{a}
+              <PersonName login={a} size={18} />
             </span>
           ))}
         </div>
@@ -114,11 +132,12 @@ export default function ReviewCard({ pr, progress, isMine, canReview, hasApprove
             <Button size="sm" onClick={onRequestChanges}>
               Request changes
             </Button>
-            <Button size="sm" variant="primary" icon={ShieldCheck} loading={approving} disabled={hasApproved} onClick={onApprove}>
-              {hasApproved ? "Approved" : "Approve"}
+            <Button size="sm" variant="primary" icon={ShieldCheck} loading={approving} disabled={approveDisabled} onClick={onApprove}>
+              {approveLabel}
             </Button>
           </div>
         ) : null}
+        {actions === "review" ? note : null}
         {onWithdraw ? (
           <Button size="sm" variant="ghost" block icon={Undo2} onClick={onWithdraw}>
             Withdraw
@@ -158,12 +177,13 @@ export default function ReviewCard({ pr, progress, isMine, canReview, hasApprove
               <Button size="sm" onClick={onRequestChanges}>
                 Request changes
               </Button>
-              <Button size="sm" variant="primary" icon={ShieldCheck} loading={approving} disabled={hasApproved} onClick={onApprove}>
-                {hasApproved ? "Approved by you" : "Approve"}
+              <Button size="sm" variant="primary" icon={ShieldCheck} loading={approving} disabled={approveDisabled} onClick={onApprove}>
+                {hasApproved ? "Approved by you" : approveLabel}
               </Button>
             </>
           ) : null}
         </div>
+        {actions === "review" ? <div className="ml-auto w-full text-right">{note}</div> : null}
       </div>
     </article>
   );

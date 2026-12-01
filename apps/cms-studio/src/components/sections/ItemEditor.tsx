@@ -8,6 +8,7 @@ import { imagesTooLarge } from "@/lib/hooks/apiClient";
 import { fingerprint } from "@/lib/hooks/useStudioState";
 import { imageProblem, sentence } from "./sectionsState";
 import { useReportDirty } from "./useReportDirty";
+import ImagePreview from "./ImagePreview";
 import { buildFrontmatter, formFromItem, removePersonPortrait, slugify, TYPE_FORMS, type FieldDef, type FormState } from "./sectionForms";
 
 export interface ItemSubmit {
@@ -155,6 +156,7 @@ export default function ItemEditor({
       const p = pending[f.key];
       control = (
         <div className="space-y-2">
+          <ImagePreview value={value} pending={p} label={f.label} />
           {p ? (
             <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm">
               <ImagePlus className="h-4 w-4 text-muted" aria-hidden />
@@ -244,7 +246,7 @@ export default function ItemEditor({
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">{def.fields.map(renderField)}</div>
+      <div className="grid gap-4 sm:grid-cols-2">{def.fields.filter((f) => !f.hidden).map(renderField)}</div>
 
       {def.people ? (
         <fieldset className="space-y-2">

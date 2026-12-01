@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { postUrl, portalUrl } from "@coding-club/scrapbook-ui/portals";
 import { allTags, blogFilterQuery, filterPosts, parseBlogFilter, syncFilterFromUrl, type BlogFilter, type PostRef } from "@coding-club/scrapbook-ui/article";
 
 export type FeedPost = PostRef & { author: string; summary: string };
@@ -72,18 +73,18 @@ export function BlogFeedView({ posts, urlFilter }: { posts: FeedPost[]; urlFilte
                 {post.vertical === "club" ? (
                   <span className="rounded bg-amber-50 px-2 py-0.5 font-bold text-amber-900 border border-amber-200">Club Announcement</span>
                 ) : (
-                  <Link href={`/verticals/${post.vertical}`} className="rounded bg-rose-50 px-2 py-0.5 font-bold text-rose-800 border border-rose-100">{post.vertical}</Link>
+                  <a href={portalUrl(post.vertical) ?? "/blog"} className="rounded bg-rose-50 px-2 py-0.5 font-bold text-rose-800 border border-rose-100">{post.vertical}</a>
                 )}
                 <span className="text-stone-600">{post.date}</span>
               </div>
               <h2 className="mt-3.5 text-lg font-bold text-stone-900 leading-snug">
-                <Link href={`/blog/${post.vertical}/${post.slug}`}>{post.title}</Link>
+                <Link href={postUrl(post.vertical, post.slug)}>{post.title}</Link>
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-stone-700 line-clamp-3">{post.summary}</p>
             </div>
             <div className="mt-6 flex items-center justify-between border-t border-stone-100 pt-4 font-mono text-xs">
               <span className="text-stone-600">By {post.author}</span>
-              <Link href={`/blog/${post.vertical}/${post.slug}`} className="font-bold text-rose-800 hover:underline">Read &rarr;</Link>
+              <Link href={postUrl(post.vertical, post.slug)} className="font-bold text-rose-800 hover:underline">Read &rarr;</Link>
             </div>
           </article>
         ))}

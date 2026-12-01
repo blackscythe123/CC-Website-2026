@@ -159,6 +159,10 @@ test("validate-content: track and placement rules in CI", () => {
 
     // placement on a club post fails
     reset();
+    // Regression (PR #72, 2026-12-01): unpublishing the last club announcement leaves no content/club/posts
+    // folder (Git keeps no empty folders), and this test crashed with ENOENT. It must work with no club posts.
+    fs.rmSync(path.join(tmp, "content", "club", "posts"), { recursive: true, force: true });
+    fs.mkdirSync(path.join(tmp, "content", "club", "posts"), { recursive: true });
     fs.writeFileSync(
       path.join(tmp, "content", "club", "posts", "zz-club.md"),
       `---\ntitle: "ZZ club"\ndate: "2026-01-01"\nauthor: "Test Author"\nplacement:\n  track: zz-test\n  topic: dp\n---\n\nBody.\n`

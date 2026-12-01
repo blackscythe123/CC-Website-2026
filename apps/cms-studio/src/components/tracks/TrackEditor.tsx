@@ -7,8 +7,8 @@ import { parseYouTubeUrl } from "@coding-club/content-render";
 import { validateTrack } from "@coding-club/content-schema/tracks";
 import { Button, ConfirmDialog, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
 import { useUnsavedGuard } from "@/lib/hooks/useStudioState";
-import BulkTools, { PositionBox } from "./BulkTools";
-import { allTopicKeys, duplicateSubtopic, duplicateTopic, listSections, moveItemsTo, moveItemToPosition, pruneKeys, toggleKey } from "./trackTools";
+import BulkTools from "./BulkTools";
+import { allTopicKeys, duplicateSubtopic, duplicateTopic, listSections, moveItemsTo, pruneKeys, toggleKey } from "./trackTools";
 import { clearDraftAfterSuccess, nothingChanged, removalNeedsConfirm, removeAt, type RemovedItem } from "./trackState";
 import { clearTrackDraft, getTrackDraft, saveTrackDraft } from "@/lib/draftStorage";
 import {
@@ -81,14 +81,16 @@ function ItemsEditor({
           <div key={it.key} className="rounded-lg border border-border bg-bg p-3">
             <div className="flex items-center gap-2">
               {onSelect ? (
-                <input type="checkbox" className="h-4 w-4" aria-label={`Select “${it.title.trim() || "this resource"}” to move`} checked={selected.includes(it.key)} onChange={(e) => onSelect(it.key, e.target.checked)} />
+                <label className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+                  <input type="checkbox" className="h-4 w-4" aria-label={`Select to move “${it.title.trim() || "this resource"}”`} checked={selected.includes(it.key)} onChange={(e) => onSelect(it.key, e.target.checked)} />
+                  <span aria-hidden>Select to move</span>
+                </label>
               ) : null}
               <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
                 {it.type === "video" ? <SquarePlay className="h-3 w-3" aria-hidden /> : <Link2 className="h-3 w-3" aria-hidden />}
                 {it.type === "video" ? "Video" : "Link"}
               </span>
               <span className="flex-1" />
-              <PositionBox index={i} count={items.length} label={`${base}-position`} onMove={(to) => onChange(moveItemToPosition(items, i, to))} />
               <IconButton size="sm" icon={ArrowUp} label="Move up" disabled={i === 0} onClick={() => onChange(moved(items, i, -1))} />
               <IconButton size="sm" icon={ArrowDown} label="Move down" disabled={i === items.length - 1} onClick={() => onChange(moved(items, i, 1))} />
               {onMoveTo && moveTargets.length ? (
@@ -225,7 +227,6 @@ export default function TrackEditor({
   const [selected, setSelected] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [moveTarget, setMoveTarget] = useState("");
-  const [moveAt, setMoveAt] = useState("");
 
   // Offer unsaved local changes for this track, then autosave edits to this device.
   useEffect(() => {
@@ -435,18 +436,14 @@ export default function TrackEditor({
                   ))}
                 </Select>
               </Field>
-              <Field label="Place (blank = at the end)" htmlFor="move-selected-at" className="w-44">
-                <Input id="move-selected-at" type="number" inputMode="numeric" min={1} value={moveAt} onChange={(e) => setMoveAt(e.target.value)} />
-              </Field>
+              <p className="basis-full text-[12px] text-muted">They are added at the end of that list. Then use Move up and Move down to place them.</p>
               <Button
                 size="sm"
                 variant="primary"
                 disabled={!pickTarget}
                 onClick={() => {
-                  const n = Math.round(Number(moveAt));
-                  setEdit((e) => moveItemsTo(e, picked, pickTarget, moveAt.trim() !== "" && Number.isFinite(n) && n >= 1 ? n - 1 : undefined));
+                  setEdit((e) => moveItemsTo(e, picked, pickTarget));
                   setSelected([]);
-                  setMoveAt("");
                 }}
               >
                 Move selected

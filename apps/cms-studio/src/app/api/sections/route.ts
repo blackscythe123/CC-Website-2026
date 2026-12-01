@@ -4,6 +4,7 @@ import { PEOPLE_TEAMS } from "@coding-club/content-schema/sections";
 import { canManageSections, editableTargets, sectionEditorRole } from "@/lib/sections-auth";
 import { listSectionRequests, MAX_BATCH_CHANGES, submitSectionChange, type BatchChange, type SectionChange, type SectionImage } from "@/lib/sections-pipeline";
 import { errorStatus, sessionUser } from "@/lib/sections-api";
+import { clubPickerPeople } from "@/components/people/pickerPeople";
 
 /**
  * GET /api/sections → what the user can edit, the access lists they manage, and open section requests.
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     }));
     const requests = await listSectionRequests(user.token, user.login, roles);
     const peopleTeams = PEOPLE_TEAMS.filter((team) => sectionEditorRole(roles, user.login, { scope: "club", type: "people", team }));
-    return NextResponse.json({ login: user.login, superadmin, targets, managed, peopleTeams, prHeads: superadmin ? roles.pr_heads || [] : undefined, officeBearers: superadmin ? roles.office_bearers || [] : undefined, clubGrants: superadmin ? roles.club_section_editors || {} : undefined, requests });
+    return NextResponse.json({ login: user.login, superadmin, targets, managed, peopleTeams, prHeads: superadmin ? roles.pr_heads || [] : undefined, officeBearers: superadmin ? roles.office_bearers || [] : undefined, clubGrants: superadmin ? roles.club_section_editors || {} : undefined, clubPeople: superadmin ? clubPickerPeople(roles, roles.office_bearers || []) : undefined, requests });
   } catch (e) {
     console.error("Sections overview error:", e);
     return NextResponse.json({ error: "Couldn't load sections from GitHub." }, { status: 502 });

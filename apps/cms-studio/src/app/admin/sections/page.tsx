@@ -39,6 +39,7 @@ import {
   type Tray,
 } from "@/components/sections/tray";
 import { AccessPanel, ClubAccessPanel, ConfigPanel, PrHeadsPanel, type ManagedVertical } from "@/components/sections/ManagePanels";
+import type { PickerPerson } from "@/components/people/pickerPeople";
 import {
   addressReadyToSync,
   choiceFromSearch,
@@ -65,6 +66,8 @@ interface Overview {
   /** Superadmins only: Office Bearers and the per-section club grants. */
   officeBearers?: string[];
   clubGrants?: Record<string, string[]>;
+  /** Superadmins only: everyone a club section can be given to, Heads first. */
+  clubPeople?: PickerPerson[];
   /** People teams this user may edit (from the server). */
   peopleTeams: string[];
   requests: SectionRequest[];
@@ -588,7 +591,7 @@ export default function SectionsPage() {
             />
           )}
           {scope === "club" && overview.superadmin && overview.clubGrants ? (
-            <ClubAccessPanel grants={overview.clubGrants} onChanged={() => void loadOverview()} onDirtyChange={setAccessDirty} />
+            <ClubAccessPanel grants={overview.clubGrants} people={overview.clubPeople} onChanged={() => void loadOverview()} onDirtyChange={setAccessDirty} />
           ) : null}
           {managed ? <AccessPanel managed={managed} onChanged={() => void loadOverview()} onDirtyChange={setAccessDirty} /> : null}
         </div>

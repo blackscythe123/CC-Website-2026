@@ -4,6 +4,7 @@ import BlogFeed, { BlogFeedView } from "@/components/BlogFeed";
 import { getAllPosts } from "@/lib/posts";
 import { getAllVerticals } from "@/lib/verticals";
 import { CMS_ADMIN_URL } from "@/lib/cms-url";
+import { portalUrl } from "@coding-club/scrapbook-ui/portals";
 
 export const metadata = {
   title: "Blog",
@@ -54,13 +55,13 @@ export default function BlogIndexPage() {
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-bold text-stone-500 mr-1">Browse by vertical:</span>
           {verticals.map((v) => (
-            <Link
+            <a
               key={v.slug}
-              href={`/verticals/${v.slug}`}
+              href={portalUrl(v.slug) ?? "/blog"}
               className="rounded-lg border border-stone-300/80 bg-white px-3 py-1 font-mono text-xs font-medium text-stone-700 hover:border-stone-900 hover:text-stone-900 hover:bg-stone-50 transition shadow-2xs"
             >
               #{v.name}
-            </Link>
+            </a>
           ))}
         </div>
       </div>

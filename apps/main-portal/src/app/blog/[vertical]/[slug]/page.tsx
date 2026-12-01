@@ -1,20 +1,20 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getAllPosts, getPost, resolveContentDir } from "@/lib/posts";
 import Article from "@coding-club/scrapbook-ui/Article";
 import { postNeighbors, relatedPosts, readingMinutes } from "@coding-club/scrapbook-ui/article";
 import Comments from "@coding-club/content-render/comments";
 import { commentTerm, commentsOn } from "@coding-club/content-render";
 import { loadCommentsConfig } from "@coding-club/content-render/server";
-import { getVerticalBySlug } from "@/lib/verticals";
+import { postUrl } from "@coding-club/scrapbook-ui/portals";
+import { siteUrl } from "@/lib/site";
 import type { Metadata } from "next";
 
 export async function generateStaticParams() {
-  const posts = getAllPosts();
-  return posts.map((post) => ({
-    vertical: post.vertical,
-    slug: post.slug,
-  }));
+  // Only club posts live on the main site; a vertical's posts live on its own portal (see postUrl).
+  return getAllPosts()
+    .filter((post) => post.vertical === "club")
+    .map((post) => ({ vertical: post.vertical, slug: post.slug }));
 }
 
 export async function generateMetadata({
@@ -23,11 +23,13 @@ export async function generateMetadata({
   params: Promise<{ vertical: string; slug: string }>;
 }): Promise<Metadata> {
   const { vertical, slug } = await params;
+  if (vertical !== "club") return { title: "Article" };
   const post = await getPost(vertical, slug);
   if (!post) return { title: "Article Not Found" };
 
   return {
     title: post.title,
+    alternates: { canonical: `${siteUrl()}${postUrl("club", slug)}` },
     description: post.summary,
     openGraph: {
       type: "article",
@@ -46,17 +48,22 @@ export default async function BlogPostPage({
   params: Promise<{ vertical: string; slug: string }>;
 }) {
   const { vertical: verticalSlug, slug } = await params;
+  // A vertical's post is served by that vertical's portal: send old main-site links there for good.
+  if (verticalSlug !== "club") {
+    const target = postUrl(verticalSlug, slug);
+    if (target.startsWith("https://")) permanentRedirect(target);
+    notFound();
+  }
   const post = await getPost(verticalSlug, slug);
 
   if (!post) {
     notFound();
   }
 
-  const vertical = getVerticalBySlug(verticalSlug);
-  const label = verticalSlug === "club" ? "Coding Club Announcement" : vertical ? vertical.name : verticalSlug;
+  const label = "Coding Club Announcement";
   const posts = getAllPosts();
   const { previous, next } = postNeighbors(posts, post);
-  const link = (p: { vertical: string; slug: string; title: string }) => ({ title: p.title, href: `/blog/${p.vertical}/${p.slug}` });
+  const link = (p: { vertical: string; slug: string; title: string }) => ({ title: p.title, href: postUrl(p.vertical, p.slug) });
 
   return (
     <Article
@@ -71,7 +78,7 @@ export default async function BlogPostPage({
           <span aria-hidden="true">/</span>
           <Link href="/blog">blog</Link>
           <span aria-hidden="true">/</span>
-          {verticalSlug === "club" ? <span>Club Announcements</span> : <Link href={`/verticals/${verticalSlug}`}>{label}</Link>}
+          <span>Club Announcements</span>
         </nav>
       }
     >

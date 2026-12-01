@@ -254,3 +254,19 @@ Approved-by: @boss <boss@users.noreply.github.com> (superadmin)`);
 ${A}
 Section-edited-by: @boss <other@users.noreply.github.com> (editor)`);
 });
+
+// Bug (hidden-failure hunt, 2026-12-01): a club member whose GitHub login contains "bot", "gemini", "claude"…
+// (e.g. tech-bot-dev) had the Studio's own Authored-by / Published-by trailer rejected as AI credit, turning main
+// red after a normal publish. Logins in Studio trailers are people, not AI assistants.
+test("a_studio_trailer_naming_a_login_that_contains_an_ai_word_is_accepted", () => {
+  for (const login of ["tech-bot-dev", "gemini-lover", "claudette-k"]) {
+    ok(`feat(ai-ml): new post (#99)
+
+Authored-by: @${login} <${login}@users.noreply.github.com>
+Published-by: @h1 <h1@users.noreply.github.com> (vertical_head)`);
+  }
+  // AI credit is still refused everywhere else
+  bad(`feat: x
+
+Co-authored-by: Claude <noreply@anthropic.com>`);
+});

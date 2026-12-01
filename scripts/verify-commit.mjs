@@ -74,14 +74,17 @@ const trailerLikeRegex = /^[A-Za-z][A-Za-z-]*-by:/i;
 const validEmailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 function validateTrailer(line) {
-  // AI attribution is never allowed in any trailer (name, username or email domain)
+  // Studio trailers name a club member by GitHub login (strict format, noreply address, role). A login can
+  // legitimately contain words like "bot" or "gemini" (e.g. tech-bot-dev), so these are not scanned for AI names;
+  // they are only accepted as a full Studio set on a Studio merge subject (checked by the caller).
+  if (cmsAuthoredRegex.test(line) || cmsApprovedRegex.test(line) || cmsSelfPublishedRegex.test(line) || cmsSectionEditedRegex.test(line)) {
+    return "cms";
+  }
+
+  // AI attribution is never allowed in any other trailer (name, username or email domain)
   const aiHit = findAiName(line);
   if (aiHit) {
     fail(`AI assistants cannot be credited in commit trailers (${aiHit}). Only real human collaborators are permitted.`, `Invalid line: "${line}"`);
-  }
-
-  if (cmsAuthoredRegex.test(line) || cmsApprovedRegex.test(line) || cmsSelfPublishedRegex.test(line) || cmsSectionEditedRegex.test(line)) {
-    return "cms";
   }
 
   const match = line.match(coAuthorRegex);
@@ -119,7 +122,7 @@ function validateTrailer(line) {
  * Validate one commit message. Throws PolicyError on violation, returns a summary string.
  * isMerge: caller knows the commit has 2+ parents.
  */
-function checkMessage(rawMsg, { hookMode = false, isMerge = false, rangeMode = false } = {}) {
+function checkMessage(rawMsg, { hookMode = false, isMerge = false, rangeMode = false, webMerge = false } = {}) {
   // In hook mode the file still contains git's template comments ('#' lines) and,
   // for `git commit -v`, a scissors line followed by the diff. Git strips these
   // itself, so they are not part of the commit and must not be validated.
@@ -135,7 +138,19 @@ function checkMessage(rawMsg, { hookMode = false, isMerge = false, rangeMode = f
   if (lines.length === 0) fail("Empty commit message.");
 
   const firstLine = lines[0];
-  const bodyLines = lines.slice(1);
+  // A merge GitHub itself wrote on its website (committer "GitHub <noreply@github.com>", see the range loop)
+  // carries generated lines: the "* commit" list, a "---------" rule and Co-authored-by with GitHub noreply
+  // addresses. Those are dropped here; AI names are still refused in them, and every other rule still applies.
+  const bodyLines = lines.slice(1).filter((l) => {
+    if (!webMerge) return true;
+    if (/^\* /.test(l) || /^-{3,}$/.test(l)) return false;
+    if (/^Co-authored-by: .+ <[^>]+@users\.noreply\.github\.com>$/i.test(l)) {
+      const aiHit = findAiName(l);
+      if (aiHit) fail(`AI assistants cannot be credited in commit trailers (${aiHit}).`, `Invalid line: "${l}"`);
+      return false;
+    }
+    return true;
+  });
 
   const hookMerge =
     hookMode &&
@@ -241,7 +256,7 @@ function main(argv) {
     }
     let out;
     try {
-      out = git(["log", "--format=%H%x00%P%x00%B%x01", range]);
+      out = git(["log", "--format=%H%x00%P%x00%cn%x00%ce%x00%B%x01", range]);
     } catch (err) {
       console.error(`❌ Could not read commit range "${range}":`, err.message);
       return 1;
@@ -253,7 +268,8 @@ function main(argv) {
     let failed = 0;
     let checked = 0;
     for (const c of commits) {
-      const [sha, parents, ...rest] = c.split("\x00");
+      const [sha, parents, committerName, committerEmail, ...rest] = c.split("\x00");
+      const webMerge = committerName === "GitHub" && committerEmail === "noreply@github.com";
       const parentCount = parents.trim() ? parents.trim().split(/\s+/).length : 0;
       if (parentCount >= 2) {
         console.log(`⏭️  ${sha.slice(0, 7)} merge commit skipped`);
@@ -261,7 +277,7 @@ function main(argv) {
       }
       checked++;
       try {
-        console.log(`✅ ${sha.slice(0, 7)} ${checkMessage(rest.join("\x00"), { rangeMode: true })}`);
+        console.log(`✅ ${sha.slice(0, 7)} ${checkMessage(rest.join("\x00"), { rangeMode: true, webMerge })}`);
       } catch (err) {
         failed++;
         console.error(`Commit ${sha}:`);

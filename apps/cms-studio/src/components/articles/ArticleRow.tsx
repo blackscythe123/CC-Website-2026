@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ExternalLink, Lock, Pencil, Share2, Trash2 } from "lucide-react";
 import { publicPostUrl, verticalLabel } from "@/lib/verticals";
+import { friendlyDate } from "@/lib/friendly";
 import { Badge, Button, VerticalIcon, buttonClasses } from "@/components/ui";
 import { pendingLabel } from "./articleState";
 
@@ -51,13 +52,12 @@ export default function ArticleRow({
             {verticalLabel(post.vertical)}
           </Badge>
           <span className="text-[13px] text-muted">
-            {post.date || "No date"} · {post.author}
+            {post.date ? friendlyDate(post.date) : "Date not set"} · {post.author}
           </span>
           {pending ? <Badge tone="warning">{pendingLabel(pending)}</Badge> : null}
         </div>
         <h3 className="mt-1.5 text-[15px] font-bold leading-snug tracking-tight">{post.title}</h3>
         {post.summary ? <p className="mt-1 line-clamp-2 text-sm text-muted">{post.summary}</p> : null}
-        <p className="mt-1 truncate font-mono text-xs text-subtle">/{post.slug}</p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <a href={publicPostUrl(post.vertical, post.slug)} target="_blank" rel="noopener noreferrer" className={buttonClasses({ size: "sm", variant: "ghost" })}>

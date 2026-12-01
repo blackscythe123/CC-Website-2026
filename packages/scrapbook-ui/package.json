@@ -32,7 +32,8 @@
     "./navigation-lifecycle": "./src/components/navigation-lifecycle.ts",
     "./sections-view": "./src/sections-view.ts",
     "./types": "./src/types.ts",
-    "./PlannedSectionPreview": "./src/components/PlannedSectionPreview.tsx"
+    "./PlannedSectionPreview": "./src/components/PlannedSectionPreview.tsx",
+    "./ClubSection": "./src/components/ClubSection.tsx"
   },
   "peerDependencies": {
     "next": "^16.4.4",

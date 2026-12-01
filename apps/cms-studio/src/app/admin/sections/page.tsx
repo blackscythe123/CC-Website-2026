@@ -489,14 +489,14 @@ export default function SectionsPage() {
           title="You don't have access to any sections yet"
           body="Ask your vertical's Head to give you access to a section."
         />
-        {reconcileRequests(overview.requests, pending).length ? (
-          <RequestsList requests={reconcileRequests(overview.requests, pending)} highlight={highlight} onChanged={(closed) => { setPending((p) => ({ ...p, closed: [...p.closed, closed] })); void loadOverview(); }} onRefresh={() => void loadOverview()} refreshing={refreshing} />
+        {reconcileRequests(overview.requests, pending, Date.now()).length ? (
+          <RequestsList requests={reconcileRequests(overview.requests, pending, Date.now())} highlight={highlight} onChanged={(closed) => { setPending((p) => ({ ...p, closed: [...p.closed, closed] })); void loadOverview(); }} onRefresh={() => void loadOverview()} refreshing={refreshing} />
         ) : null}
       </div>
     );
   }
 
-  const requests = reconcileRequests(overview.requests, pending);
+  const requests = reconcileRequests(overview.requests, pending, Date.now());
   const managed = overview.managed.find((m) => m.vertical === scope) ?? null;
   const list = Array.isArray(content) ? (content as Item[]) : null;
   const rows = type

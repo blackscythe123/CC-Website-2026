@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
   if (!Number.isInteger(pullNumber) || pullNumber <= 0) return NextResponse.json({ error: "Bad request." }, { status: 400 });
   try {
     const r = await withdrawSectionRequest({ token: user.token, login: user.login, pullNumber });
-    return NextResponse.json(r.status === 200 ? { message: r.message } : { error: r.message }, { status: r.status });
+    return NextResponse.json(r.status === 200 ? { message: r.message } : { error: r.message, ...(r.code ? { code: r.code } : {}) }, { status: r.status });
   } catch (e) {
     console.error("Section withdraw error:", e);
     return NextResponse.json({ error: "Couldn't withdraw this request. Try again." }, { status: 502 });

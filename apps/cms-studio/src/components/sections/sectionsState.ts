@@ -29,7 +29,7 @@ export function shownAccess(fromServer: Record<string, string[]>, confirmed: Rec
 // ---- Shared rules for the Sections screen (owner, 2026-11-29: consistent, no silent loss, no duplicate requests) ----
 
 /** Plain-language reasons a publish can't go ahead right now (stable codes from POST /api/sections/publish). */
-export type PublishCode = "ci-waiting" | "ci-failed" | "stale" | "changed-outside";
+export type PublishCode = "ci-waiting" | "ci-failed" | "stale" | "changed-outside" | "closed";
 
 /** The site-check state a check message from GitHub describes (the same wording the request list uses). */
 export function ciStateFromMessage(message: string | null): "ready" | "waiting" | "failed" {

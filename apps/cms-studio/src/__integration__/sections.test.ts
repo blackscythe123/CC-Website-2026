@@ -307,6 +307,26 @@ describe("sections: leaderboard, people and club sections", () => {
     expect(overview.json.peopleTeams).toEqual(["ai-ml"]);
   });
 
+  // Bug (PR #66, 2026-12-01): a request merged on GitHub stayed in the Studio list; Withdraw only said
+  // "already closed" and the card never went away. Both actions now answer with code "closed" so the list drops it.
+  it("a_request_already_merged_or_closed_on_github_reports_closed_to_publish_and_withdraw", async () => {
+    const merged = await save("h1");
+    Object.assign(w.fake.pull(merged.json.pullNumber), { state: "closed", merged: true });
+    const p = await publish("h1", merged.json.pullNumber);
+    expect(p.status).toBe(409);
+    expect(p.json.code).toBe("closed");
+    expect(p.json.error).toMatch(/already published/);
+    const wd = await w.call("h1", "POST", "/api/sections/withdraw", { pullNumber: merged.json.pullNumber });
+    expect(wd.status).toBe(409);
+    expect(wd.json.code).toBe("closed");
+
+    const closed = await save("h1", { slug: "other-event" });
+    Object.assign(w.fake.pull(closed.json.pullNumber), { state: "closed", merged: false });
+    const wd2 = await w.call("h1", "POST", "/api/sections/withdraw", { pullNumber: closed.json.pullNumber });
+    expect(wd2.json.code).toBe("closed");
+    expect(wd2.json.error).toMatch(/already closed/);
+  });
+
   it("club events and the club roadmap are Superadmin-only", async () => {
     expect((await save("h1", { scope: "club" })).status).toBe(403);
     const r = await save("sa1", { scope: "club" });

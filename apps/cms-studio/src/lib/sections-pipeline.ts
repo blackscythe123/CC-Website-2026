@@ -639,7 +639,7 @@ export async function publishSectionRequest(p: {
 }): Promise<{ status: number; message: string; code?: PublishCode }> {
   const octokit = getOctokit(p.token);
   const { data: pr } = await octokit.pulls.get({ owner: OWNER, repo: REPO, pull_number: p.pullNumber });
-  if (pr.state !== "open") return { status: 400, message: "This request is not open." };
+  if (pr.state !== "open") return { status: 409, message: pr.merged ? "This request was already published (merged on GitHub)." : "This request is already closed.", code: "closed" };
   if (pr.base.ref !== MAIN || pr.head.repo?.full_name !== `${OWNER}/${REPO}` || !SECTION_BRANCH_RE.test(pr.head.ref)) {
     return { status: 400, message: "This isn't a section request made by the Studio." };
   }
@@ -787,10 +787,10 @@ export async function publishSectionRequest(p: {
 }
 
 /** Close a section request without publishing: its author, or anyone who may edit that section. */
-export async function withdrawSectionRequest(p: { token: string; login: string; pullNumber: number; roles?: ClubRoles }): Promise<{ status: number; message: string }> {
+export async function withdrawSectionRequest(p: { token: string; login: string; pullNumber: number; roles?: ClubRoles }): Promise<{ status: number; message: string; code?: PublishCode }> {
   const octokit = getOctokit(p.token);
   const { data: pr } = await octokit.pulls.get({ owner: OWNER, repo: REPO, pull_number: p.pullNumber });
-  if (pr.state !== "open") return { status: 400, message: "This request is already closed." };
+  if (pr.state !== "open") return { status: 409, message: pr.merged ? "This request was already published (merged on GitHub)." : "This request is already closed.", code: "closed" };
   if (pr.base.ref !== MAIN || pr.head.repo?.full_name !== `${OWNER}/${REPO}` || !SECTION_BRANCH_RE.test(pr.head.ref)) {
     return { status: 400, message: "This isn't a section request made by the Studio." };
   }

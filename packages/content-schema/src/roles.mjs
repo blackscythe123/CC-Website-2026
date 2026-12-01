@@ -3,6 +3,8 @@
 // typo (an unknown vertical, a bad login) would otherwise pass unnoticed. This returns every problem found.
 import { TRACK_VERTICALS } from "./tracks.mjs";
 import { VERTICAL_SECTION_TYPES } from "./sections.mjs";
+/** Section types a Head can grant: the vertical's own sections plus "people" (their team on the People page). Must match GRANTABLE_SECTION_TYPES in apps/cms-studio/src/lib/sections-auth.ts. */
+export const GRANTABLE_SECTION_TYPES = [...VERTICAL_SECTION_TYPES, "people"];
 
 /** Same rule as GITHUB_USERNAME_REGEX in apps/cms-studio/src/lib/roles.ts. */
 export const GITHUB_LOGIN_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/;
@@ -72,8 +74,8 @@ export function validateRolesJson(json, verticals = TRACK_VERTICALS) {
           continue;
         }
         for (const [type, logins] of Object.entries(types)) {
-          if (!VERTICAL_SECTION_TYPES.includes(type)) {
-            errors.push(`section_editors.${vertical} has unknown section type "${type}". Must be one of: [${VERTICAL_SECTION_TYPES.join(", ")}].`);
+          if (!GRANTABLE_SECTION_TYPES.includes(type)) {
+            errors.push(`section_editors.${vertical} has unknown section type "${type}". Must be one of: [${GRANTABLE_SECTION_TYPES.join(", ")}].`);
             continue;
           }
           checkLogins(logins, `section_editors.${vertical}.${type}`, errors);

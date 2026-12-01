@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { Octokit } from "@octokit/rest";
 import { VERTICAL_SECTION_TYPES } from "@coding-club/content-schema/sections";
+import { GRANTABLE_SECTION_TYPES } from "./sections-auth";
 import { OWNER, REPO, MAIN_BRANCH, FULL_NAME } from "@/lib/repo";
 
 export interface RoleRequest {
@@ -135,7 +136,7 @@ export function normalizeSectionEditors(raw: unknown): Record<string, Record<str
   for (const [v, types] of Object.entries(raw as Record<string, unknown>)) {
     if (!ALL_VERTICAL_SLUGS.includes(v) || !types || typeof types !== "object") continue;
     for (const [t, logins] of Object.entries(types as Record<string, unknown>)) {
-      if (!(VERTICAL_SECTION_TYPES as string[]).includes(t)) continue;
+      if (!(GRANTABLE_SECTION_TYPES as readonly string[]).includes(t)) continue;
       const list = uniqueLogins(logins);
       if (list.length) (out[v] ??= {})[t] = list;
     }

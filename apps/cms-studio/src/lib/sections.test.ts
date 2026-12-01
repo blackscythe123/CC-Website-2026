@@ -81,7 +81,8 @@ describe("section permissions", () => {
     expect(canManageSections(roles, "d", "ai-ml")).toBe(false);
     expect(canManageSections(roles, "h", "full-stack")).toBe(false);
     expect(grantProblem(roles, "ai-ml", "events", "x")).not.toBeNull();
-    expect(grantProblem(roles, "ai-ml", "people", "m")).not.toBeNull();
+    expect(grantProblem(roles, "ai-ml", "people", "m")).toBeNull(); // owner decision 2026-12-01: People (own team) can be granted
+    expect(grantProblem(roles, "ai-ml", "nonsense", "m")).not.toBeNull();
     expect(grantProblem(roles, "ai-ml", "events", "d")).toBeNull();
     expect(editableTargets(roles, "m", ["ai-ml", "full-stack"])).toEqual([{ scope: "ai-ml", types: ["events"], manage: false }]);
   });

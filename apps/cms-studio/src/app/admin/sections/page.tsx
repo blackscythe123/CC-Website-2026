@@ -9,6 +9,7 @@ import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
 import { useUnsavedGuard, withQueryParam } from "@/lib/hooks/useStudioState";
 import { Badge, Button, Card, ConfirmDialog, EmptyState, IconButton, Select, Skeleton } from "@/components/ui";
+import SortableList from "@/components/ui/SortableList";
 import { NoArticles } from "@/components/illustrations";
 import ItemEditor, { type ItemSubmit } from "@/components/sections/ItemEditor";
 import LeaderboardEditor from "@/components/sections/LeaderboardEditor";
@@ -37,7 +38,7 @@ import {
   type StagedChange,
   type Tray,
 } from "@/components/sections/tray";
-import { AccessPanel, ConfigPanel, PrHeadsPanel, type ManagedVertical } from "@/components/sections/ManagePanels";
+import { AccessPanel, ClubAccessPanel, ConfigPanel, PrHeadsPanel, type ManagedVertical } from "@/components/sections/ManagePanels";
 import {
   addressReadyToSync,
   choiceFromSearch,
@@ -61,6 +62,9 @@ interface Overview {
   targets: Target[];
   managed: ManagedVertical[];
   prHeads?: string[];
+  /** Superadmins only: Office Bearers and the per-section club grants. */
+  officeBearers?: string[];
+  clubGrants?: Record<string, string[]>;
   /** People teams this user may edit (from the server). */
   peopleTeams: string[];
   requests: SectionRequest[];
@@ -243,7 +247,7 @@ export default function SectionsPage() {
 
   const manage = !!target?.manage;
   const loadConfig = useCallback(async (silent = false) => {
-    if (!scope || scope === "club" || !manage) return;
+    if (!scope || !manage) return;
     if (!silent) setConfig(undefined);
     try {
       const { ok, data } = await readApiJson(await fetch(`/api/sections/content?scope=${encodeURIComponent(scope)}&type=sections`));
@@ -357,10 +361,17 @@ export default function SectionsPage() {
   };
 
   /** Move one item a step up or down: stages new order values for the items whose place changed (one request). */
-  const moveItem = (slug: string, dir: -1 | 1) => {
+  const moveItem = (slug: string, dir: -1 | 1, steps = 1) => {
     if (!type) return;
-    const entries = currentEntries();
-    const plan = planMove(type, entries, slug, dir);
+    // A drag is the same as pressing the arrow `steps` times: plan each step on the updated order, then stage once.
+    let entries = currentEntries();
+    let plan: Record<string, number> | null = null;
+    for (let k = 0; k < steps; k++) {
+      const step = planMove(type, entries, slug, dir);
+      if (!step) break;
+      plan = { ...(plan ?? {}), ...step };
+      entries = entries.map((e) => (step[e.slug] !== undefined ? { ...e, fm: { ...e.fm, order: step[e.slug] } } : e));
+    }
     if (!plan) return;
     const published = Array.isArray(content) ? (content as Item[]) : [];
     const next = stageOrders(
@@ -560,7 +571,7 @@ export default function SectionsPage() {
         </Select>
       </div>
 
-      {target?.manage && scope !== "club" ? (
+      {target?.manage ? (
         <div className="mt-5 space-y-4">
           {config === undefined ? (
             <Skeleton className="h-40 w-full" />
@@ -576,6 +587,9 @@ export default function SectionsPage() {
               onDirtyChange={setConfigDirty}
             />
           )}
+          {scope === "club" && overview.superadmin && overview.clubGrants ? (
+            <ClubAccessPanel grants={overview.clubGrants} onChanged={() => void loadOverview()} onDirtyChange={setAccessDirty} />
+          ) : null}
           {managed ? <AccessPanel managed={managed} onChanged={() => void loadOverview()} onDirtyChange={setAccessDirty} /> : null}
         </div>
       ) : null}
@@ -702,10 +716,24 @@ export default function SectionsPage() {
                 {rows.length === 0 ? (
                   <EmptyState illustration={NoArticles} title={`No ${typeLabel(type).toLowerCase()} yet`} body="Add the first one with the button above." />
                 ) : (
-                  shown.map(({ item, row }) => {
+                  <SortableList
+                    items={shown}
+                    getId={({ row }) => `${row.badge ?? "live"}-${row.slug}`}
+                    label={({ row }) => row.title}
+                    disabled={!ordered || locked}
+                    itemDisabled={({ row }) => row.badge === "removed"}
+                    onMove={(from, to) => {
+                      // Same as pressing the arrows: count places among the rows that can move.
+                      const a = movable.findIndex((m) => m.row.slug === shown[from]?.row.slug);
+                      const b = movable.findIndex((m) => m.row.slug === shown[to]?.row.slug);
+                      if (a < 0 || b < 0 || a === b) return;
+                      moveItem(shown[from].row.slug, b > a ? 1 : -1, Math.abs(b - a));
+                    }}
+                    renderItem={({ item, row }, _index, handle) => {
                     const staged = stagedFor(tray, itemTeam, row.slug);
                     return (
-                      <Card key={`${row.badge ?? "live"}-${row.slug}`} className={`flex flex-wrap items-center gap-3 ${row.badge === "removed" ? "opacity-70" : ""}`}>
+                      <Card className={`flex flex-wrap items-center gap-3 ${row.badge === "removed" ? "opacity-70" : ""}`}>
+                        {ordered && row.badge !== "removed" ? handle : null}
                         <div className="min-w-0 flex-1">
                           <p className={`truncate font-semibold ${row.badge === "removed" ? "line-through" : ""}`}>{row.title}</p>
                           {row.subtitle ? <p className="truncate text-[13px] text-muted">{row.subtitle}</p> : null}
@@ -741,7 +769,7 @@ export default function SectionsPage() {
                         ) : null}
                       </Card>
                     );
-                  })
+                  }} />
                 )}
               </>
             )}

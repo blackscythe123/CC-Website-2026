@@ -80,7 +80,7 @@ export function PendingInviteScreen({ user, inviteUrl }: { user: UserProfile; in
             <ExternalLink className="h-4 w-4" aria-hidden />
           </a>
           <Button variant="secondary" size="lg" block icon={RefreshCw} onClick={() => window.location.reload()}>
-            I&apos;ve accepted — check again
+            I&apos;ve accepted, check again
           </Button>
         </div>
         <a href="/api/auth/logout" className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-text">
@@ -124,7 +124,7 @@ export function AccessRequestScreen({ user }: { user: UserProfile }) {
 
       setRequestSuccess(
         data.message ||
-          "Your application has been submitted! Once approved by Superadmin or Vertical Head, you will receive repo push access automatically."
+          "Your application has been submitted! Once approved by Superadmin or Vertical Head, you will get access to the club repository automatically."
       );
     } catch (err: unknown) {
       setRequestError(err instanceof Error ? err.message : "Failed to submit application");
@@ -148,7 +148,7 @@ export function AccessRequestScreen({ user }: { user: UserProfile }) {
           </div>
         </div>
         <p className="mt-4 text-sm leading-relaxed text-muted">
-          Studio is for club members. Pick your vertical and the role you&apos;re applying for — once a head or superadmin approves it,
+          Studio is for club members. Pick your vertical and the role you&apos;re applying for. Once a head or superadmin approves it,
           you&apos;ll get access to the club repository automatically.
         </p>
 
@@ -189,12 +189,12 @@ export function AccessRequestScreen({ user }: { user: UserProfile }) {
 
             <Field label="Role" htmlFor="req-role">
               <Select id="req-role" value={requestRole} onChange={(e) => setRequestRole(e.target.value as "member" | "deputy")}>
-                <option value="member">Member — write articles for the vertical</option>
-                <option value="deputy">Deputy — also review and approve articles</option>
+                <option value="member">Member: write articles for the vertical</option>
+                <option value="deputy">Deputy: also review and approve articles</option>
               </Select>
             </Field>
 
-            <Field label="Note" htmlFor="req-note" hint="Optional — department, year, what you'd like to write about">
+            <Field label="Note" htmlFor="req-note" hint="Optional: department, year, what you'd like to write about">
               <Textarea
                 id="req-note"
                 rows={3}

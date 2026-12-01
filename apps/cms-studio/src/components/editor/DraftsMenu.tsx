@@ -16,7 +16,7 @@ export default function DraftsMenu({
 }) {
   const items: MenuItem[] = [
     { id: "new", label: "New post", icon: FilePlus2, onSelect: onNewPost },
-    { id: "open", label: "Open from GitHub…", icon: FolderGit2, onSelect: onOpenFromGitHub },
+    { id: "open", label: "Saved drafts", icon: FolderGit2, onSelect: onOpenFromGitHub },
   ];
   if (revising) {
     items.push({ id: "stop", label: "Stop revising (keep text)", icon: Unlink, onSelect: onStopRevising });

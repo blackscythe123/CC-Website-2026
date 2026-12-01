@@ -20,7 +20,7 @@ export function saveStatusText(state: SaveState, compact = false): string {
     case "local":
       return compact ? clock(state.at) : `Saved on this device · ${clock(state.at)}`;
     case "synced":
-      return compact ? clock(state.at) : `Synced to GitHub · ${clock(state.at)}`;
+      return compact ? clock(state.at) : `Saved online · ${clock(state.at)}`;
     case "failed":
       return compact ? "Not saved" : "Not saved on this device";
     case "restored":

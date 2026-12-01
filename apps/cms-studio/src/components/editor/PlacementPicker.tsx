@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import type { Placement } from "@coding-club/content-schema/tracks";
 import { readApiJson } from "@/lib/hooks/apiClient";
-import { Field, Select } from "@/components/ui";
+import { Button, Field, Select } from "@/components/ui";
 
 export interface TrackOutline {
   slug: string;
@@ -13,6 +13,30 @@ export interface TrackOutline {
 }
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; tracks: TrackOutline[] };
+
+/** Shown when the vertical has no learning tracks: Heads can make one, everyone else is told whom to ask. */
+export function NoTracksNotice({ canManageTracks, onRefresh }: { canManageTracks: boolean; onRefresh: () => void }) {
+  return (
+    <div className="space-y-2 text-[13px] text-muted">
+      <p>
+        This vertical has no learning tracks yet, so the blog is published as a normal blog.{" "}
+        {canManageTracks ? (
+          <>
+            <a href="/admin/tracks" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline">
+              Create a track
+            </a>{" "}
+            (opens in a new tab), then press Refresh.
+          </>
+        ) : (
+          "Ask your vertical's Head to create a track."
+        )}
+      </p>
+      <Button size="sm" onClick={onRefresh}>
+        Refresh
+      </Button>
+    </div>
+  );
+}
 
 /** Does this placement exist in the loaded tracks? */
 export function placementExists(placement: Placement, tracks: TrackOutline[]): boolean {
@@ -39,6 +63,7 @@ export default function PlacementPicker({
   canManageTracks?: boolean;
 }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +79,7 @@ export default function PlacementPicker({
     return () => {
       cancelled = true;
     };
-  }, [vertical]);
+  }, [vertical, reloadKey]);
 
   if (load.state === "loading") {
     return <p className="text-[13px] text-muted">Loading this vertical&apos;s learning tracks…</p>;
@@ -70,20 +95,7 @@ export default function PlacementPicker({
   }
   const { tracks } = load;
   if (tracks.length === 0 && !value) {
-    return (
-      <p className="text-[13px] text-muted">
-        This vertical has no learning tracks yet, so the blog is published as a normal blog.
-        {canManageTracks ? (
-          <>
-            {" "}
-            <a href="/admin/tracks" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline">
-              Create a track
-            </a>{" "}
-            (opens in a new tab), then reopen this panel to pick it.
-          </>
-        ) : null}
-      </p>
-    );
+    return <NoTracksNotice canManageTracks={canManageTracks} onRefresh={() => setReloadKey((k) => k + 1)} />;
   }
 
   const track = value ? tracks.find((t) => t.slug === value.track) : undefined;
@@ -132,7 +144,7 @@ export default function PlacementPicker({
         </Field>
       ) : null}
       {track && topic && topic.subtopics.length > 0 ? (
-        <Field label="Subtopic" htmlFor="placement-subtopic" hint="Optional — leave it directly under the topic if none fits">
+        <Field label="Subtopic" htmlFor="placement-subtopic" hint="Optional: leave it directly under the topic if none fits">
           <Select
             id="placement-subtopic"
             value={value?.subtopic && topic.subtopics.some((s) => s.id === value.subtopic) ? value.subtopic : ""}

@@ -16,6 +16,8 @@ import EditorCanvas from "@/components/editor/EditorCanvas";
 import ArticlePreview from "@/components/editor/ArticlePreview";
 import PublishDrawer from "@/components/editor/PublishDrawer";
 import StatusStrip, { type StripState } from "@/components/editor/StatusStrip";
+import type { SubmissionResult } from "@/lib/postNextSteps";
+import { slugFromTitle } from "@/lib/submitChecklist";
 import { CloudDraftsDialog, SubmissionSuccessDialog, type RemoteDraftSummary } from "@/components/editor/EditorDialogs";
 
 interface RevisionPr {
@@ -73,7 +75,8 @@ export default function AdminEditorPage() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submissionResult, setSubmissionResult] = useState<{ pullNumber: number; prUrl: string } | null>(null);
+  const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null);
+  // Optional description of the cover image; it goes with the article text when it is sent.
   const [syncing, setSyncing] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [remoteDrafts, setRemoteDrafts] = useState<RemoteDraftSummary[]>([]);
@@ -115,7 +118,7 @@ export default function AdminEditorPage() {
       }
       setPendingConfirm({
         title: `Replace the editor with ${what}?`,
-        message: "The post in the editor will be replaced, including the copy saved on this device. Sync it to GitHub first if you want to keep it.",
+        message: "The post in the editor will be replaced, including the copy saved on this device. Save it online first if you want to keep it.",
         confirmLabel: "Replace",
         run,
       });
@@ -139,6 +142,7 @@ export default function AdminEditorPage() {
       return "<p>Couldn't render this Markdown.</p>";
     }
   }, [draft.content, draft.pendingImages]);
+
   const wordCount = draft.content.trim() ? draft.content.trim().split(/\s+/).length : 0;
   const readingTime = Math.max(1, Math.ceil(wordCount / 200));
 
@@ -148,7 +152,7 @@ export default function AdminEditorPage() {
       try {
         const res = await fetch(`/api/posts/reviews?previewPullNumber=${prNumber}`);
         const { ok, data } = await readApiJson(res);
-        if (!ok || !data.article) throw new Error(data.error || `Couldn't load request #${prNumber}`);
+        if (!ok || !data.article) throw new Error(data.error || "Couldn't load that request");
         const a = data.article;
         if (a.kind === "track") {
           // Learning-track proposals are edited in the Tracks screen, not the article editor.
@@ -166,7 +170,7 @@ export default function AdminEditorPage() {
           tags: a.tags || [],
           placement: a.placement ?? null,
         };
-        editor.loadFrom(loadedFields, `request #${prNumber}`);
+        editor.loadFrom(loadedFields, "your request");
         setLoadedFp(articleFingerprint(loadedFields));
         setSyncedFp(null);
         const fromQueue = queue.mine.find((p) => p.number === prNumber);
@@ -183,7 +187,7 @@ export default function AdminEditorPage() {
         setEditing(null);
         setViewMode("write");
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : `Couldn't load request #${prNumber}`);
+        toast.error(err instanceof Error ? err.message : "Couldn't load that request");
       } finally {
         setLoadingRevision(false);
       }
@@ -209,12 +213,12 @@ export default function AdminEditorPage() {
         const list = await readApiJson(listRes);
         const preview = await readApiJson(previewRes);
         const open = list.ok && Array.isArray(list.data.prs) ? list.data.prs.find((p: { number?: number }) => p.number === stored.number) : undefined;
-        if (!list.ok) return drop(`Couldn't confirm request #${stored.number} is still open.`);
+        if (!list.ok) return drop("Couldn't confirm your request is still open.");
         if (!open || String(open.author || "").toLowerCase() !== user.login.toLowerCase()) {
-          return drop(`Request #${stored.number} is closed or no longer yours.`);
+          return drop("Your request is closed or no longer yours.");
         }
         const article = preview.ok ? preview.data.article : null;
-        if (!article || article.branch !== stored.branch) return drop(`Request #${stored.number} changed on GitHub.`);
+        if (!article || article.branch !== stored.branch) return drop("Your request changed on GitHub.");
         const target = parseArticlePath(typeof article.filePath === "string" ? article.filePath : null);
         const fromQueue = queue.mine.find((p) => p.number === stored.number);
         setRevision({
@@ -228,9 +232,9 @@ export default function AdminEditorPage() {
           // the restored text was based on this head; if the PR moved on, Submit is refused (409) instead of overwriting
           headSha: stored.headSha ?? (typeof article.headSha === "string" ? article.headSha : null),
         });
-        toast.info(`Still revising request #${stored.number}`);
+        toast.info("Still revising your request");
       } catch {
-        drop(`Couldn't confirm request #${stored.number} is still open.`);
+        drop("Couldn't confirm your request is still open.");
       }
     },
     [queue.mine, toast, user.login]
@@ -277,7 +281,7 @@ export default function AdminEditorPage() {
   }, [guardReplace, loadPublished]);
 
   const requestRevision = useCallback(
-    (prNumber: number, feedback = "") => guardReplace(`request #${prNumber}`, () => loadRevision(prNumber, feedback)),
+    (prNumber: number, feedback = "") => guardReplace("the request you are revising", () => loadRevision(prNumber, feedback)),
     [guardReplace, loadRevision]
   );
 
@@ -294,15 +298,15 @@ export default function AdminEditorPage() {
 
   const sync = useCallback(async () => {
     if (isUnassignedMember) {
-      toast.info("You need a vertical role before syncing to GitHub.");
+      toast.info("You need a vertical role before saving online.");
       return;
     }
     if (!draft.title.trim() && !draft.content.trim()) {
-      toast.info("Write a title or some text before syncing.");
+      toast.info("Write a title or some text before saving online.");
       return;
     }
     if (isSynced(syncedFp, draft)) {
-      toast.info("Already synced to GitHub");
+      toast.info("Already saved online");
       return;
     }
     // Only images the article still references (same rule as submit), and stay under the request limit.
@@ -332,12 +336,12 @@ export default function AdminEditorPage() {
         }),
       });
       const { ok, data } = await readApiJson(res);
-      if (!ok) throw new Error(data.error || "Couldn't sync to GitHub");
+      if (!ok) throw new Error(data.error || "Couldn't save the draft online");
       editor.markSynced(sentFingerprint);
       setSyncedFp(sentArticleFp);
-      toast.success(data.unchanged ? "Already synced to GitHub" : "Synced to GitHub");
+      toast.success(data.unchanged ? "Already saved online" : "Saved online");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't sync to GitHub");
+      toast.error(err instanceof Error ? err.message : "Couldn't save the draft online");
     } finally {
       setSyncing(false);
     }
@@ -392,7 +396,7 @@ export default function AdminEditorPage() {
       setRevision(null);
       setEditing(null);
       setDraftsOpen(false);
-      toast.info("Opened your synced draft");
+      toast.info("Opened your saved draft");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't open that draft");
     } finally {
@@ -459,8 +463,15 @@ export default function AdminEditorPage() {
       const { ok, data } = await readApiJson(res);
       if (!ok) throw new Error(data.error || "Couldn't submit the post");
       // The request exists from here on: clearing the editor can never turn this into an error.
-      await completeSubmission(
-        { pullNumber: data.pullNumber, prUrl: data.prUrl },
+      const sentVertical = revision?.vertical || editing?.vertical || draft.selectedVertical;
+      await completeSubmission<SubmissionResult>(
+        {
+          pullNumber: data.pullNumber,
+          prUrl: data.prUrl,
+          vertical: sentVertical,
+          slug: revision?.slug || editing?.slug || slugFromTitle(draft.title),
+          authorRole: roleInfo?.rolesByVertical?.[sentVertical] ?? roleInfo?.role,
+        },
         {
           onCreated: (r) => {
             setPublishOpen(false);
@@ -502,7 +513,7 @@ export default function AdminEditorPage() {
         title: editing.title,
         onStop: () => {
           setEditing(null);
-          toast.info("Stopped editing — Submit will create a new article instead");
+          toast.info("Stopped editing. Submit will create a new article instead.");
         },
       }
     : changeRequest
@@ -561,13 +572,14 @@ export default function AdminEditorPage() {
         syncing={syncing}
         synced={isSynced(syncedFp, draft)}
         onSync={sync}
+        notSentForReview={editor.hasContent}
         revisionPrNumber={revision?.number ?? null}
         onOpenPublish={openPublish}
         onNewPost={() =>
           editor.hasContent
             ? setPendingConfirm({
                 title: "Start a new post?",
-                message: "This clears the editor and the copy saved on this device. Anything you synced to GitHub stays there.",
+                message: "This clears the editor and the copy saved on this device. Anything you saved online stays there.",
                 confirmLabel: "Start new post",
                 run: startNewPost,
               })
@@ -576,7 +588,7 @@ export default function AdminEditorPage() {
         onOpenFromGitHub={openDrafts}
         onStopRevising={() => {
           setRevision(null);
-          toast.info("Stopped revising — Submit will send a new request");
+          toast.info("Stopped revising. Submit will send a new request.");
         }}
       />
 
@@ -599,6 +611,7 @@ export default function AdminEditorPage() {
         title={draft.title}
         content={draft.content}
         coverImage={draft.coverImage}
+        readingTime={readingTime}
         availableVerticals={selectableVerticals}
         selectedVertical={draft.selectedVertical}
         onVerticalChange={changeVertical}

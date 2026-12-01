@@ -15,6 +15,7 @@ import {
 } from "@/lib/draftStorage";
 import type { SaveState } from "@/lib/saveStatus";
 import type { Placement } from "@coding-club/content-schema/tracks";
+import { losslessWebpIfSmaller } from "@/lib/losslessPng";
 
 export interface DraftFields {
   title: string;
@@ -362,7 +363,12 @@ export function useArticleDraft(initialVertical: string, login: string | null | 
   }, []);
 
   /** Validates and keeps an image in the browser until submit. Throws an Error with a user-facing message. */
-  const addImage = useCallback(async (file: File): Promise<string> => {
+  const addImage = useCallback(async (picked: File): Promise<string> => {
+    if (!ALLOWED_IMAGE_TYPES.includes(picked.type)) {
+      throw new Error("Only JPEG, PNG, WebP and GIF images are supported.");
+    }
+    // A PNG is swapped for a smaller WebP only when every pixel is identical; anything else uploads as picked.
+    const file = await losslessWebpIfSmaller(picked);
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       throw new Error("Only JPEG, PNG, WebP and GIF images are supported.");
     }

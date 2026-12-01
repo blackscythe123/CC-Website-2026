@@ -9,6 +9,7 @@ import { fingerprint } from "@/lib/hooks/useStudioState";
 import { imageProblem, sentence } from "./sectionsState";
 import { useReportDirty } from "./useReportDirty";
 import ImagePreview from "./ImagePreview";
+import { losslessWebpIfSmaller } from "@/lib/losslessPng";
 import { buildFrontmatter, formFromItem, removePersonPortrait, slugify, TYPE_FORMS, type FieldDef, type FormState } from "./sectionForms";
 
 export interface ItemSubmit {
@@ -111,8 +112,10 @@ export default function ItemEditor({
     const problem = imageProblem(file.name, file.size);
     if (problem) return setImageError(problem);
     try {
-      const base64 = await readBase64(file);
-      setPending((p) => ({ ...p, [field.key]: { filename: file.name, base64 } }));
+      // A PNG is swapped for a smaller WebP only when every pixel is identical; anything else uploads as picked.
+      const upload = await losslessWebpIfSmaller(file);
+      const base64 = await readBase64(upload);
+      setPending((p) => ({ ...p, [field.key]: { filename: upload.name, base64 } }));
       setValue(field.key, "");
     } catch (err) {
       setImageError("Couldn't read that picture. Try another one.");

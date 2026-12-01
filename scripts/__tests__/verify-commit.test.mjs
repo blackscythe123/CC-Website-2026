@@ -270,3 +270,18 @@ Published-by: @h1 <h1@users.noreply.github.com> (vertical_head)`);
 
 Co-authored-by: Claude <noreply@anthropic.com>`);
 });
+
+test("an_office_bearer_can_publish_a_club_section_with_the_cms_trailer", () => {
+  const A = "Authored-by: @octo-cat <octo-cat@users.noreply.github.com>";
+  ok(`feat(club): update events (2 changes) (#71)
+
+${A}
+Published-by: @bearer <bearer@users.noreply.github.com> (office_bearer)`);
+  bad(`feat(club): update events (#71)
+
+${A}
+Published-by: @bearer <bearer@users.noreply.github.com> (office-bearer)`);
+  bad(`feat(club): update events (#71)
+
+Published-by: @bearer <bearer@users.noreply.github.com> (office_bearer)`);
+});

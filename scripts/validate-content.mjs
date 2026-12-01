@@ -7,6 +7,7 @@ import { parseCommentsConfig } from "../packages/content-schema/src/comments.mjs
 import { validateRolesJson } from "../packages/content-schema/src/roles.mjs";
 import {
   SECTION_TYPES,
+  CLUB_CONFIG_PATH,
   parseSectionPath,
   validateItem,
   validateJsonSection,
@@ -180,7 +181,8 @@ const HTML_IMG_SRC = /<img\b[^>]*\bsrc\s*=\s*["']?\s*([^"'\s>]+)/gi;
 
 // Section item folders (events, projects, hall-of-fame, resources, people): validated by the shared section
 // schema, not as posts. The old top-level content/events/ folder is no longer read by anything.
-const SECTION_ITEM_DIR = /^content\/(verticals\/[^/]+\/(events|projects|hall-of-fame|resources|hackathon-calendar|senior-tapes|find-people)|club\/(events|people))\//;
+const itemDirsFor = (scope) => Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && d.scopes.includes(scope)).map((d) => d.dir);
+const SECTION_ITEM_DIR = new RegExp(`^content/(verticals/[^/]+/(${itemDirsFor("vertical").join("|")})|club/(${itemDirsFor("club").join("|")}))/`);
 const LEGACY_EVENTS_PATH = /^content\/events\//;
 const SYNDICATION_PATH = /^content\/syndication\//;
 const POSTS_DIR_PATH = /^content\/(verticals\/[^/]+\/|club\/)?posts\//;
@@ -271,7 +273,7 @@ for (const filePath of allPostFiles) {
     errors.push({
       file: relativePath,
       issue:
-        "Markdown is not allowed here: nothing reads it. Use content/(club|verticals/<vertical>)/posts/, content/verticals/<vertical>/(events|projects|hall-of-fame|resources|hackathon-calendar|senior-tapes|find-people)/, content/club/(events|people/<team>)/ or content/syndication/.",
+        `Markdown is not allowed here: nothing reads it. Use content/(club|verticals/<vertical>)/posts/, content/verticals/<vertical>/(${itemDirsFor("vertical").join("|")})/, content/club/(${itemDirsFor("club").join("|")})/ or content/syndication/.`,
     });
     continue;
   }
@@ -473,13 +475,14 @@ const sectionFile = (rel, type, abs) => {
     return;
   }
   const result =
-    type === "sections" ? validateSectionsConfig(json) : validateJsonSection(type, json, { bytes: Buffer.byteLength(raw) });
+    type === "sections" ? validateSectionsConfig(json) : type === "club-sections" ? validateSectionsConfig(json, "club") : validateJsonSection(type, json, { bytes: Buffer.byteLength(raw) });
   for (const issue of result.errors) {
     hasErrors = true;
     errors.push({ file: rel, issue });
   }
 };
 const itemDirs = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && !d.teamDirs).map((d) => d.dir);
+const SECTION_ITEM_TEAM_DIRS = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && d.teamDirs).map((d) => d.dir);
 for (const vertical of TECH_VERTICALS) {
   const base = path.join(VERTICALS_DIR, vertical);
   for(const issue of validateHallOfFameCollection(hallCollections.get(vertical) || []).errors) {
@@ -501,8 +504,33 @@ for (const vertical of TECH_VERTICALS) {
     }
   }
 }
-if (fs.existsSync(path.join(CONTENT_DIR, "club", "roadmap.json"))) {
-  sectionFile("content/club/roadmap.json", "roadmap", path.join(CONTENT_DIR, "club", "roadmap.json"));
+// The Club's own sections (main site): content/club/sections.json (club types, no blogs), its JSON sections and
+// item folders. Folder and file lists come from the section registry.
+{
+  const clubBase = path.join(CONTENT_DIR, "club");
+  if (fs.existsSync(path.join(clubBase, "sections.json"))) sectionFile(CLUB_CONFIG_PATH, "club-sections", path.join(clubBase, "sections.json"));
+  for (const def of Object.entries(SECTION_TYPES).filter(([, d]) => d.kind === "json" && d.scopes.includes("club"))) {
+    const [type, { file }] = def;
+    if (fs.existsSync(path.join(clubBase, file))) sectionFile(`content/club/${file}`, type, path.join(clubBase, file));
+  }
+  for (const issue of validateHallOfFameCollection(hallCollections.get("club") || []).errors) {
+    hasErrors = true;
+    errors.push({ file: "content/club/hall-of-fame/", issue });
+  }
+  const strayIn = (rel) => {
+    const d = path.join(clubBase, rel);
+    if (!fs.existsSync(d)) return;
+    for (const f of fs.readdirSync(d)) {
+      if (!f.endsWith(".md")) {
+        hasErrors = true;
+        errors.push({ file: `content/club/${rel}/${f}`, issue: `Only <slug>.md files are allowed in a ${rel}/ folder.` });
+      }
+    }
+  };
+  for (const dir of itemDirsFor("club")) {
+    if (!SECTION_ITEM_TEAM_DIRS.includes(dir)) strayIn(dir);
+    else if (fs.existsSync(path.join(clubBase, dir))) for (const team of fs.readdirSync(path.join(clubBase, dir))) strayIn(`${dir}/${team}`);
+  }
 }
 
 // 2c. Blog placements (frontmatter `placement: { track, topic, subtopic? }`).

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useStudio } from "@/components/shell/StudioContext";
 import { useToast } from "@/components/toast/ToastProvider";
-import { ALL_VERTICALS, CLUB_VERTICAL } from "@/lib/verticals";
+import { ALL_VERTICALS, CLUB_VERTICAL, verticalLabel } from "@/lib/verticals";
+import { friendlyDate } from "@/lib/friendly";
 import { Badge, Button, ConfirmDialog, EmptyState, Input, Select, Skeleton } from "@/components/ui";
 import { NoArticles } from "@/components/illustrations";
 import { readApiJson } from "@/lib/hooks/apiClient";
@@ -321,8 +322,8 @@ export default function ArticlesPage() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{p.title}</p>
                 <p className="text-[13px] text-muted">
-                  {p.vertical} · /{p.slug}
-                  {p.removedAt ? ` · unpublished ${new Date(p.removedAt).toLocaleDateString()}` : ""}
+                  {verticalLabel(p.vertical)}
+                  {p.removedAt ? ` · taken off the website ${friendlyDate(p.removedAt.slice(0, 10))}` : ""}
                 </p>
               </div>
               {pending.restore.has(restoreKey(p.vertical, p.title)) ? (

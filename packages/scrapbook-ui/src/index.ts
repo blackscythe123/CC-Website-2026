@@ -6,4 +6,4 @@ export type {PortalSectionsData} from './sections-view';
 export type {VerticalSlug} from './vertical-content';
 export {postsToBlogs} from './blog';
 export type {Blog,BlogPost} from './blog';
-export {mainPortalUrl,mainPortalVerticalsUrl} from './portals';
+export {mainPortalUrl,mainPortalVerticalsUrl,postUrl,portalUrl,portalTagHref} from './portals';

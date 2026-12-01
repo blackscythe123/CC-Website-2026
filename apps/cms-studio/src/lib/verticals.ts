@@ -35,7 +35,7 @@ export const CLUB_VERTICAL: VerticalOption = {
   icon: "megaphone",
 };
 
-/** Public site that serves /blog/[vertical]/[slug]. */
+/** The main site: serves club posts at /blog/club/[slug] (a vertical's posts live on that vertical's own portal). */
 export const MAIN_PORTAL_URL = (
   // Fallback is the main portal's domain (kept in sync with content/club/portals.json), never a hand-typed URL.
   process.env.NEXT_PUBLIC_MAIN_PORTAL_URL || `https://${CLUB_VERTICAL.domain}`
@@ -50,6 +50,11 @@ export function verticalLabel(slug: string): string {
   return getVertical(slug)?.name || slug;
 }
 
+/**
+ * Where a published post is read (owner rule 2026-12-01): a vertical's post lives on that vertical's portal at
+ * https://<portal domain>/posts/<slug>; a club post lives on the main site at <main>/blog/club/<slug>.
+ */
 export function publicPostUrl(vertical: string, slug: string): string {
-  return `${MAIN_PORTAL_URL}/blog/${vertical}/${slug}`;
+  const v = vertical === CLUB_VERTICAL.slug ? undefined : getVertical(vertical);
+  return v ? `https://${v.domain}/posts/${slug}` : `${MAIN_PORTAL_URL}/blog/club/${slug}`;
 }

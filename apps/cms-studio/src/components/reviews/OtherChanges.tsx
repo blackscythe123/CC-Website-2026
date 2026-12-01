@@ -5,8 +5,9 @@ import { ExternalLink } from "lucide-react";
 import RequestsList, { type SectionRequest } from "@/components/sections/RequestsList";
 import { readApiJson } from "@/lib/hooks/apiClient";
 import type { CodeChange } from "@/lib/hooks/useReviewQueue";
-import { Avatar, buttonClasses } from "@/components/ui";
+import { PersonName, buttonClasses } from "@/components/ui";
 import { timeAgo } from "./ReviewCard";
+import { friendlyRequestTitle } from "@/lib/friendly";
 
 /**
  * The Reviews page's other two lists:
@@ -55,14 +56,13 @@ export function CodeChanges({ items }: { items: CodeChange[] }) {
       <h2 id="code-changes" className="text-[13px] font-bold uppercase tracking-wide text-muted">
         Code changes
       </h2>
-      <p className="text-[13px] text-muted">Changes to the website code. They are reviewed and merged on GitHub, not here.</p>
+      <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted">Changes to the website code, reviewed and merged on GitHub by the maintainer. Nothing to do here unless you work on the code.</p>
       {items.map((c) => (
         <article key={c.number} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-bg p-4 shadow-card">
-          <Avatar src={c.authorAvatar} login={c.author} size={28} />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold">{c.title}</p>
+            <p className="truncate font-semibold" title={c.title}>{friendlyRequestTitle(c.title)}</p>
             <p className="text-[13px] text-muted">
-              #{c.number} · @{c.author} · {timeAgo(c.createdAt)}
+              <PersonName login={c.author} avatarUrl={c.authorAvatar} size={18} /> · {timeAgo(c.createdAt)}
             </p>
           </div>
           <a href={c.htmlUrl} target="_blank" rel="noopener noreferrer" className={buttonClasses({ size: "sm", variant: "secondary" })}>

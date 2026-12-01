@@ -8,10 +8,13 @@ import { approvalTarget } from "@/lib/governance";
 import { authorRoleIn, reviewProgress } from "@/lib/reviewProgress";
 import { isStaleReviewResponse, readApiJson } from "@/lib/hooks/apiClient";
 import { shouldOpenFromAddress, useQueryState } from "@/lib/hooks/useStudioState";
-import { REVIEW_TABS, afterApproval, afterChangesRequested, afterWithdraw, effectiveTab, type ReviewTab } from "@/components/reviews/reviewState";
+import { REVIEW_TABS, afterApproval, afterChangesRequested, afterWithdraw, approveBlockedReason, effectiveTab, markPreviewSeen, type ReviewTab } from "@/components/reviews/reviewState";
+import { approveOutcome, approvedToast, bulkApproveConfirm } from "@/components/reviews/approveOutcome";
+import { changeKind } from "@/components/reviews/changeKind";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
 import { Button, ConfirmDialog, EmptyState, Select, Skeleton, TabPanel, Tabs } from "@/components/ui";
 import { verticalLabel } from "@/lib/verticals";
+import { friendlyRequestTitle } from "@/lib/friendly";
 import { AllCaughtUp, NoDrafts } from "@/components/illustrations";
 import ReviewCard from "@/components/reviews/ReviewCard";
 import ReviewPreviewDrawer, { type PreviewArticle } from "@/components/reviews/ReviewPreviewDrawer";
@@ -29,7 +32,7 @@ import {
 } from "@/components/reviews/reviewFilters";
 import { bulkEligible, runBulkReview, summarizeBulk, type BulkAction, type BulkResponse, type BulkResult } from "@/components/reviews/reviewBulk";
 
-const STALE_MESSAGE = "This article changed since you opened it — reopen the preview to review the latest version";
+const STALE_MESSAGE = "This article changed since you opened it. Reopen the preview to review the latest version.";
 
 export default function ReviewsPage() {
   const { user, roleInfo, queue } = useStudio();
@@ -69,6 +72,10 @@ export default function ReviewsPage() {
   const [approving, setApproving] = useState<number | null>(null);
   const [previewing, setPreviewing] = useState<number | null>(null);
   const [preview, setPreview] = useState<PreviewArticle | null>(null);
+  // Previews opened in this session (request + exact version) and what each one turned out to be.
+  const [seenPreviews, setSeenPreviews] = useState<Set<string>>(new Set());
+  const [previewInfo, setPreviewInfo] = useState<Record<number, PreviewArticle>>({});
+  const [bulkApproveOpen, setBulkApproveOpen] = useState(false);
   const [changesFor, setChangesFor] = useState<ReviewPr | null>(null);
   const [sendingChanges, setSendingChanges] = useState(false);
   const [withdrawing, setWithdrawing] = useState<ReviewPr | null>(null);
@@ -115,6 +122,32 @@ export default function ReviewsPage() {
     return reviewProgress(authorRole, pr.approvers, roles ? roles.deputies[pr.vertical] || [] : null);
   };
 
+  const authorRoleOf = (pr: ReviewPr) =>
+    pr.author.toLowerCase() === login ? roleInfo?.rolesByVertical?.[pr.vertical] ?? roleInfo?.role ?? null : authorRoleIn(roles, pr.author, pr.vertical);
+
+  /** What Approve will do for this request, from the same rules the server applies. */
+  const outcomeFor = (pr: ReviewPr) => {
+    const info = previewInfo[pr.number];
+    const viewerRole = roleInfo?.role === "superadmin" ? "superadmin" : roleInfo?.rolesByVertical?.[pr.vertical] ?? null;
+    return approveOutcome({
+      viewerRole,
+      authorRole: authorRoleOf(pr),
+      liveAuthorRole: info?.baseAuthorUsername ? authorRoleIn(roles, info.baseAuthorUsername, pr.vertical) : null,
+      approvers: pr.approvers,
+      deputies: roles ? roles.deputies[pr.vertical] || [] : [],
+      viewer: login,
+      author: pr.author,
+      isMine: pr.author.toLowerCase() === login,
+    });
+  };
+
+  /** What kind of change this is: exact once the preview loaded, a hint from the draft name before. */
+  const changeFor = (pr: ReviewPr) => {
+    const info = previewInfo[pr.number];
+    if (info) return changeKind({ kind: info.kind, isEdit: info.isEdit, deleting: info.deleting, slug: info.slug, vertical: pr.vertical });
+    return changeKind({ vertical: pr.vertical, branch: pr.branch });
+  };
+
   /** The head commit the reviewer saw: the open preview's if it is for this PR, else the list item's. */
   const seenHeadSha = (pr: ReviewPr) => (preview && preview.pullNumber === pr.number && preview.headSha ? preview.headSha : pr.headSha);
 
@@ -133,6 +166,7 @@ export default function ReviewsPage() {
       toast.error(STALE_MESSAGE);
       return;
     }
+    const outcome = outcomeFor(pr);
     setApproving(pr.number);
     try {
       const res = await fetch("/api/posts/reviews", {
@@ -143,7 +177,7 @@ export default function ReviewsPage() {
       const { ok, status, data } = await readApiJson(res);
       if (isStaleReviewResponse(status, data)) return await handleStale();
       if (!ok) throw new Error(data.error || "Couldn't approve this post");
-      toast.success(data.message || `Approval recorded for request #${pr.number}`);
+      toast.success(approvedToast({ merged: data.merged === true, title: previewInfo[pr.number]?.title || friendlyRequestTitle(pr.title), outcome }));
       setPreview(null);
       setPrParam("");
       queue.patch((prs) => afterApproval(prs, pr.number, user.login, data.merged === true));
@@ -163,6 +197,8 @@ export default function ReviewsPage() {
       const { ok, data } = await readApiJson(res);
       if (!ok || !data.article) throw new Error(data.error || "Couldn't load the article");
       setPreview(data.article);
+      if (data.article.headSha) setSeenPreviews((cur) => markPreviewSeen(cur, pr.number, data.article.headSha));
+      setPreviewInfo((cur) => ({ ...cur, [pr.number]: data.article }));
       setPrParam(String(pr.number));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't load the article");
@@ -363,7 +399,7 @@ export default function ReviewsPage() {
                   <Button size="sm" disabled={!selectedPrs.length || bulkBusy !== null} onClick={() => setBulkChangesOpen(true)}>
                     Request changes on selected
                   </Button>
-                  <Button size="sm" variant="primary" loading={bulkBusy === "approve"} disabled={!selectedPrs.length || bulkBusy !== null} onClick={() => sendBulk("approve")}>
+                  <Button size="sm" variant="primary" loading={bulkBusy === "approve"} disabled={!selectedPrs.length || bulkBusy !== null} onClick={() => setBulkApproveOpen(true)}>
                     Approve selected
                   </Button>
                 </div>
@@ -418,6 +454,9 @@ export default function ReviewsPage() {
                   onPreview={() => openPreview(pr)}
                   onApprove={() => approve(pr)}
                   onRequestChanges={() => setChangesFor(pr)}
+                  outcome={outcomeFor(pr)}
+                  blockedReason={approveBlockedReason(seenPreviews, pr.number, pr.headSha)}
+                  change={changeFor(pr)}
                   onWithdraw={canWithdraw(pr) ? () => setWithdrawing(pr) : undefined}
                   selection={bulkable.some((b) => b.number === pr.number) ? { checked: selected.has(pr.number), onChange: (on) => toggle(pr.number, on) } : undefined}
                 />
@@ -446,6 +485,33 @@ export default function ReviewsPage() {
         onWithdraw={previewPr && canWithdraw(previewPr) ? () => setWithdrawing(previewPr) : undefined}
         onApprove={() => previewPr && approve(previewPr)}
         onRequestChanges={() => previewPr && setChangesFor(previewPr)}
+        outcome={previewPr ? outcomeFor(previewPr) : undefined}
+        change={previewPr ? changeFor(previewPr) : null}
+        onLoadLatest={
+          previewPr
+            ? async () => {
+                await queue.refresh();
+                await openPreview(previewPr);
+              }
+            : undefined
+        }
+      />
+      <ConfirmDialog
+        open={bulkApproveOpen}
+        title="Approve the selected requests?"
+        confirmLabel="Approve selected"
+        loading={bulkBusy === "approve"}
+        onCancel={() => setBulkApproveOpen(false)}
+        onConfirm={async () => {
+          await sendBulk("approve");
+          setBulkApproveOpen(false);
+        }}
+        message={
+          <div className="space-y-2">
+            <p>{bulkApproveConfirm(selectedPrs.map(outcomeFor))}</p>
+            <p>These are approved at the version shown in the list. Open a request first if you want to read it.</p>
+          </div>
+        }
       />
       <RequestChangesDialog
         pr={changesFor}

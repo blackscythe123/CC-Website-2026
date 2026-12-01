@@ -3,16 +3,17 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reconcileRequests, type PendingRequestChanges } from "@/components/sections/reconcile";
-import { LayoutGrid, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, LayoutGrid, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { CLUB_TEAMS, PEOPLE_TEAMS, SECTION_TYPES, type SectionType } from "@coding-club/content-schema/sections";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
 import { useUnsavedGuard, withQueryParam } from "@/lib/hooks/useStudioState";
-import { Badge, Button, Card, ConfirmDialog, EmptyState, Select, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, IconButton, Select, Skeleton } from "@/components/ui";
 import { NoArticles } from "@/components/illustrations";
 import ItemEditor, { type ItemSubmit } from "@/components/sections/ItemEditor";
 import LeaderboardEditor from "@/components/sections/LeaderboardEditor";
 import RoadmapEditor from "@/components/sections/RoadmapEditor";
+import { isOrdered, nextOrder, planMove, sortForPortal, stageOrders, type OrderEntry } from "@/components/sections/reorder";
 import PendingChanges from "@/components/sections/PendingChanges";
 import { itemFingerprint } from "@/lib/itemFingerprint";
 import {
@@ -344,6 +345,44 @@ export default function SectionsPage() {
   };
   const stale = staleChanges(tray, livePublished);
 
+  /** The items as they will be once the tray is saved (removed ones left out), for ordering. */
+  const currentEntries = (): OrderEntry[] => {
+    const mine = tray.filter((c) => (c.team ?? "") === (itemTeam ?? ""));
+    const pubs = (Array.isArray(content) ? (content as Item[]) : [])
+      .filter((i) => !mine.some((c) => c.slug === i.slug && c.op === "remove"))
+      .map((i) => ({ slug: i.slug, fm: mine.find((c) => c.slug === i.slug && c.op === "edit")?.frontmatter ?? i.frontmatter }));
+    const adds = mine.filter((c) => c.op === "add").map((c) => ({ slug: c.slug, fm: c.frontmatter ?? {} }));
+    return [...pubs, ...adds];
+  };
+
+  /** Move one item a step up or down: stages new order values for the items whose place changed (one request). */
+  const moveItem = (slug: string, dir: -1 | 1) => {
+    if (!type) return;
+    const entries = currentEntries();
+    const plan = planMove(type, entries, slug, dir);
+    if (!plan) return;
+    const published = Array.isArray(content) ? (content as Item[]) : [];
+    const next = stageOrders(
+      tray,
+      Object.entries(plan).map(([s, order]) => {
+        const pub = published.find((i) => i.slug === s);
+        return {
+          slug: s,
+          ...(itemTeam ? { team: itemTeam } : {}),
+          title: itemTitle(type, entries.find((x) => x.slug === s)?.fm ?? {}, s),
+          order,
+          ...(pub ? { published: { frontmatter: pub.frontmatter, body: pub.body, fingerprint: itemFingerprint(pub.frontmatter, pub.body) } } : {}),
+        };
+      })
+    );
+    const problem = trayProblem(next);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setTray(() => next);
+  };
+
   /** Item forms stage into the tray instead of saving a request each time. */
   const submitItem = (s: ItemSubmit) => {
     if (!type || editor?.kind !== "item") return;
@@ -352,11 +391,12 @@ export default function SectionsPage() {
       toast.error(onMain ? `An item called "${s.slug}" already exists. Pick another short name.` : `"${s.slug}" is already in your pending changes. Pick another short name.`);
       return;
     }
+    const frontmatter = editor.mode === "create" && isOrdered(type) && s.frontmatter.order === undefined ? { ...s.frontmatter, order: nextOrder(currentEntries()) } : s.frontmatter;
     const staged: Omit<StagedChange, "op"> = {
       slug: s.slug,
       ...(itemTeam ? { team: itemTeam } : {}),
       title: itemTitle(type, s.frontmatter, s.slug),
-      frontmatter: s.frontmatter,
+      frontmatter,
       body: s.body,
       ...(s.images.length ? { images: s.images } : {}),
     };
@@ -467,6 +507,14 @@ export default function SectionsPage() {
         (c) => ({ title: itemTitle(type, c.frontmatter ?? {}, c.slug), subtitle: itemSubtitle(type, c.frontmatter ?? {}) })
       )
     : [];
+  const ordered = !!type && isOrdered(type);
+  const shown = (() => {
+    if (!type || !ordered) return rows;
+    const fms = new Map(currentEntries().map((x) => [x.slug, x.fm]));
+    const keyed = rows.map((r) => ({ slug: r.row.slug, fm: fms.get(r.row.slug) ?? r.item?.frontmatter ?? {}, r }));
+    return sortForPortal(type, keyed).map((x) => x.r);
+  })();
+  const movable = shown.filter((r) => r.row.badge !== "removed");
   const form = type ? TYPE_FORMS[type] : undefined;
 
   return (
@@ -649,14 +697,21 @@ export default function SectionsPage() {
                 {rows.length === 0 ? (
                   <EmptyState illustration={NoArticles} title={`No ${typeLabel(type).toLowerCase()} yet`} body="Add the first one with the button above." />
                 ) : (
-                  rows.map(({ item, row }) => {
+                  shown.map(({ item, row }) => {
                     const staged = stagedFor(tray, itemTeam, row.slug);
                     return (
                       <Card key={`${row.badge ?? "live"}-${row.slug}`} className={`flex flex-wrap items-center gap-3 ${row.badge === "removed" ? "opacity-70" : ""}`}>
                         <div className="min-w-0 flex-1">
                           <p className={`truncate font-semibold ${row.badge === "removed" ? "line-through" : ""}`}>{row.title}</p>
-                          <p className="truncate text-[13px] text-muted">{row.subtitle || row.slug}</p>
+                          {row.subtitle ? <p className="truncate text-[13px] text-muted">{row.subtitle}</p> : null}
+                          {row.badge === "removed" ? <p className="text-[13px] text-muted">Still on the website until this change is saved and published.</p> : null}
                         </div>
+                        {ordered && row.badge !== "removed" ? (
+                          <div className="flex items-center gap-1">
+                            <IconButton size="sm" icon={ArrowUp} label="Move up" disabled={locked || movable[0]?.row.slug === row.slug} onClick={() => moveItem(row.slug, -1)} />
+                            <IconButton size="sm" icon={ArrowDown} label="Move down" disabled={locked || movable[movable.length - 1]?.row.slug === row.slug} onClick={() => moveItem(row.slug, 1)} />
+                          </div>
+                        ) : null}
                         {row.badge === "new" ? <Badge tone="success">New</Badge> : null}
                         {row.badge === "edited" ? <Badge tone="accent">Edited</Badge> : null}
                         {row.badge === "removed" ? <Badge tone="danger">Will be removed</Badge> : null}

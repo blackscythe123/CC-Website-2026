@@ -4,7 +4,7 @@ import { ArrowRightLeft, Crown, X } from "lucide-react";
 import type { ClubRoles, UserRoleInfo, UserRoleType } from "@/lib/roles";
 import { ALL_VERTICALS } from "@/lib/verticals";
 import { canRemoveRole } from "@/lib/governance";
-import { Avatar, Card, VerticalIcon } from "@/components/ui";
+import { Card, PersonName, VerticalIcon } from "@/components/ui";
 import { ROLE_LABEL, actorRoleIn } from "./shared";
 
 export interface RemoveTarget {
@@ -16,8 +16,7 @@ export interface RemoveTarget {
 function PersonChip({ login, removable, onRemove, onMove, roleLabel }: { login: string; removable: boolean; onRemove: () => void; onMove?: () => void; roleLabel: string }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-bg py-0.5 pl-0.5 pr-1 text-[13px]">
-      <Avatar login={login} size={22} />
-      <span className="truncate pr-1">@{login}</span>
+      <PersonName login={login} size={22} className="pr-1" />
       {removable && onMove ? (
         <button
           type="button"

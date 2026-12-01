@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Users } from "lucide-react";
 import type { ClubRoles, UserRoleInfo } from "@/lib/roles";
 import { verticalLabel } from "@/lib/verticals";
 import { Badge, Button, Card, ConfirmDialog, Field, Textarea } from "@/components/ui";
 import type { BadgeTone } from "@/components/ui/Badge";
 import { readApiJson } from "@/lib/hooks/apiClient";
-import { actorFromRoles, parseBulkRoles, previewRows, type RowPreview, type RowStatus } from "./bulkParse";
+import { DESIGNATION_TITLES, actorFromRoles, parseBulkRoles, previewRows, type RowPreview, type RowStatus } from "./bulkParse";
 import { ROLE_LABEL } from "./shared";
 
 const TONE: Record<RowStatus, BadgeTone> = {
@@ -36,6 +37,9 @@ const LABEL: Record<RowStatus, string> = {
   superadmin: "Superadmin",
   not_allowed: "Not allowed",
 };
+
+/** Where the club People page entries are published (Sections, Club, People). */
+const PEOPLE_SECTION_HREF = "/admin/sections?scope=club&type=people";
 
 const INVITE_WORDS = { invited: "Invite sent", already_collaborator: "Already on the repository", failed: "Invite failed", not_needed: "Owner" } as const;
 const ROLE_RESULT = { applied: "Role added", noop: "Nothing to change", skipped: "Skipped", none: "No Studio role" } as const;
@@ -161,7 +165,7 @@ export default function BulkAddPanel({
           <p className="mt-1 text-sm text-muted">
             {outcome.peopleRequest ? (
               <>
-                The People page entries are in request #{outcome.peopleRequest.pullNumber}. Open <strong>Sections</strong>, then Club, then People, and publish it to put them on the site.
+                The People page entries are in request #{outcome.peopleRequest.pullNumber}. Publish it to put them on the site.
               </>
             ) : outcome.peopleError ? (
               <>The People page entries could not be requested: {outcome.peopleError}</>
@@ -169,6 +173,11 @@ export default function BulkAddPanel({
               "No People page entries were requested."
             )}
           </p>
+          {outcome.peopleRequest ? (
+            <Link href={PEOPLE_SECTION_HREF} className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90">
+              Open the People section to publish
+            </Link>
+          ) : null}
         </Card>
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-left text-sm">
@@ -214,6 +223,17 @@ export default function BulkAddPanel({
   return (
     <div className="space-y-4">
       <Card className="space-y-3">
+        <div className="rounded-lg border border-border bg-surface p-3 text-[13px]">
+          <p className="mb-1.5 font-semibold">How titles become roles</p>
+          <ul className="space-y-1">
+            {(Object.keys(DESIGNATION_TITLES) as (keyof typeof DESIGNATION_TITLES)[]).map((role) => (
+              <li key={role}>
+                <span className="text-muted">{DESIGNATION_TITLES[role].join(", ")}</span> gives <span className="font-semibold">{ROLE_LABEL[role]}</span>
+              </li>
+            ))}
+            <li className="text-muted">Any other title (President, Vice President) only adds a People page entry.</li>
+          </ul>
+        </div>
         <Field
           label="Paste your list"
           htmlFor="bulk-text"

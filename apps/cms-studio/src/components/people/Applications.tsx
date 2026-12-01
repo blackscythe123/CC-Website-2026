@@ -5,9 +5,9 @@ import { Clock, Send } from "lucide-react";
 import type { RoleRequest, UserRoleInfo, UserRoleType } from "@/lib/roles";
 import { ALL_VERTICALS, verticalLabel } from "@/lib/verticals";
 import { assignableRoles } from "@/lib/governance";
-import { Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Select, Textarea, VerticalIcon } from "@/components/ui";
+import { Badge, Button, Card, Dialog, EmptyState, Field, PersonName, Select, Textarea, VerticalIcon } from "@/components/ui";
 import { NoApplications } from "@/components/illustrations";
-import { ROLE_LABEL, actorRoleIn, visibleApplications } from "./shared";
+import { ROLE_LABEL, actorRoleIn, roleOptionText, visibleApplications } from "./shared";
 
 /** The Apply form starts with no vertical chosen: nobody applies to AI / ML by accident. */
 export const APPLY_DEFAULT_VERTICAL = "";
@@ -142,11 +142,9 @@ export function ApplicationsList({
                 }
               />
             ) : null}
-            <Avatar src={req.avatarUrl} login={req.username} size={36} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-semibold">@{req.username}</span>
-                {req.displayName ? <span className="text-sm text-muted">{req.displayName}</span> : null}
+                <PersonName login={req.username} name={req.displayName} avatarUrl={req.avatarUrl} size={36} />
                 <Badge tone={STATUS_TONE[req.status]}>{req.status === "pending" ? "Pending" : req.status === "approved" ? "Approved" : "Rejected"}</Badge>
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
@@ -160,7 +158,7 @@ export function ApplicationsList({
                 </span>
               </p>
               {req.note ? <p className="mt-2 rounded-lg bg-surface px-3 py-2 text-sm">&ldquo;{req.note}&rdquo;</p> : null}
-              {req.reviewedBy ? <p className="mt-1.5 text-xs text-muted">Reviewed by @{req.reviewedBy}</p> : null}
+              {req.reviewedBy ? <p className="mt-1.5 flex items-center gap-1 text-xs text-muted">Reviewed by <PersonName login={req.reviewedBy} hideAvatar /></p> : null}
             </div>
             {req.status === "pending" && !canEvaluate ? (
               <span className="text-xs text-muted sm:max-w-[16rem] sm:text-right">
@@ -260,9 +258,11 @@ export function ApplyDialog({
         </Field>
         <Field label="Role" htmlFor="apply-role">
           <Select id="apply-role" value={role} onChange={(e) => setRole(e.target.value as RequestRole)}>
-            <option value="member">Member — write articles</option>
-            <option value="deputy">Deputy — also review articles</option>
-            <option value="vertical_head">Vertical head — lead the vertical</option>
+            {(["member", "deputy", "vertical_head"] as const).map((r) => (
+              <option key={r} value={r}>
+                {roleOptionText(r)}
+              </option>
+            ))}
           </Select>
         </Field>
         <Field label="Note" htmlFor="apply-note" hint="Optional — background, interests or a portfolio link">

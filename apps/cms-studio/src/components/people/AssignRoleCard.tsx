@@ -5,21 +5,17 @@ import { CircleCheck, ExternalLink, Info, TriangleAlert, UserCheck } from "lucid
 import type { ClubRoles, UserRoleInfo, UserRoleType } from "@/lib/roles";
 import { ALL_VERTICALS } from "@/lib/verticals";
 import { assignableRoles } from "@/lib/governance";
-import { Avatar, Button, Card, ConfirmDialog, Field, Input, Select, Spinner } from "@/components/ui";
-import { ROLE_LABEL, actorRoleIn, alreadyHasRole, currentAssignment } from "./shared";
+import { Avatar, Badge, Button, Card, ConfirmDialog, Field, Input, PersonName, Select, Spinner } from "@/components/ui";
+import { ROLE_ABOUT, ROLE_LABEL, actorRoleIn, alreadyHasRole, chipTag, currentAssignment, filterCandidates, roleOptionText } from "./shared";
+import { useGithubAccount } from "@/lib/hooks/useGithubAccount";
+import { seedPeople } from "@/lib/hooks/usePeople";
+import { NO_ACCOUNT_MESSAGE } from "@/lib/accountCheck";
 
 export interface CandidateUser {
   login: string;
   name?: string;
   avatar_url?: string;
   status?: string;
-}
-
-interface VerifiedUser {
-  login: string;
-  name: string;
-  avatar_url: string;
-  bio?: string;
 }
 
 export default function AssignRoleCard({
@@ -52,32 +48,13 @@ export default function AssignRoleCard({
     if (!roleOptions.includes(role)) setRole(roleOptions[0] || "member");
   }, [roleOptions, role]);
 
-  // Debounced GitHub lookup (400 ms), as before.
-  const [query, setQuery] = useState("");
-  const [checking, setChecking] = useState(false);
-  const [verified, setVerified] = useState<VerifiedUser | null>(null);
-  useEffect(() => {
-    const t = setTimeout(() => setQuery(username.trim().replace(/^@/, "")), 400);
-    return () => clearTimeout(t);
-  }, [username]);
-  useEffect(() => {
-    if (query.length < 2) {
-      setVerified(null);
-      setChecking(false);
-      return;
-    }
-    let cancelled = false;
-    setChecking(true);
-    fetch(`/api/roles/check-user?username=${encodeURIComponent(query)}`)
-      .then((r) => r.json())
-      .then((d) => !cancelled && setVerified(d.exists && d.user ? d.user : null))
-      .catch(() => !cancelled && setVerified(null))
-      .finally(() => !cancelled && setChecking(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [query]);
+  // Debounced GitHub lookup, shared with the Add fields in Sections.
+  const { check, login: query } = useGithubAccount(username);
+  const checking = check.state === "checking";
+  const verified = check.state === "found" ? check.user : null;
+  useEffect(() => seedPeople(candidates), [candidates]);
 
+  const shownCandidates = filterCandidates(candidates, username);
   const existing = query ? currentAssignment(roles, query) : null;
   const currentHead = role === "vertical_head" ? roles?.vertical_heads?.[vertical]?.[0] : undefined;
 
@@ -95,10 +72,7 @@ export default function AssignRoleCard({
   const save = async () => {
     setConfirming(false);
     const done = await onAssign({ username: target, role, vertical: role === "superadmin" ? undefined : vertical });
-    if (done) {
-      setUsername("");
-      setVerified(null);
-    }
+    if (done) setUsername("");
   };
 
   if (verticals.length === 0 && !isSuperadmin) return null;
@@ -137,7 +111,7 @@ export default function AssignRoleCard({
             <Select id="assign-role" value={role} disabled={saving} onChange={(e) => setRole(e.target.value as UserRoleType)}>
               {roleOptions.map((r) => (
                 <option key={r} value={r}>
-                  {ROLE_LABEL[r]}
+                  {roleOptionText(r)}
                 </option>
               ))}
             </Select>
@@ -155,25 +129,30 @@ export default function AssignRoleCard({
           ) : null}
         </div>
 
+        <p className="text-[13px] text-muted">
+          <span className="font-semibold text-text">{ROLE_LABEL[role]}:</span> can {ROLE_ABOUT[role]}.
+        </p>
+
         {candidates.length > 0 ? (
           <div>
-            <p className="mb-1.5 text-xs font-semibold text-muted">Known contributors — click to pick</p>
+            <p className="mb-1.5 text-xs font-semibold text-muted">Known contributors. Click one to pick them.</p>
             <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto p-0.5">
-              {candidates.map((c) => {
+              {shownCandidates.length === 0 ? <span className="text-[13px] text-muted">No known contributor matches what you typed.</span> : null}
+              {shownCandidates.map((c) => {
                 const selected = username.trim().replace(/^@/, "").toLowerCase() === c.login.toLowerCase();
+                const tag = chipTag(c.status);
                 return (
                   <button
                     key={c.login}
                     type="button"
                     onClick={() => setUsername(c.login)}
                     aria-pressed={selected}
-                    title={c.status}
-                    className={`inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs transition ${
+                    className={`inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-1.5 text-xs transition ${
                       selected ? "border-accent bg-accent-soft font-semibold text-accent-strong" : "border-border bg-bg text-text hover:border-border-strong"
                     }`}
                   >
-                    <Avatar src={c.avatar_url} login={c.login} size={20} />
-                    <span className="truncate">@{c.login}</span>
+                    <PersonName login={c.login} name={c.name} avatarUrl={c.avatar_url} size={20} />
+                    <Badge tone={tag.tone}>{tag.label}</Badge>
                   </button>
                 );
               })}
@@ -204,7 +183,7 @@ export default function AssignRoleCard({
             ) : (
               <p className="flex items-start gap-2 rounded-lg bg-warning-bg p-3 text-sm text-warning">
                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                No GitHub user called @{query}. Check the spelling.
+                {check.state === "error" ? check.message : `${NO_ACCOUNT_MESSAGE}: @${query}. Check the spelling.`}
               </p>
             )}
             <p className={`flex items-start gap-2 rounded-lg p-3 text-sm ${existing ? "bg-info-bg text-info" : "bg-success-bg text-success"}`}>

@@ -9,6 +9,9 @@ import { Button, Select, VerticalIcon, buttonClasses } from "@/components/ui";
 import DraftsMenu from "./DraftsMenu";
 import SaveStatusChip from "./SaveStatusChip";
 
+/** Saving a draft online is not the same as asking for a review; say so next to the button. */
+export const NOT_SENT_NOTE = "Not sent for review yet.";
+
 export type ViewMode = "write" | "split" | "preview";
 
 const VIEW_MODES: { mode: ViewMode; label: string; icon: typeof Eye }[] = [
@@ -29,6 +32,8 @@ interface EditorToolbarProps {
   /** The copy on GitHub already matches the editor. */
   synced?: boolean;
   onSync: () => void;
+  /** There is a post in the editor that has not been sent for review. */
+  notSentForReview?: boolean;
   revisionPrNumber: number | null;
   onOpenPublish: () => void;
   onNewPost: () => void;
@@ -125,22 +130,24 @@ export default function EditorToolbar(props: EditorToolbarProps) {
             ))}
           </div>
 
+          {props.notSentForReview ? <span className="hidden text-xs text-muted lg:inline">{NOT_SENT_NOTE}</span> : null}
+
           <Button
             size="sm"
             icon={CloudUpload}
             loading={syncing}
             disabled={isUnassignedMember || synced}
             onClick={onSync}
-            aria-label="Sync to GitHub"
+            aria-label="Save draft online"
             title={
               isUnassignedMember
-                ? "You need a vertical role before syncing to GitHub"
+                ? "You need a vertical role before saving online"
                 : synced
-                ? "Already saved to GitHub. Edit the post to sync again"
-                : "Save this draft to GitHub to continue on another device (Ctrl+S)"
+                ? "Already saved online. Edit the post to save again"
+                : "Save this draft online to continue on another device (Ctrl+S)"
             }
           >
-            <span className="hidden sm:inline">{syncing ? "Syncing…" : synced ? "Synced" : "Sync to GitHub"}</span>
+            <span className="hidden sm:inline">{syncing ? "Saving…" : synced ? "Saved online" : "Save draft online"}</span>
           </Button>
 
           {isUnassignedMember ? (
@@ -151,7 +158,7 @@ export default function EditorToolbar(props: EditorToolbarProps) {
             </Link>
           ) : (
             <Button size="sm" variant="primary" icon={revisionPrNumber ? GitPullRequest : Send} onClick={onOpenPublish} title="Open the publish panel (Ctrl+Enter)">
-              {revisionPrNumber ? `Update request #${revisionPrNumber}` : "Submit"}
+              {revisionPrNumber ? "Send your changes" : "Submit"}
             </Button>
           )}
         </div>

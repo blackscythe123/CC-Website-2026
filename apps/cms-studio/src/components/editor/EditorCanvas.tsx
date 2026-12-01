@@ -231,7 +231,7 @@ export default function EditorCanvas(props: EditorCanvasProps) {
           {props.uploadingImage ? <Spinner size={16} /> : <UploadCloud className="h-5 w-5 shrink-0" aria-hidden />}
           <span>
             <span className="font-semibold text-text">Add a cover image</span>
-            <span className="hidden sm:inline"> — click, drop or paste</span>
+            <span className="hidden sm:inline"> (click, drop or paste)</span>
           </span>
         </div>
       )}

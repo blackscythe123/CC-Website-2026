@@ -5,7 +5,7 @@ import { ExternalLink, Lock, Pencil, Share2, Trash2 } from "lucide-react";
 import { publicPostUrl, verticalLabel } from "@/lib/verticals";
 import { friendlyDate } from "@/lib/friendly";
 import { Badge, Button, VerticalIcon, buttonClasses } from "@/components/ui";
-import { pendingLabel } from "./articleState";
+import { pendingHref, pendingLabel } from "./articleState";
 
 export interface PublishedPost {
   slug: string;
@@ -54,7 +54,11 @@ export default function ArticleRow({
           <span className="text-[13px] text-muted">
             {post.date ? friendlyDate(post.date) : "Date not set"} · {post.author}
           </span>
-          {pending ? <Badge tone="warning">{pendingLabel(pending)}</Badge> : null}
+          {pending ? (
+            <Link href={pendingHref()} title="Open it in Reviews, where it is approved or published" className="rounded-full focus-visible:outline-2">
+              <Badge tone="warning">{pendingLabel(pending)} · open in Reviews</Badge>
+            </Link>
+          ) : null}
         </div>
         <h3 className="mt-1.5 text-[15px] font-bold leading-snug tracking-tight">{post.title}</h3>
         {post.summary ? <p className="mt-1 line-clamp-2 text-sm text-muted">{post.summary}</p> : null}

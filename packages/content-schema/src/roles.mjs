@@ -2,9 +2,12 @@
 // leniently at runtime (apps/cms-studio/src/lib/roles.ts) and silently drops what it doesn't understand, so a
 // typo (an unknown vertical, a bad login) would otherwise pass unnoticed. This returns every problem found.
 import { TRACK_VERTICALS } from "./tracks.mjs";
-import { VERTICAL_SECTION_TYPES } from "./sections.mjs";
+import { CLUB_SECTION_TYPES, VERTICAL_SECTION_TYPES } from "./sections.mjs";
 /** Section types a Head can grant: the vertical's own sections plus "people" (their team on the People page). Must match GRANTABLE_SECTION_TYPES in apps/cms-studio/src/lib/sections-auth.ts. */
 export const GRANTABLE_SECTION_TYPES = [...VERTICAL_SECTION_TYPES, "people"];
+
+/** Club sections a Superadmin can grant one by one: every club type except "people" (People has its own rules). */
+export const CLUB_GRANTABLE_SECTION_TYPES = CLUB_SECTION_TYPES.filter((t) => t !== "people");
 
 /** Same rule as GITHUB_USERNAME_REGEX in apps/cms-studio/src/lib/roles.ts. */
 export const GITHUB_LOGIN_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/;
@@ -86,6 +89,22 @@ export function validateRolesJson(json, verticals = TRACK_VERTICALS) {
 
   if (json.pr_heads !== undefined) checkLogins(json.pr_heads, "pr_heads", errors);
 
+  // Owner decision 2026-12-01: Office Bearers edit the club sections; a Superadmin may also grant one club section.
+  if (json.office_bearers !== undefined) checkLogins(json.office_bearers, "office_bearers", errors);
+  if (json.club_section_editors !== undefined) {
+    if (!isObject(json.club_section_editors)) {
+      errors.push("club_section_editors must be an object: { <club-section-type>: [logins] }.");
+    } else {
+      for (const [type, logins] of Object.entries(json.club_section_editors)) {
+        if (!CLUB_GRANTABLE_SECTION_TYPES.includes(type)) {
+          errors.push(`club_section_editors has unknown section type "${type}". Must be one of: [${CLUB_GRANTABLE_SECTION_TYPES.join(", ")}].`);
+          continue;
+        }
+        checkLogins(logins, `club_section_editors.${type}`, errors);
+      }
+    }
+  }
+
   if (json.pending_requests !== undefined) {
     if (!Array.isArray(json.pending_requests)) {
       errors.push("pending_requests must be an array.");
@@ -102,7 +121,7 @@ export function validateRolesJson(json, verticals = TRACK_VERTICALS) {
   }
 
   for (const key of Object.keys(json)) {
-    if (![...ROLE_MAPS, "superadmins", "section_editors", "pr_heads", "pending_requests"].includes(key)) {
+    if (![...ROLE_MAPS, "superadmins", "section_editors", "pr_heads", "office_bearers", "club_section_editors", "pending_requests"].includes(key)) {
       errors.push(`Unknown top-level key "${key}" in roles.json.`);
     }
   }

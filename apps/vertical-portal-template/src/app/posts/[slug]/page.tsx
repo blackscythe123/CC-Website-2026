@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Article from "@coding-club/scrapbook-ui/Article";
-import { postNeighbors, relatedPosts, tagHref } from "@coding-club/scrapbook-ui/article";
-import { mainPortalUrl } from "@coding-club/scrapbook-ui/portals";
+import { postNeighbors, relatedPosts } from "@coding-club/scrapbook-ui/article";
+import { portalTagHref } from "@coding-club/scrapbook-ui/portals";
 import { postMetadata } from "@coding-club/scrapbook-ui/portal-seo";
 import { getPortalPosts, getPortalPost } from "@/lib/posts";
 import { getCommentsConfig, getPlacementCrumb } from "@/lib/tracks";
@@ -51,7 +51,7 @@ export default async function PostDetailPage({
     <Article
       post={post}
       kicker={portalConfig.name}
-      tagHref={(tag) => tagHref(tag, mainPortalUrl)}
+      tagHref={portalTagHref}
       previous={previous && href(previous)}
       next={next && href(next)}
       related={relatedPosts(posts, post).map(href)}

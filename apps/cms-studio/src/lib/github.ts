@@ -1137,18 +1137,19 @@ export async function approveAndMergePR(
 
     // A Superadmin or the vertical's Head publishing work they wrote or edited (no independent reviewer).
     const selfPublished = contributors.has(cleanReviewer);
-    // GitHub never counts an approval from the PR's own opener, so main's "1 approving review" rule would
-    // refuse that merge. After every Studio check above has passed, it is performed with the publish token
-    // (the repo admin, who bypasses the rule). Heads keep plain write access on GitHub itself.
     const ownRequest = cleanReviewer === prAuthor;
-    let mergeOctokit = octokit;
-    if (ownRequest) {
-      const publishToken = process.env.CMS_PUBLISH_TOKEN || process.env.GITHUB_ADMIN_TOKEN;
-      if (!publishToken) {
-        return { success: false, merged: false, status: 503, message: "Publishing your own work isn't set up on this server yet (missing publish token). Ask the site owner." };
-      }
-      mergeOctokit = getOctokit(publishToken);
+    // Every merge the Studio performs, after all its checks above have passed, uses the publish token (the repo
+    // admin, who may bypass main's rules). With the reviewer's own account GitHub would refuse it: an opener's
+    // approval never counts, and all code paths, including apps/main-portal/public/uploads/ where every
+    // article image lives, need the repository owner's code-owner review (owner decision 2026-11-30).
+    // The approval itself is still recorded under the reviewer's own account below.
+    // Without a publish token, a normal approval still merges with the reviewer's account (works for posts
+    // without images); publishing your own work can't, because GitHub never counts the opener's approval.
+    const publishToken = process.env.CMS_PUBLISH_TOKEN || process.env.GITHUB_ADMIN_TOKEN;
+    if (ownRequest && !publishToken) {
+      return { success: false, merged: false, status: 503, message: "Publishing your own work isn't set up on this server yet (missing publish token). Ask the site owner." };
     }
+    const mergeOctokit = publishToken ? getOctokit(publishToken) : octokit;
 
     // CI must be green on the exact version being published (the admin token bypasses GitHub's own check).
     // Checked before recording an approval that would merge, so a retry while CI runs adds nothing.

@@ -39,7 +39,7 @@ export function loadSectionsConfig(contentRoot: string, vertical: string): Secti
   const file = path.join(scopeDir(contentRoot, vertical), "sections.json");
   if (!fs.existsSync(/* turbopackIgnore: true */ file)) return [];
   try {
-    const r = validateSectionsConfig(JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ file, "utf8")));
+    const r = validateSectionsConfig(JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ file, "utf8")), vertical === "club" ? "club" : undefined);
     if (!r.ok || !r.config) {
       console.warn(`[sections] ${vertical}/sections.json is invalid; showing blogs only: ${r.errors.join("; ")}`);
       return [];
@@ -149,9 +149,16 @@ export const ALL_VERTICALS = [
   "open-source",
 ];
 
-/** Main site: events from every vertical that has events switched on, plus club-wide events. */
+/** The Club's own sections (main site), from content/club/sections.json. Same shape as a vertical's. */
+export function loadClubSections(contentRoot: string): PortalSections {
+  return loadPortalSections(contentRoot, "club");
+}
+
+const clubHas = (contentRoot: string, type: ConfigSectionType) => loadSectionsConfig(contentRoot, "club").some((s) => s.type === type);
+
+/** Main site: events from every vertical that has events switched on, plus club events while the Club has events on. */
 export function loadAllEvents(contentRoot: string): (EventItem & { scope: string })[] {
-  const out: (EventItem & { scope: string })[] = loadItems<EventItem>(contentRoot, "club", "events").map((e) => ({ ...e, scope: "club" }));
+  const out: (EventItem & { scope: string })[] = clubHas(contentRoot, "events") ? loadItems<EventItem>(contentRoot, "club", "events").map((e) => ({ ...e, scope: "club" })) : [];
   for (const v of ALL_VERTICALS) {
     if (!loadSectionsConfig(contentRoot, v).some((s) => s.type === "events")) continue;
     out.push(...loadItems<EventItem>(contentRoot, v, "events").map((e) => ({ ...e, scope: v })));
@@ -159,9 +166,9 @@ export function loadAllEvents(contentRoot: string): (EventItem & { scope: string
   return out.sort(byDate);
 }
 
-/** Main site: projects from every vertical that has projects switched on. */
+/** Main site: projects from every vertical that has projects switched on, with the Club's own while it has projects on. */
 export function loadAllProjects(contentRoot: string): (ProjectItem & { scope: string })[] {
-  const out: (ProjectItem & { scope: string })[] = [];
+  const out: (ProjectItem & { scope: string })[] = clubHas(contentRoot, "projects") ? loadItems<ProjectItem>(contentRoot, "club", "projects").map((p) => ({ ...p, scope: "club" })) : [];
   for (const v of ALL_VERTICALS) {
     if (!loadSectionsConfig(contentRoot, v).some((s) => s.type === "projects")) continue;
     out.push(...loadItems<ProjectItem>(contentRoot, v, "projects").map((p) => ({ ...p, scope: v })));

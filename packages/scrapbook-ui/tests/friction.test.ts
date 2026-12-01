@@ -5,7 +5,7 @@ import {istToday,isUpcoming,splitEvents,defaultShowPast,googleCalendarUrl,icsCon
 import {readingMinutes,postNeighbors,relatedPosts,tagHref,filterPosts,parseBlogFilter,blogFilterQuery,allTags} from '../src/article';
 import {decideRoadmapView,roadmapPixelRatio,roadmapShadows} from '../src/roadmap-device';
 import {portalOrigin,portalMetadata,postMetadata,portalSitemap,portalRobots,absoluteUrl} from '../src/portal-seo';
-import {mainPortalUrl,mainPortalVerticalUrl} from '../src/portals';
+import {mainPortalUrl,mainPortalVerticalsUrl} from '../src/portals';
 const read=(rel:string)=>fs.readFileSync(new URL(rel,import.meta.url),'utf8');
 
 test('an event stays upcoming through its last day in India time, not the visitor timezone',()=>{
@@ -110,13 +110,14 @@ test('the sitemap lists home, tracks and posts with absolute URLs; robots points
  assert.equal(portalRobots('cp-portal').sitemap,'https://cc-cp-portal.vercel.app/sitemap.xml');
 });
 
-test('going back from a portal lands on the same vertical on the main site and never replays the arrival',()=>{
- const url=mainPortalVerticalUrl('ai-ml');
- assert.equal(url,`${mainPortalUrl}/verticals/ai-ml`);
- assert.doesNotMatch(url,/from=|sticky-note/);
- assert.match(mainPortalVerticalUrl(),/#section-verticals$/);
- assert.match(read('../src/components/VerticalNavbar.tsx'),/mainPortalVerticalUrl\(slug\)/);
+test('every portal back arrow returns to the main sticky-note section, without replaying arrival',()=>{
+ assert.equal(mainPortalVerticalsUrl,`${mainPortalUrl}/#section-verticals`);
+ assert.doesNotMatch(mainPortalVerticalsUrl,/from=|sticky-note/);
+ const nav=read('../src/components/VerticalNavbar.tsx');
+ assert.match(nav,/href=\{mainPortalVerticalsUrl\}/);
+ assert.doesNotMatch(nav,/href=\{mainPortalVerticalUrl\(slug\)\}/);
 });
+
 test('the sticky-note arrival has a visible Skip button, makes the page behind inert and the scroll realign stops on keydown',()=>{
  const a=read('../src/components/VerticalArrival.tsx');
  assert.match(a,/<button type="button" className="arrival-skip"[\s\S]*?>Skip<\/button>/);

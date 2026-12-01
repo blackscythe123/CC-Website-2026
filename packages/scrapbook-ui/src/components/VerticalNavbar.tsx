@@ -4,7 +4,7 @@ import {replaceNavigationUrl} from './navigation-lifecycle';
 import {useEffect,useRef,useState,useMemo} from 'react';
 import {usePathname} from 'next/navigation';
 import {portalTabs,isPortalHomeRoute} from '../sections-view';
-import {mainPortalVerticalUrl} from '../portals';
+import {mainPortalVerticalsUrl} from '../portals';
 const NO_SECTIONS:{type:string;title?:string}[]=[];
 const NO_LINKS:{href:string;label:string}[]=[];
 /** extraLinks: real pages beyond the home sections (e.g. /tracks), shown after the section tabs. */
@@ -24,7 +24,7 @@ export default function VerticalNavbar({name,preview=false,slug,extraLinks=NO_LI
   setActive(id);window.dispatchEvent(new CustomEvent('ssn:section-change',{detail:{id}}));
  };
  return <header className="vertical-nav" ref={ref}>
-  <a className="vertical-brand" href={mainPortalVerticalUrl(slug)} aria-label={`Back to ${name} on the main Coding Club site`}><span aria-hidden="true">←</span><div><small>SSN CODING CLUB</small><strong>{name}</strong></div></a>
+  <a className="vertical-brand" href={mainPortalVerticalsUrl} aria-label="Back to all verticals on the main Coding Club site"><span aria-hidden="true">←</span><div><small>SSN CODING CLUB</small><strong>{name}</strong></div></a>
   <nav aria-label={`${name} navigation`}>{tabs.map((id,i)=><a key={id} href={`${path.startsWith('/verticals/')?'':'/'}#section-${id}`} onClick={e=>go(e,id)} className={active===id?'is-active':undefined} aria-current={isPortalHomeRoute(path)&&active===id?'location':undefined}><span>{String(i+1).padStart(2,'0')}.</span> {id==='dispatches'?'updates':(sections.find(s=>s.type===id)?.title||id.replaceAll('-',' ')).toLowerCase()}</a>)}{extraLinks.map((l,j)=>{const here=path===l.href||path.startsWith(l.href+'/');return <a key={l.href} href={l.href} aria-current={here?'page':undefined}><span>{String(tabs.length+j+1).padStart(2,'0')}.</span> {l.label}</a>})}</nav>
  </header>;
 }

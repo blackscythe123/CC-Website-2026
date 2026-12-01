@@ -316,3 +316,18 @@ The first real question/reaction creates the dedicated thread through giscus; no
 Enabled sections keep their original interactive design when awaiting their first publication, in production as well as locally. Projects use the unrolling charts; Events use the books and shelf; Hall of Fame uses empty portrait frames and curtains; Leaderboard uses an unranked coming-soon podium; Roadmap retains its journey. These are explicitly labelled empty designs, never published sample entries. Real CMS data replaces the empty design automatically on the next content deployment (or live leaderboard refresh).
 
 The main portal retains Projects, Events, People and Roadmap in its navbar and terminal even without content. Each vertical's intended sections are now explicitly registered in its `sections.json`, including Blogs in its original position. CMS configuration remains authoritative: disabling a section removes it; no production-only hardcoded injection overrides the CMS. SSN Hacks intentionally has no Projects section. Development-only fallback plans remain a local aid for configurations that do not exist.
+
+
+## Club sections on the main site and public links (2026-12-01)
+
+**Owner decisions.** The Club can switch on every section type a vertical has, plus People; today only events, roadmap and people are on (`content/club/sections.json`, validated with scope `club`, never `blogs`; `CLUB_SECTION_TYPES` and `CLUB_CONFIG_PATH` in the shared schema). The registry (`SECTION_TYPES[type].scopes`) says which types exist at club scope, and `parseSectionPath`, CI folder lists and the CMS derive from it.
+
+**Main site.**
+- `loadClubSections(root)` (content-render) loads the Club's switched-on sections exactly like a vertical's. `loadAllEvents` includes club events only while the Club has events on; `loadAllProjects` includes club projects (scope `club`, labelled "Coding Club") while it has projects on, next to every vertical's.
+- `homePages` / `landingCommands` (apps/main-portal `lib/home-pages.ts`) take `{ clubSections }`. Home, About, Verticals, Projects, Blogs and Join always exist; Events, People and Roadmap exist only while on; every other switched-on type becomes a home section (`ClubSection` in scrapbook-ui, same components as the portals) and a page at `/<type>` (`app/[section]/page.tsx`, 404 when off). `/events` and `/people` 404 while off.
+- The club leaderboard is live: `app/api/leaderboard/route.ts` (scope `club`) reads `content/club/leaderboard.json`; the path is in `LIVE_CONTENT_PATTERNS`.
+- CI (`scripts/validate-content.mjs`) validates `content/club/sections.json`, every club item folder (derived from the registry, including people team folders), club `leaderboard.json`, `q-and-a.json`, `roadmap.json`, stray files and the club Hall of Fame three-person cap. `verify-commit.mjs` accepts `Published-by: ... (office_bearer)`.
+
+**Public links.** A club post lives at `/blog/club/<slug>` on the main site. A vertical's post lives on that vertical's portal (`https://<domain>/posts/<slug>`) and its pages live there too, so the main site only redirects: `/blog/<vertical>`, `/blog/<vertical>/<slug>` and `/verticals/<vertical>` (permanent, built from `portals.json` in `apps/main-portal/redirects.mjs`; `/blogs/*` goes to `/blog/*`). The main sitemap lists club posts only and club post pages carry a canonical. One helper, `postUrl(vertical, slug)` in `packages/scrapbook-ui/src/portals.ts`, builds every post link; portal post tag chips go to the portal's own `/#section-blogs` (`portalTagHref`).
+
+**Guards.** `scripts/__tests__/club-site.test.mjs`, `public-links.test.mjs`, the club rule in `sections.test.mjs`, `leaderboard-route.test.mjs`, `verify-commit.test.mjs`, `packages/scrapbook-ui/tests/post-url.test.ts`.

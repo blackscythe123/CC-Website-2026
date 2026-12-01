@@ -19,41 +19,6 @@ import {
   type BadLine,
 } from "./trackTools";
 
-/** A number box that moves a resource to that place when you press Enter or leave the box (1 is first). */
-export function PositionBox({ index, count, label, onMove }: { index: number; count: number; label: string; onMove: (to: number) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const commit = () => {
-    const n = Math.round(Number(text));
-    setText(null);
-    if (Number.isFinite(n) && n >= 1) onMove(Math.min(count, n) - 1);
-  };
-  return (
-    <>
-      <label className="sr-only" htmlFor={label}>
-        {label}
-      </label>
-      <input
-        id={label}
-        type="number"
-        inputMode="numeric"
-        min={1}
-        max={count}
-        title="Place in this list"
-        className="h-7 w-14 rounded-md border border-border bg-bg px-1.5 text-[12px] text-muted"
-        value={text ?? String(index + 1)}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => text !== null && commit()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            commit();
-          }
-        }}
-      />
-    </>
-  );
-}
-
 function BadLines({ lines }: { lines: BadLine[] }) {
   if (!lines.length) return null;
   return (

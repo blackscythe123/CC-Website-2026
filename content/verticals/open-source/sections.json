@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "sections": [
+    {
+      "type": "blogs"
+    },
+    {
+      "type": "resources"
+    },
+    {
+      "type": "hall-of-fame"
+    }
+  ]
+}

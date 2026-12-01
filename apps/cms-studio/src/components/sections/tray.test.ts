@@ -247,7 +247,7 @@ describe("request labels for batches", () => {
     const base = { pullNumber: 1, title: "t", author: "a", branch: "b", headSha: "s", url: "u", createdAt: "x", ci: "ready" as const, ciMessage: null };
     const items = [{ path: "a", status: "added" }, { path: "b", status: "added" }, { path: "c", status: "removed" }];
     expect(requestLabel({ ...base, check: { ok: true, kind: "content", scope: "club", type: "people", items } })).toBe("Update 3 people in Club (2 added, 1 removed)");
-    expect(requestLabel({ ...base, check: { ok: true, kind: "content", scope: "ai-ml", type: "events", slug: "a", status: "added", items: items.slice(0, 1) } })).toMatch(/^Add events? “a”/);
+    expect(requestLabel({ ...base, check: { ok: true, kind: "content", scope: "ai-ml", type: "events", slug: "hack-night", status: "added", items: items.slice(0, 1) } })).toMatch(/^Add events? “Hack night”/);
   });
 
   it("a_batch_lists_which_items_it_changes_with_the_team_and_caps_at_eight", async () => {
@@ -255,7 +255,7 @@ describe("request labels for batches", () => {
     const base = { pullNumber: 1, title: "t", author: "a", branch: "b", headSha: "s", url: "u", createdAt: "x", ci: "ready" as const, ciMessage: null };
     const mk = (n: number) => Array.from({ length: n }, (_, k) => ({ path: `p${k}`, status: k === 0 ? "removed" : "added", slug: `s${k}`, team: "pr" }));
     const req = (items: ReturnType<typeof mk>) => ({ ...base, check: { ok: true as const, kind: "content" as const, scope: "club", type: "people" as const, items } });
-    expect(requestItemLines(req(mk(3)), (t) => t.toUpperCase())).toEqual(["Remove s0 · PR", "Add s1 · PR", "Add s2 · PR"]);
+    expect(requestItemLines(req(mk(3)), (t) => t.toUpperCase())).toEqual(["Remove S0 · PR", "Add S1 · PR", "Add S2 · PR"]);
     const many = requestItemLines(req(mk(11)));
     expect(many).toHaveLength(9);
     expect(many[8]).toBe("+3 more");

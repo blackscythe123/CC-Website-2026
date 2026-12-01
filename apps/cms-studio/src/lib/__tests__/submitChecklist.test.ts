@@ -55,3 +55,24 @@ describe("getSubmitChecklist slug check (matches the server's slug rule)", () =>
     expect(getSubmitChecklist({ ...base, title: "ab" }).blockingReason).toBe("Add a title (at least 3 characters) to submit");
   });
 });
+
+// Bug (hidden-failure hunt, 2026-12-01): cutting the slug at 80 characters after trimming could leave a trailing
+// hyphen (when character 80 was a space), which CI's kebab-case rule rejects, leaving the writer stuck.
+describe("article web addresses", () => {
+  const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/; // scripts/validate-content.mjs
+  it("a_long_title_never_produces_a_web_address_that_ci_rejects", async () => {
+    const { slugFromTitle } = await import("@/lib/submitChecklist");
+    for (let cut = 70; cut <= 90; cut++) {
+      const title = `${"a".repeat(cut)} ${"b".repeat(20)} --- end!`;
+      const slug = slugFromTitle(title);
+      expect(slug.length).toBeLessThanOrEqual(80);
+      expect(slug).toMatch(KEBAB);
+    }
+  });
+  it("the_server_builds_the_address_with_the_same_rule", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const route = readFileSync(join(__dirname, "..", "..", "app", "api", "posts", "draft", "route.ts"), "utf8");
+    expect(route).toContain("slugFromTitle(");
+  });
+});

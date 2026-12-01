@@ -51,7 +51,7 @@ export interface ResourceItem {
 export interface HackathonItem {slug:string;title:string;date:string;endDate?:string;organiser:string;url:string;description?:string;body:string}
 export interface SeniorTapeItem {slug:string;title:string;url:string;thumbnail?:string;description:string;source:string;type:"article"|"video";order:number;body:string}
 export interface FindPeopleItem {slug:string;title:string;description:string;url:string;buttonLabel:string;order:number;body:string}
-export type ConfigSectionType = Exclude<SectionType,"people"> | "blogs";
+export type ConfigSectionType = SectionType | "blogs";
 export interface PersonItem {
   slug: string;
   name: string;
@@ -117,7 +117,11 @@ export declare const PEOPLE_TEAMS: string[];
 export declare const SECTION_TYPES: Record<SectionType, SectionTypeDef>;
 export declare const CONFIG_SECTION_TYPES: ConfigSectionType[];
 export declare const VERTICAL_SECTION_TYPES: Exclude<SectionType, "people">[];
-export declare function validateSectionsConfig(json: unknown): { ok: boolean; errors: string[]; config: SectionsConfig | null };
+/** scope "club": the Club config (club section types, no blogs). */
+export declare function validateSectionsConfig(json: unknown, scope?: "club" | string): { ok: boolean; errors: string[]; config: SectionsConfig | null };
+/** Section types the Club can switch on (every type usable at club scope, including people). */
+export declare const CLUB_SECTION_TYPES: SectionType[];
+export declare const CLUB_CONFIG_PATH: "content/club/sections.json";
 export declare function validateItem(
   type: SectionType,
   slug: string,

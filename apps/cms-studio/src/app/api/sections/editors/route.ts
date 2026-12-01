@@ -9,6 +9,7 @@ import {
   writeRolesAndSyncCodeowners,
 } from "@/lib/roles";
 import { VERTICAL_SECTION_TYPES } from "@coding-club/content-schema/sections";
+import { GRANTABLE_SECTION_TYPES } from "@/lib/sections-auth";
 import { canManageSections, grantProblem } from "@/lib/sections-auth";
 import { sessionUser } from "@/lib/sections-api";
 
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
       const next: Record<string, string[]> = {};
       const lower = (x: string) => x.toLowerCase();
       for (const [type, logins] of Object.entries(editors as Record<string, unknown>)) {
-        if (!(VERTICAL_SECTION_TYPES as string[]).includes(type)) return NextResponse.json({ error: `"${type}" is not a section type.` }, { status: 400 });
+        if (!(GRANTABLE_SECTION_TYPES as readonly string[]).includes(type)) return NextResponse.json({ error: `"${type}" is not a section type.` }, { status: 400 });
         if (!Array.isArray(logins) || logins.length > 50) return NextResponse.json({ error: "Bad request." }, { status: 400 });
         for (const login of logins) {
           if (typeof login !== "string" || !GITHUB_USERNAME_REGEX.test(login)) return NextResponse.json({ error: "Not a GitHub username." }, { status: 400 });
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
       if (!canManageSections(roles, user.login, vertical)) {
         return NextResponse.json({ error: "Only this vertical's Head or a Superadmin can give section access." }, { status: 403 });
       }
-      if (!(VERTICAL_SECTION_TYPES as string[]).includes(type)) {
+      if (!(GRANTABLE_SECTION_TYPES as readonly string[]).includes(type)) {
         return NextResponse.json({ error: `"${type}" is not a section type.` }, { status: 400 });
       }
       if (action === "grant") {

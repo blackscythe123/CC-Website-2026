@@ -286,6 +286,27 @@ describe("sections: leaderboard, people and club sections", () => {
     expect(w.fake.readText("main", "content/club/people/pr/asha.md")).toContain('"Asha"');
   });
 
+  // Owner decision 2026-12-01: a vertical's Head (or a Superadmin) can give its Deputies and Members access to
+  // their own team's People entries; the grant never reaches other teams.
+  it("people_access_granted_by_the_head_lets_a_deputy_edit_only_their_own_teams_people", async () => {
+    const person = { name: "Asha", role: "Deputy", github: "asha" };
+    expect((await save("d1", { scope: "club", type: "people", team: "ai-ml", slug: "asha", fm: person })).status).toBe(403);
+    // only the Head or a Superadmin can grant it, and only to that vertical's Members or Deputies
+    expect((await w.call("d2", "POST", "/api/sections/editors", { vertical: "ai-ml", type: "people", login: "d1", action: "grant" })).status).toBe(403);
+    expect((await w.call("h1", "POST", "/api/sections/editors", { vertical: "ai-ml", type: "people", login: "x1", action: "grant" })).status).toBe(400);
+    expect((await w.call("h1", "POST", "/api/sections/editors", { vertical: "ai-ml", type: "people", login: "d1", action: "grant" })).status).toBe(200);
+    expect(w.fake.readJson("main", "content/club/roles.json").section_editors["ai-ml"].people).toEqual(["d1"]);
+    const r = await save("d1", { scope: "club", type: "people", team: "ai-ml", slug: "asha", fm: person });
+    expect(r.status).toBe(200);
+    expect((await save("d1", { scope: "club", type: "people", team: "full-stack", slug: "asha", fm: person })).status).toBe(403);
+    expect((await save("d1", { scope: "club", type: "people", team: "pr", slug: "asha", fm: person })).status).toBe(403);
+    expect((await publish("d1", r.json.pullNumber)).status).toBe(200);
+    expect(lastMainMessage()).toContain("Published-by: @d1 <d1@users.noreply.github.com> (editor)");
+    // the Sections screen offers the People list to them
+    const overview = await w.call("d1", "GET", "/api/sections");
+    expect(overview.json.peopleTeams).toEqual(["ai-ml"]);
+  });
+
   it("club events and the club roadmap are Superadmin-only", async () => {
     expect((await save("h1", { scope: "club" })).status).toBe(403);
     const r = await save("sa1", { scope: "club" });

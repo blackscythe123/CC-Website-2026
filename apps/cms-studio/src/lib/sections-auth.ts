@@ -10,6 +10,13 @@ const has = (list: unknown, login: string) => Array.isArray(list) && list.some((
 const own = (o: object | undefined, k: string) => !!o && Object.hasOwn(o, k);
 const isSuper = (r: ClubRoles, l: string) => has(r.superadmins, l);
 const isHead = (r: ClubRoles, l: string, v: string) => own(r.vertical_heads, v) && has(r.vertical_heads[v], l);
+/**
+ * Section types a Head can give their Members and Deputies access to: the vertical's own sections, plus
+ * "people" (that vertical's team on the club People page). Must match packages/content-schema/src/roles.mjs.
+ */
+export const GRANTABLE_SECTION_TYPES = [...VERTICAL_SECTION_TYPES, "people"] as const;
+export type GrantableSectionType = (typeof GRANTABLE_SECTION_TYPES)[number];
+
 const inVertical = (r: ClubRoles, l: string, v: string) => (own(r.deputies, v) && has(r.deputies[v], l)) || (own(r.members, v) && has(r.members[v], l));
 
 /**
@@ -17,7 +24,8 @@ const inVertical = (r: ClubRoles, l: string, v: string) => (own(r.deputies, v) &
  *  - Superadmin: everything.
  *  - Vertical: the vertical's Head, or a current Member/Deputy of that vertical granted that section type.
  *  - Club events and the club roadmap: Superadmins only.
- *  - People: Superadmin, a PR Head (all teams), or a vertical's Head (their own vertical's team).
+ *  - People: Superadmin, a PR Head (all teams), a vertical's Head (their own vertical's team), or a Member/Deputy
+ *    of that vertical whom the Head granted "people" access (their own vertical's team only).
  */
 export function sectionEditorRole(roles: ClubRoles, login: string, t: SectionTarget): SectionEditorRole | null {
   const def = SECTION_TYPES[t.type];
@@ -34,6 +42,8 @@ export function sectionEditorRole(roles: ClubRoles, login: string, t: SectionTar
     if (t.type !== "people") return null;
     if (has(roles.pr_heads, login)) return "pr_head";
     if (t.team && isHead(roles, login, t.team)) return "vertical_head";
+    const teamGrants = t.team && own(roles.section_editors, t.team) ? roles.section_editors![t.team] : undefined;
+    if (t.team && inVertical(roles, login, t.team) && own(teamGrants, "people") && has(teamGrants!["people"], login)) return "editor";
     return null;
   }
   if (!def.scopes.includes("vertical") || !roles.vertical_heads || !(t.scope in roles.vertical_heads)) return null;
@@ -50,7 +60,7 @@ export function canManageSections(roles: ClubRoles, login: string, vertical: str
 
 /** A grant is only valid for a current Member or Deputy of that vertical (Heads already have full access). */
 export function grantProblem(roles: ClubRoles, vertical: string, type: string, login: string): string | null {
-  if (!(VERTICAL_SECTION_TYPES as string[]).includes(type)) return `"${type}" is not a section type.`;
+  if (!(GRANTABLE_SECTION_TYPES as readonly string[]).includes(type)) return `"${type}" is not a section type.`;
   if (!inVertical(roles, login, vertical)) return `@${login} must be a Member or Deputy of this vertical to be given access.`;
   return null;
 }

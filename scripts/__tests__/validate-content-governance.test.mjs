@@ -48,6 +48,8 @@ test("validate-content: roles.json shape, portals.json entries and stray markdow
     assert.match(withRoles((r) => { r.deputies["full-stack"] = "someone"; }).out, /deputies\.full-stack must be an array/);
     assert.match(withRoles((r) => { r.section_editors = { "full-stack": { bogus: ["someone"] } }; }).out, /unknown section type "bogus"/);
     assert.match(withRoles((r) => { r.pr_heads = [42]; }).out, /pr_heads has an invalid GitHub username/);
+    // Owner decision 2026-12-01: a Head can grant "people" (their team on the club People page).
+    assert.doesNotMatch(withRoles((r) => { r.section_editors = { "full-stack": { people: ["someone"] } }; }).out, /unknown section type/);
     fs.writeFileSync(rolesFile, JSON.stringify(roles));
     assert.equal(run(tmp).status, 0, run(tmp).out);
 

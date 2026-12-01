@@ -1,4 +1,5 @@
 import type { SectionType } from "@coding-club/content-schema/sections";
+import { friendlyDateRange, friendlyTime, siteName } from "@/lib/friendly";
 
 export type FieldKind = "text" | "textarea" | "date" | "time" | "select" | "url" | "list" | "image" | "number" | "boolean";
 
@@ -13,6 +14,8 @@ export interface FieldDef {
   placeholder?: string;
   /** Image fields the Studio can upload a file for (the API accepts Event posters, People photos and Hall of Fame portraits). */
   upload?: "poster" | "photo";
+  /** Kept in the form data (so an existing value survives editing) but not shown as an input. */
+  hidden?: boolean;
 }
 
 export interface TypeForm {
@@ -42,7 +45,7 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
       { key: "kind", label: "Kind of event", kind: "select", required: true, options: opts("workshop", "talk", "design", "hackathon", "competition", "community") },
       { key: "summary", label: "Short summary", kind: "textarea", required: true, max: 240 },
       { key: "registrationUrl", label: "Registration link", kind: "url", placeholder: "https://" },
-      { key: "poster", label: "Poster", kind: "image", upload: "poster", hint: "Upload a picture, or paste an https link to one." },
+      { key: "poster", label: "Poster", kind: "image", upload: "poster", hint: "Upload a JPG, PNG, WebP or GIF up to 3 MB, or paste an https link to one." },
     ],
   },
   projects: {
@@ -72,7 +75,7 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
       { key: "year", label: "Year", kind: "text", required: true, placeholder: "2026" },
       { key: "summary", label: "Short achievement summary", kind: "textarea", required: true, max: 300 },
       { key: "featured", label: "Feature in the hall", kind: "boolean", hint: "At most three people can be featured across this vertical’s collection. A team uses one place per person. Unfeatured entries remain in the archive." },
-      { key: "order", label: "Display order", kind: "number", hint: "Lowest first; default 100. Ties use newest year, then name." },
+      { key: "order", label: "Order on the page", kind: "number", hidden: true },
     ],
   },
   "hackathon-calendar": {noun:"hackathon",titleKey:"title",bodyLabel:null,fields:[
@@ -88,16 +91,16 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
    {key:"description",label:"Description",kind:"textarea",required:true,max:240},
    {key:"url",label:"Interview / preparation link",kind:"url",required:true},
    {key:"source",label:"Speaker / source",kind:"text",required:true,max:60},
-   {key:"thumbnail",label:"Thumbnail URL (optional)",kind:"image",hint:"Paste an https image URL or an existing /uploads/ image."},
+   {key:"thumbnail",label:"Thumbnail",kind:"image",hint:"Paste an https link to a picture."},
    {key:"type",label:"Format",kind:"select",required:true,options:opts("video","article")},
-   {key:"order",label:"Display order",kind:"number",hint:"Lowest first; default 100."},
+   { key: "order", label: "Order on the page", kind: "number", hidden: true },
   ]},
   "find-people": {noun:"teammate link",titleKey:"title",bodyLabel:null,fields:[
    {key:"title",label:"Invitation headline",kind:"text",required:true,max:120},
    {key:"description",label:"Invitation text",kind:"textarea",required:true,max:300},
    {key:"url",label:"Find teammates website",kind:"url",required:true},
    {key:"buttonLabel",label:"Button label",kind:"text",required:true,max:60},
-   {key:"order",label:"Primary link priority",kind:"number",hint:"The lowest-order link is shown in the speech bubble; default 100."},
+   { key: "order", label: "Order on the page", kind: "number", hidden: true },
   ]},
   resources: {
     noun: "resource",
@@ -106,7 +109,7 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
     fields: [
       { key: "title", label: "Title", kind: "text", required: true, max: 100 },
       { key: "url", label: "Link", kind: "url", required: true, placeholder: "https://" },
-      { key: "thumbnail", label: "Thumbnail URL (optional)", kind: "image", hint: "Paste an https image link. Resources and Senior Tapes are separate collections." },
+      { key: "thumbnail", label: "Thumbnail", kind: "image", hint: "Paste an https link to a picture." },
       { key: "description", label: "Description", kind: "textarea", required: true, max: 240 },
       { key: "type", label: "Type", kind: "select", required: true, options: opts("article", "video") },
       { key: "level", label: "Level", kind: "select", options: opts("beginner", "intermediate", "advanced") },
@@ -121,8 +124,8 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
       { key: "name", label: "Name", kind: "text", required: true, max: 60 },
       { key: "role", label: "Role", kind: "text", required: true, max: 60 },
       { key: "github", label: "GitHub username", kind: "text" },
-      { key: "photo", label: "Photo", kind: "image", upload: "photo", hint: "Upload a picture, or paste an https link to one." },
-      { key: "order", label: "Order on the page", kind: "number", hint: "Smaller numbers come first. Leave empty for the default (100)." },
+      { key: "photo", label: "Photo", kind: "image", upload: "photo", hint: "Upload a JPG, PNG, WebP or GIF up to 3 MB, or paste an https link to one." },
+      { key: "order", label: "Order on the page", kind: "number", hidden: true },
     ],
   },
 };
@@ -214,11 +217,17 @@ export function itemTitle(type: SectionType, fm: Record<string, unknown>, slug: 
   return main;
 }
 
+/** A readable second line for every item in the Sections lists. Never a slug, ISO date or file path. */
 export function itemSubtitle(type: SectionType, fm: Record<string, unknown>): string {
-  if (type === "events") return [fm.date, fm.venue].filter(Boolean).map(String).join(" · ");
+  const join = (parts: unknown[]) => parts.filter((p) => p !== undefined && p !== null && String(p).trim()).map(String).join(" · ");
+  const kind = (t: unknown) => (t === "video" ? "Video" : t === "article" ? "Article" : "");
+  if (type === "events") return join([friendlyDateRange(fm.date, fm.endDate), fm.time ? friendlyTime(fm.time) : "", fm.venue]);
+  if (type === "hackathon-calendar") return join([friendlyDateRange(fm.date, fm.endDate), fm.organiser]);
   if (type === "projects") return String(fm.tagline ?? "");
-  if (type === "hall-of-fame") return [fm.event, fm.year].filter(Boolean).map(String).join(" · ");
-  if (type === "resources") return String(fm.source ?? "");
+  if (type === "hall-of-fame") return join([fm.event, fm.year, fm.featured === true ? "Featured" : ""]);
+  if (type === "resources" || type === "senior-tapes") return join([fm.source, kind(fm.type)]);
+  if (type === "find-people") return join([fm.buttonLabel, siteName(fm.url)]);
+  if (type === "people") return fm.github ? `GitHub: @${String(fm.github)}` : "";
   return "";
 }
 

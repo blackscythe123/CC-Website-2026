@@ -6,6 +6,7 @@ import { SECTION_TYPES } from "@coding-club/content-schema/sections";
 import { Badge, Button, buttonClasses, Card, ConfirmDialog } from "@/components/ui";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
+import { fullDateTime, humanizeSlug, relativeTime } from "@/lib/friendly";
 import { CLUB_TEAMS } from "@coding-club/content-schema/sections";
 import { scopeName, teamName } from "./sectionForms";
 import { PUBLISHED_NOTICE, REQUESTS_AUTO_REFRESH_MS, shouldAutoRefresh } from "./sectionsState";
@@ -49,7 +50,7 @@ export function requestLabel(r: SectionRequest): string {
     const parts = ([[n("added"), "added"], [n("modified"), "edited"], [n("removed"), "removed"]] as const).filter(([k]) => k > 0).map(([k, w]) => `${k} ${w}`);
     return `Update ${c.items.length} ${label.toLowerCase()} in ${scopeName(c.scope)}${parts.length ? ` (${parts.join(", ")})` : ""}`;
   }
-  return c.slug ? `${verb} ${label.toLowerCase()} “${c.slug}” in ${scopeName(c.scope)}` : `Update ${label.toLowerCase()} in ${scopeName(c.scope)}`;
+  return c.slug ? `${verb} ${label.toLowerCase()} “${humanizeSlug(c.slug)}” in ${scopeName(c.scope)}` : `Update ${label.toLowerCase()} in ${scopeName(c.scope)}`;
 }
 
 /** Most items listed under a request before "+N more". */
@@ -64,7 +65,7 @@ export function requestItemLines(r: SectionRequest, teamLabel: (team: string) =>
   if (!c.ok || c.kind !== "content" || !c.items || c.items.length < 2) return [];
   const lines = c.items.map((i) => {
     const verb = i.status === "removed" ? "Remove" : i.status === "added" ? "Add" : "Edit";
-    const name = i.slug ?? i.path.split("/").pop() ?? i.path;
+    const name = humanizeSlug(i.slug ?? i.path.split("/").pop() ?? i.path);
     return `${verb} ${name}${i.team ? ` · ${teamLabel(i.team)}` : ""}`;
   });
   return lines.length > REQUEST_ITEMS_SHOWN ? [...lines.slice(0, REQUEST_ITEMS_SHOWN), `+${lines.length - REQUEST_ITEMS_SHOWN} more`] : lines;
@@ -264,7 +265,7 @@ export default function RequestsList({
             </ul>
           ) : null}
           <p className="text-[13px] text-muted">
-            By @{r.author} · {new Date(r.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+            By @{r.author} · <time dateTime={r.createdAt} title={fullDateTime(r.createdAt)}>{relativeTime(r.createdAt)}</time>
           </p>
           {highlight === r.pullNumber ? (
             <p className="text-[13px] text-muted">Saved as a request. It can be published once the site checks pass (about 2 minutes).</p>

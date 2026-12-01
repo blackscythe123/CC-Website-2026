@@ -37,7 +37,8 @@ export const CLUB_VERTICAL: VerticalOption = {
 
 /** Public site that serves /blog/[vertical]/[slug]. */
 export const MAIN_PORTAL_URL = (
-  process.env.NEXT_PUBLIC_MAIN_PORTAL_URL || "https://ssn-coding-club-wine.vercel.app"
+  // Fallback is the main portal's domain (kept in sync with content/club/portals.json), never a hand-typed URL.
+  process.env.NEXT_PUBLIC_MAIN_PORTAL_URL || `https://${CLUB_VERTICAL.domain}`
 ).replace(/\/$/, "");
 
 export function getVertical(slug: string): VerticalOption | undefined {

@@ -23,8 +23,9 @@ export function slugFromTitle(title: string): string {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "")
-    .slice(0, 80);
+    .slice(0, 80)
+    // trim after cutting, so a cut that lands on a separator never leaves "-" at the end (CI rejects it)
+    .replace(/^-+|-+$/g, "");
 }
 
 const BLOCKING_REASONS: Record<"title" | "slug" | "body" | "vertical", string> = {

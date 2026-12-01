@@ -4,6 +4,7 @@ import { parsePlacement } from "@coding-club/content-schema/tracks";
 import { getUserRoleInfo, getLiveClubRoles } from "@/lib/roles";
 import { getSessionToken } from "@/lib/session";
 import { OWNER, FULL_NAME, MAIN_BRANCH } from "@/lib/repo";
+import { slugFromTitle } from "@/lib/submitChecklist";
 
 export async function POST(request: NextRequest) {
   const token = getSessionToken(request);
@@ -239,12 +240,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const rawSlug = (slug || title || "").trim();
-    const cleanSlug = rawSlug
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "")
-      .slice(0, 80);
+    // Same rule as the editor's checklist (one source), so both agree and CI's kebab-case check always passes.
+    const cleanSlug = slugFromTitle(slug || title || "");
 
     if (!cleanSlug || cleanSlug.length < 2) {
       return NextResponse.json(

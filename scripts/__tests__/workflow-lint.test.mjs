@@ -79,3 +79,17 @@ test("workflow: installs use the lockfile as-is", () => {
   assert.ok(installs.length > 0);
   for (const l of installs) assert.match(l, /--frozen-lockfile\b/);
 });
+
+// Owner decision 2026-12-01: CI kept no build cache, so every run rebuilt all apps cold (~140 s). Next 16 writes
+// its Turbopack cache to apps/<app>/.next/cache; it must be restored before the build smoke test.
+test("workflow: the build smoke test restores the Next.js build cache first", () => {
+  const build = lines.findIndex((l) => /run: pnpm run build\b/.test(l));
+  const cache = lines.findIndex((l) => /uses: actions\/cache@v\d+/.test(l));
+  assert.notEqual(cache, -1, "an actions/cache step is required");
+  assert.ok(cache < build, "the cache must be restored before the build runs");
+  const step = lines.slice(cache, build).join("\n");
+  assert.match(step, /apps\/\*\/\.next\/cache/, "cache every app's .next/cache");
+  assert.match(step, /hashFiles\('pnpm-lock\.yaml'\)/, "a dependency change starts a fresh cache");
+  assert.match(step, /restore-keys:/, "fall back to the latest cache when only source files changed");
+  assert.doesNotMatch(step, /\.next\/(standalone|server|static)\b/, "only the build cache, never build output");
+});

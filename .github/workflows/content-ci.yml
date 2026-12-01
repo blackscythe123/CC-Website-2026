@@ -76,6 +76,17 @@ jobs:
         # Section mapping, portal tabs and the no-sample-data guard (packages/scrapbook-ui/tests).
         run: pnpm --filter @coding-club/scrapbook-ui test
 
+      - name: "Restore Next.js build cache"
+        # Next 16 keeps Turbopack's work in apps/<app>/.next/cache; without restoring it every run builds cold.
+        # Safe to share: entries are checked against their inputs and rebuilt when anything changed. PR runs read
+        # main's cache but save to their own branch, so a PR can never overwrite main's cache.
+        uses: actions/cache@v4
+        with:
+          path: apps/*/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/**/*.ts', 'apps/**/*.tsx', 'apps/**/*.css', 'packages/**/*.ts', 'packages/**/*.tsx', 'packages/**/*.mjs', 'packages/**/*.css', 'content/**', '!**/node_modules/**', '!**/.next/**') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: "Run Monorepo Build Smoke Test"
         run: pnpm run build
         env:

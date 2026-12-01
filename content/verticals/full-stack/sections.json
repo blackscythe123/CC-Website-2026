@@ -9,6 +9,9 @@
     },
     {
       "type": "blogs"
+    },
+    {
+      "type": "roadmap"
     }
   ]
 }

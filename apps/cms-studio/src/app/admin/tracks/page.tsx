@@ -6,6 +6,7 @@ import type { Track } from "@coding-club/content-schema/tracks";
 import { useStudio } from "@/components/shell/StudioContext";
 import { useToast } from "@/components/toast/ToastProvider";
 import { ALL_VERTICALS, getVertical } from "@/lib/verticals";
+import { friendlyRequestTitle } from "@/lib/friendly";
 import { readApiJson } from "@/lib/hooks/apiClient";
 import { createLatestGuard, useQueryState } from "@/lib/hooks/useStudioState";
 import {
@@ -357,7 +358,7 @@ export default function TracksPage() {
               {openPrs.map((pr) => (
                 <Card key={pr.number} className="flex flex-wrap items-center gap-3">
                   <GitPullRequest className="h-4 w-4 text-muted" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate font-semibold">{pr.title}</span>
+                  <span className="min-w-0 flex-1 truncate font-semibold" title={pr.title}>{friendlyRequestTitle(pr.title)}</span>
                   {pr.changesRequested ? <Badge tone="warning">Changes requested</Badge> : <Badge>In review</Badge>}
                   <a href={pr.htmlUrl} target="_blank" rel="noopener noreferrer" className={buttonClasses({ size: "sm", variant: "ghost" })}>
                     View on GitHub <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -367,7 +368,7 @@ export default function TracksPage() {
                   </a>
                   {pr.author.toLowerCase() === user.login.toLowerCase() || roleInfo?.role === "superadmin" || roleInfo?.rolesByVertical?.[vertical] === "vertical_head" ? (
                     <>
-                      <Button size="sm" variant="ghost" icon={Undo2} onClick={() => setWithdrawing({ number: pr.number, title: pr.title })}>
+                      <Button size="sm" variant="ghost" icon={Undo2} onClick={() => setWithdrawing({ number: pr.number, title: friendlyRequestTitle(pr.title) })}>
                         Withdraw
                       </Button>
                       {/^track\/[a-z0-9-]+\/remove-/.test(pr.branch) ? null : (
@@ -409,7 +410,7 @@ export default function TracksPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{t.title}</p>
                     <p className="text-[13px] text-muted">
-                      /tracks/{t.slug} · {t.topics.length} topic{t.topics.length === 1 ? "" : "s"}
+                      {t.topics.length} topic{t.topics.length === 1 ? "" : "s"}
                     </p>
                   </div>
                   <a

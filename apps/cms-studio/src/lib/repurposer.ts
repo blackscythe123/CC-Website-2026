@@ -1,4 +1,5 @@
 import { safeMatter } from "@coding-club/content-schema/frontmatter";
+import { publicPostUrl } from "@/lib/verticals";
 
 // Banned vocabulary from anti-ai-slop-writing
 export const BANNED_AI_WORDS = [
@@ -13,16 +14,16 @@ export const BANNED_AI_WORDS = [
   "game-changer", "best-in-class", "world-class", "next-gen", "state-of-the-art"
 ];
 
-export const VERTICAL_METADATA: Record<string, { name: string; domain: string }> = {
-  "ai-ml": { name: "AI / ML", domain: "ai.codingclub.tech" },
-  "ar-vr-game-dev": { name: "AR, VR & Game Dev", domain: "arvr.codingclub.tech" },
-  "competitive-programming": { name: "Competitive Programming", domain: "cp.codingclub.tech" },
-  "cybersecurity": { name: "Cyber Security", domain: "cybersecurity.codingclub.tech" },
-  "ssnhacks": { name: "SSN Hacks", domain: "hacks.codingclub.tech" },
-  "design-ui-ux": { name: "Design & UI/UX", domain: "design.codingclub.tech" },
-  "full-stack": { name: "Full Stack", domain: "web.codingclub.tech" },
-  "open-source": { name: "Open Source (OSS)", domain: "oss.codingclub.tech" },
-  "club": { name: "SSN Coding Club Central", domain: "codingclub.tech" }
+export const VERTICAL_METADATA: Record<string, { name: string }> = {
+  "ai-ml": { name: "AI / ML" },
+  "ar-vr-game-dev": { name: "AR, VR & Game Dev" },
+  "competitive-programming": { name: "Competitive Programming" },
+  "cybersecurity": { name: "Cyber Security" },
+  "ssnhacks": { name: "SSN Hacks" },
+  "design-ui-ux": { name: "Design & UI/UX" },
+  "full-stack": { name: "Full Stack" },
+  "open-source": { name: "Open Source (OSS)" },
+  "club": { name: "SSN Coding Club Central" }
 };
 
 export interface SlopFinding {
@@ -128,6 +129,35 @@ export interface RepurposeResult {
   syndicationMarkdown: string;
 }
 
+/** Markdown to plain text for social posts: links become their words; images, tables, table-of-contents lines go. */
+export function plainText(md: string): string {
+  return md
+    .split("\n")
+    .filter((l) => !/^\s*([-*+]|\d+\.)\s*\[[^\]]*\]\(#[^)]*\)\s*$/.test(l)) // table-of-contents entries
+    .filter((l) => !/^\s*\|/.test(l)) // tables
+    .join("\n")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/(^|[^*\w])[*_]([^*_\n]+)[*_](?=[^*\w]|$)/g, "$1$2")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export const X_POST_LIMIT = 280;
+/** Cut a post to the X limit on a word boundary, ending with an ellipsis. */
+export function fitPost(text: string, max = X_POST_LIMIT): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const at = cut.lastIndexOf(" ");
+  return (at > max * 0.6 ? cut.slice(0, at) : cut).replace(/[\s,.;:-]+$/, "") + "…";
+}
+
+/** The live address of a published post (domains from content/club/portals.json via lib/verticals.ts). */
+export const livePostUrl = publicPostUrl;
+
 export function generateRepurposePack(
   markdownContent: string,
   slug: string,
@@ -138,14 +168,17 @@ export function generateRepurposePack(
   const content = parsed.content;
 
   const vertical = data.vertical || verticalOverride || "club";
-  const verticalInfo = VERTICAL_METADATA[vertical] || { name: vertical, domain: "codingclub.tech" };
-  const canonicalUrl = `https://${verticalInfo.domain}/posts/${slug}`;
+  const verticalInfo = VERTICAL_METADATA[vertical] || { name: vertical };
+  const canonicalUrl = livePostUrl(vertical, slug);
   const authorHandle = data.authorUsername ? `@${data.authorUsername}` : data.author || "SSN Coding Club";
-  const title = data.title || slug;
-  const summary = data.summary || "";
+  const title = plainText(String(data.title || slug));
+  const summary = plainText(String(data.summary || ""));
 
   const slopWarnings = auditSlop(markdownContent);
-  const { sections, codeBlocks } = extractStructures(content);
+  const extracted = extractStructures(content);
+  const codeBlocks = extracted.codeBlocks;
+  // Plain-text sections only; a section that was nothing but links (a table of contents) is dropped.
+  const sections = extracted.sections.map((x) => ({ ...x, heading: plainText(x.heading), body: plainText(x.body) })).filter((x) => x.body);
 
   // 1. Twitter Thread (Strict char counts, hook, architecture, code, takeaway, CTA)
   const tweet1 = `1/6 ${title}\n\n${summary || "Engineering deep dive from " + verticalInfo.name + " at SSN Coding Club."}\n\nBreakdown of the architecture, key decisions, and implementation details:`;
@@ -174,7 +207,7 @@ export function generateRepurposePack(
 
   const tweet6 = `6/6 Written by ${authorHandle} for ${verticalInfo.name}.\n\nRead the full engineering guide with code examples on our portal:\n${canonicalUrl}`;
 
-  const twitterThread = [tweet1, tweet2, tweet3, tweet4, tweet5, tweet6];
+  const twitterThread = [tweet1, tweet2, tweet3, tweet4, tweet5, tweet6].map((t) => fitPost(t));
 
   // 2. LinkedIn Showcase Post
   const keySecs = sections.filter((s) => s.level >= 2).slice(0, 3);

@@ -33,7 +33,15 @@ export const VERTICAL_PORTAL_MAP = {
 
 // Files that never affect any deployed app.
 // Content markdown (content/**) is deliberately NOT here: posts are the database.
+/**
+ * Shared-package files that no app imports: only CI scripts (scripts/validate-content.mjs) use them, so a change
+ * to them redeploys nothing. scripts/__tests__/affected-apps.test.mjs fails if any app or package starts
+ * importing one of these, so this list can never hide a real dependency.
+ */
+export const CI_ONLY_PACKAGE_FILES = ["packages/content-schema/src/roles.mjs", "packages/content-schema/src/roles.d.mts"];
+
 const GLOBAL_IGNORE_PATTERNS = [
+  ...CI_ONLY_PACKAGE_FILES.map((f) => new RegExp(`^${f.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`)),
   /^(README|CLAUDE|AGENTS)\.md$/i,
   /^apps\/[^/]+\/(README|AGENTS|CLAUDE)\.md$/i,
   /^docs\//,

@@ -70,7 +70,7 @@ Owner rule (2026-11-28): **nothing on a portal is hardcoded content.** Each bloc
 
 | Section | Files | Notes |
 |---|---|---|
-| Events | `content/verticals/<v>/events/<slug>.md` (club-wide: `content/club/events/`) | upcoming/past by date, IST |
+| Events | `content/verticals/<v>/events/<slug>.md` (club: `content/club/events/`) | upcoming/past by date, IST |
 | Projects | `content/verticals/<v>/projects/<slug>.md` | |
 | Hall of Fame | `content/verticals/<v>/hall-of-fame/<slug>.md` | optional team + people; at most three featured people across the collection |
 | Hackathon Calendar | `content/verticals/<v>/hackathon-calendar/<slug>.md` | external dated links, separate from Events |
@@ -82,15 +82,21 @@ Owner rule (2026-11-28): **nothing on a portal is hardcoded content.** Each bloc
 | Roadmap | `content/verticals/<v>/roadmap.json` (club: `content/club/roadmap.json`) | exactly 5 stops |
 | People (main site) | `content/club/people/<team>/<slug>.md` | team = office-bearers, pr or a vertical |
 
+Every type above except People also exists for the **Club** under `content/club/` (same file names: `content/club/projects/`, `hall-of-fame/`, `resources/`, `leaderboard.json`, `q-and-a.json`, ...), shown on the main site once switched on.
+
+
+- **The Club's sections (main site, owner decision 2026-12-01):** `content/club/sections.json` (validated with scope `club`: every section type incl. People, never `blogs`) lists which club sections are on and in what order. Today: events, roadmap, people. The main site home, nav, terminal commands, sitemap and pages follow it: a section switched off disappears everywhere, one switched on gets a home section and a page at `/<type>` from real content only, with an empty state. Club projects show together with the verticals' projects, labelled "Coding Club"; club events show with the verticals' events. The club leaderboard is live (`content/club/leaderboard.json` via the main site's `api/leaderboard`).
 - `content/verticals/<v>/sections.json` lists which sections are on and in what order; it drives the portal home and nav. No file = blogs only. An explicit `blogs` entry positions Blogs within that order; legacy lists without it keep Blogs first. Blogs remains always enabled.
 - One shared schema (`packages/content-schema/src/sections.mjs`) is used by CI, the portals and the CMS. Shared components show an empty state, never sample data.
-- **Who edits:** a Superadmin (everything), the vertical's Head (their vertical; turns sections on/off and gives section access), Members/Deputies the Head granted a section to (`section_editors` in `roles.json`; a `people` grant covers only that vertical's own team on the People page), PR Heads (`pr_heads`, every People entry; appointed by Superadmins). Club events and the club roadmap are Superadmin-only.
+- **Who edits:** a Superadmin (everything), the vertical's Head (their vertical; turns sections on/off and gives section access), Members/Deputies the Head granted a section to (`section_editors` in `roles.json`; a `people` grant covers only that vertical's own team on the People page), PR Heads (`pr_heads`, every People entry; appointed by Superadmins). Club sections (`content/club/**`, `content/club/sections.json`): Superadmins and Office Bearers (`office_bearers` in `roles.json`) edit all of them and switch them on/off; a Superadmin may grant a single club section to anyone (`club_section_editors`; no vertical membership needed). Office Bearers never get People access and never grant access. Their publish commits carry `Published-by: @login <login@users.noreply.github.com> (office_bearer)`.
 - **How it publishes:** every change is a PR on `section/<scope>/<type>-<id>` changing exactly one section file (+ new images under `apps/main-portal/public/uploads/sections/<scope>/`). Anyone allowed to edit that section publishes it from the Studio after the server re-checks the file allowlist, everyone's permission on `main` at that moment, the schema on the exact commit, "nothing newer on main" and green CI; it then merges with the publish token and a `Published-by:` trailer (who pressed Publish; older commits say `Section-edited-by:`).
+
+**Public links (owner rule, 2026-12-01):** a club post lives on the main site at `/blog/club/<slug>`; a vertical's post lives on THAT vertical's portal at `https://<portal domain>/posts/<slug>` (domains from `content/club/portals.json`); vertical-owned pages live on the portal (the main site's `/verticals/<slug>`, `/blog/<vertical>` and `/blog/<vertical>/<slug>` redirect there permanently; the main sitemap lists club posts only; a portal's tag chips go to its own `/#section-blogs`). Build every post link with `postUrl(vertical, slug)` from `@coding-club/scrapbook-ui/portals`, never by hand. `scripts/__tests__/public-links.test.mjs` fails on a hand-built `/blog/${vertical}/...` link.
 
 **Adding a new kind of section (including one backed by live data):**
 1. Add the type with a strict schema to `SECTION_TYPES` in `packages/content-schema/src/sections.mjs` (plain text, https links, size limits) and to its path helpers.
 2. Render it in `packages/scrapbook-ui` from real props only, with an empty state, and register it in `VerticalPortalHome`'s `blocks`.
-3. Give it a form in the CMS Sections screen and keep `classifySectionFiles` / tests in `apps/cms-studio` covering it.
+3. Give it a form in the CMS Sections screen (and, if the Club can use it, render it for the main site in `packages/scrapbook-ui/src/components/ClubSection.tsx`) and keep `classifySectionFiles` / tests in `apps/cms-studio` covering it.
 4. Live data: read it at request time through a portal route with a short cache (like `api/leaderboard`) and add its path to `LIVE_CONTENT_PATTERNS` in `scripts/lib/affected-apps.mjs`.
 `scripts/__tests__/sections.test.mjs` fails if a type is missing from the schema, the portal renderer or the CMS, or if sample content returns to the shared UI package. Hardcoding content in an app to skip the CMS is not allowed.
 

@@ -191,6 +191,12 @@ test("Hall of Fame preserves teams, optional team, featured people and ordering"
   fs.cpSync(path.join(repoRoot,"content"),path.join(root,"content"),{recursive:true});
   fs.copyFileSync(path.join(repoRoot,"giscus.json"),path.join(root,"giscus.json"));
   const target=path.join(root,"content","verticals","ssnhacks","hall-of-fame");
+  // Regression (hidden-failure hunt, 2026-12-01): the copy holds real content, so a real featured entry already
+  // published on SSN Hacks pushed this fixture over the 3-person limit and failed CI. Simulate one, then start
+  // the collection from the fixture alone.
+  fs.mkdirSync(target,{recursive:true});
+  fs.writeFileSync(path.join(target,"zz-live-winner.md"),`---\n${Object.entries({...entry,featured:true}).map(([k,v])=>`${k}: ${JSON.stringify(v)}`).join("\n")}\n---\n`);
+  fs.rmSync(target,{recursive:true,force:true});
   fs.cpSync(path.join(base,"hall-of-fame"),target,{recursive:true});
   assert.equal(runValidator(root).status,0,runValidator(root).out);
   const fm={...entry,featured:true};
@@ -208,6 +214,10 @@ test("Q&A is configured, independently loaded and validated without inventing qu
   fs.cpSync(path.join(repoRoot,"content"),path.join(root,"content"),{recursive:true});
   fs.copyFileSync(path.join(repoRoot,"giscus.json"),path.join(root,"giscus.json"));
   const content=path.join(root,"content"),base=path.join(content,"verticals","ssnhacks"),file=path.join(base,"q-and-a.json");
+  // Regression (hidden-failure hunt, 2026-12-01): the copy holds the real comments.json, so a Superadmin turning
+  // comments off broke this test. Simulate that, then the test sets the configuration it needs.
+  fs.writeFileSync(path.join(content,"club","comments.json"),JSON.stringify({enabled:false}));
+  fs.writeFileSync(path.join(content,"club","comments.json"),JSON.stringify({enabled:true,repo:"owner/repo",repoId:"R_test",category:"Announcements",categoryId:"DIC_test",disabledVerticals:[]}));
   const board={version:1,introduction:"Ask the community.",guidance:"Add context."};
   fs.writeFileSync(file,JSON.stringify(board));
   fs.writeFileSync(path.join(base,"sections.json"),JSON.stringify({version:1,sections:[{type:"blogs"},{type:"q-and-a"}]}));

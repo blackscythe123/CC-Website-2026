@@ -37,22 +37,21 @@ test('the standalone SSN Hacks board follows Senior Tapes only when configured',
  assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
 });
 
-test('published configuration keeps the original section plans, including empty designs',async()=>{
+// Regression (PR #70, 2026-12-01): this test pinned each vertical's exact section list, so a Head turning a section
+// on or off in the CMS (their job, CLAUDE.md section 4) failed CI. It now checks the renderer follows whatever
+// sections.json says, for every vertical, without pinning content the CMS is meant to change.
+test('every portal shows exactly the sections its sections.json lists, in that order',async()=>{
  const fs=await import('node:fs');
- const expected:Record<string,string[]>={
-  'ai-ml':['projects','events','blogs','resources','roadmap'],
-  'competitive-programming':['projects','events','blogs','leaderboard','resources','roadmap'],
-  cybersecurity:['projects','events','blogs','leaderboard','resources'],
-  ssnhacks:['events','hackathon-calendar','find-people','hall-of-fame','blogs','senior-tapes','q-and-a'],
-  'open-source':['blogs','resources','hall-of-fame'],
- };
- for(const slug of ['ar-vr-game-dev','design-ui-ux','full-stack'])expected[slug]=['projects','events','blogs'];
- for(const [slug,types] of Object.entries(expected)){
-  const config=JSON.parse(fs.readFileSync(new URL(`../../../content/verticals/${slug}/sections.json`,import.meta.url),'utf8'));
-  assert.deepEqual(config.sections.map((s:{type:string})=>s.type),types,slug);
-  const tabs=portalTabs(slug,config.sections);
-  assert.deepEqual(tabs.filter(t=>t!=='dispatches'),types,slug);
+ const root=new URL('../../../content/verticals/',import.meta.url);
+ const slugs=fs.readdirSync(root).filter((v:string)=>fs.existsSync(new URL(`${v}/sections.json`,root)));
+ assert.ok(slugs.length>=8,'every vertical has a sections.json');
+ for(const slug of slugs){
+  const config=JSON.parse(fs.readFileSync(new URL(`${slug}/sections.json`,root),'utf8'));
+  const types=config.sections.map((s:{type:string})=>s.type);
+  const expected=types.includes('blogs')?types:['blogs',...types];
+  assert.deepEqual(portalTabs(slug,config.sections).filter(t=>t!=='dispatches'),expected,slug);
  }
- // A lead can still disable sections: the renderer must not force the design plan back in.
+ // A Head can turn sections off: the renderer never forces a design plan back in.
+ assert.deepEqual(portalTabs('ar-vr-game-dev',[{type:'projects'},{type:'blogs'}]),['projects','blogs']);
  assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
 });

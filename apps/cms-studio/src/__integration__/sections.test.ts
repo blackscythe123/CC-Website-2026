@@ -327,7 +327,8 @@ describe("sections: leaderboard, people and club sections", () => {
     expect(wd2.json.error).toMatch(/already closed/);
   });
 
-  it("club events and the club roadmap are Superadmin-only", async () => {
+  it("club events are closed to Heads and outsiders; a Superadmin publishes them", async () => {
+    // Owner decision 2026-12-01: no longer Superadmin-only. Office Bearers and grantees are covered in clubSections.test.ts.
     expect((await save("h1", { scope: "club" })).status).toBe(403);
     const r = await save("sa1", { scope: "club" });
     expect(r.status).toBe(200);
@@ -509,6 +510,7 @@ describe("dedicated Q&A section publishing",()=>{
   expect((await publish("m1",request.json.pullNumber)).status).toBe(200);
   expect(w.fake.readJson("main","content/verticals/ai-ml/q-and-a.json")).toEqual(board);
   expect((await submit("m1",board,"full-stack")).status).toBe(403);
-  expect((await submit("sa1",board,"club")).status).toBe(400);
+  // Owner decision 2026-12-01: the Club can use every section type, Q&A included (was refused before).
+  expect((await submit("sa1",board,"club")).status).toBe(200);
  });
 });

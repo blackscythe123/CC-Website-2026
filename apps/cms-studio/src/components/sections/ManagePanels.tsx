@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { SECTION_TYPES, CONFIG_SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType, type ConfigSectionType } from "@coding-club/content-schema/sections";
-import { Badge, Button, Card, Field, IconButton, Input, Select } from "@/components/ui";
+import { GRANTABLE_SECTION_TYPES } from "@/lib/sections-auth";
+import { Badge, Button, Card, IconButton, Input, PersonName, Select } from "@/components/ui";
+import AddByUsername from "@/components/people/AddByUsername";
+import { usePeopleNames } from "@/lib/hooks/usePeople";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
 import { useConfirmed, useUnsavedGuard } from "@/lib/hooks/useStudioState";
@@ -21,6 +24,8 @@ export interface ManagedVertical {
 
 type ConfigType = ConfigSectionType;
 const configLabel=(type:ConfigType)=>type==="blogs"?"Blogs":SECTION_TYPES[type].label;
+/** Name of a section in the access lists. "people" is this vertical's team on the club People page. */
+export const accessLabel=(type:string)=>type==="people"?"People page (our team)":SECTION_TYPES[type as SectionType]?.label??type;
 interface Row {
   type: ConfigType;
   on: boolean;
@@ -151,7 +156,7 @@ async function postEditors(body: Record<string, unknown>) {
 
 /** People by sections: one checkbox per person and section. It edits the same draft as the list view. */
 function AccessGrid({ people, draft, onChange }: { people: { login: string; role: string }[]; draft: Record<string, string[]>; onChange: (next: Record<string, string[]>) => void }) {
-  const types = VERTICAL_SECTION_TYPES as readonly string[];
+  const types = GRANTABLE_SECTION_TYPES as readonly string[];
   const stray = strayLogins(draft, types, people);
   const rows = [...people.map((p) => ({ login: p.login, role: p.role })), ...stray.map((login) => ({ login, role: "no longer listed" }))];
   const logins = rows.map((r) => r.login);
@@ -167,11 +172,11 @@ function AccessGrid({ people, draft, onChange }: { people: { login: string; role
             {types.map((t) => (
               <th key={t} scope="col" className="px-3 py-2 text-center font-semibold">
                 <label className="flex flex-col items-center gap-1">
-                  {configLabel(t as ConfigType)}
+                  {accessLabel(t)}
                   <input
                     type="checkbox"
                     className="h-4 w-4"
-                    aria-label={`Give everyone access to ${configLabel(t as ConfigType)}`}
+                    aria-label={`Give everyone access to ${accessLabel(t)}`}
                     checked={everyoneHas(draft, t, logins)}
                     onChange={(e) => onChange(setSectionAccess(draft, t, logins, e.target.checked))}
                   />
@@ -187,14 +192,17 @@ function AccessGrid({ people, draft, onChange }: { people: { login: string; role
           {rows.map((r) => (
             <tr key={r.login} className="border-b border-border last:border-0">
               <th scope="row" className="px-3 py-2 text-left font-medium">
-                @{r.login} <span className="text-[12px] font-normal text-muted">({r.role})</span>
+                <span className="flex items-center gap-2">
+                  <PersonName login={r.login} />
+                  <span className="text-[12px] font-normal text-muted">({r.role})</span>
+                </span>
               </th>
               {types.map((t) => (
                 <td key={t} className="px-3 py-2 text-center">
                   <input
                     type="checkbox"
                     className="h-4 w-4"
-                    aria-label={`@${r.login} can edit ${configLabel(t as ConfigType)}`}
+                    aria-label={`@${r.login} can edit ${accessLabel(t)}`}
                     checked={hasAccess(draft, t, r.login)}
                     onChange={(e) => onChange(setAccess(draft, t, r.login, e.target.checked))}
                   />
@@ -234,6 +242,7 @@ export function AccessPanel({
   const [busy, setBusy] = useState(false);
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [view, setView] = useState<"list" | "grid">("list");
+  const names = usePeopleNames(managed.people.map((p) => p.login));
   // What the last save returned; shown until the (possibly lagging) re-read from GitHub catches up.
   const fromServer = managed.editors || {};
   const [saved, setConfirmed] = useConfirmed(fromServer, managed.vertical, (a, b) => !accessChanged(a, b));
@@ -286,21 +295,21 @@ export function AccessPanel({
             <AccessGrid people={managed.people} draft={draft} onChange={setDraft} />
           ) : (
           <ul className="space-y-3">
-            {VERTICAL_SECTION_TYPES.map((t) => {
+            {GRANTABLE_SECTION_TYPES.map((t) => {
               const granted = draft[t] || [];
               const options = managed.people.filter((p) => !granted.some((g) => g.toLowerCase() === p.login.toLowerCase()));
               const pick = picks[t] || "";
               return (
                 <li key={t} className="rounded-lg border border-border p-3">
-                  <p className="text-sm font-semibold">{SECTION_TYPES[t].label}</p>
+                  <p className="text-sm font-semibold">{accessLabel(t)}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {granted.length === 0 ? <span className="text-[13px] text-muted">Only Heads and Superadmins so far.</span> : null}
                     {granted.map((g) => (
                       <Badge key={g} tone="accent">
-                        @{g}
+                        <PersonName login={g} size={18} />
                         <button
                           type="button"
-                          aria-label={`Remove @${g} from ${SECTION_TYPES[t].label}`}
+                          aria-label={`Remove @${g} from ${accessLabel(t)}`}
                           className="ml-0.5 rounded-full hover:text-danger"
                           onClick={() => setDraft((d) => ({ ...d, [t]: (d[t] || []).filter((x) => x !== g) }))}
                         >
@@ -311,7 +320,7 @@ export function AccessPanel({
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Select
-                      aria-label={`Add someone to ${SECTION_TYPES[t].label}`}
+                      aria-label={`Add someone to ${accessLabel(t)}`}
                       className="w-56"
                       value={pick}
                       onChange={(e) => setPicks((p) => ({ ...p, [t]: e.target.value }))}
@@ -319,7 +328,7 @@ export function AccessPanel({
                       <option value="">{options.length ? "Pick a person..." : "No one left to add"}</option>
                       {options.map((p) => (
                         <option key={p.login} value={p.login}>
-                          @{p.login} ({p.role})
+                          {names[p.login.toLowerCase()] ? `${names[p.login.toLowerCase()]} (@${p.login}, ${p.role})` : `@${p.login} (${p.role})`}
                         </option>
                       ))}
                     </Select>
@@ -370,7 +379,6 @@ export function PrHeadsPanel({
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [newHead, setNewHead] = useState("");
   const [saved, setConfirmed] = useConfirmed(prHeads);
   const savedKey = JSON.stringify(saved);
   const [draft, setDraft] = useState<string[]>(saved);
@@ -384,11 +392,10 @@ export function PrHeadsPanel({
   useUnsavedGuard(dirty);
   useReportDirty(dirty, onDirtyChange);
 
-  const stage = () => {
-    const r = stageLogin(draft, newHead);
+  const stage = (login: string) => {
+    const r = stageLogin(draft, login);
     if (r.problem) return toast.info(r.problem);
     setDraft(r.list);
-    setNewHead("");
   };
 
   const save = async () => {
@@ -422,7 +429,7 @@ export function PrHeadsPanel({
         {draft.length === 0 ? <span className="text-[13px] text-muted">No PR Heads yet.</span> : null}
         {draft.map((h) => (
           <Badge key={h} tone="accent">
-            @{h}
+            <PersonName login={h} size={18} />
             <button
               type="button"
               aria-label={`Remove @${h} as PR Head`}
@@ -435,25 +442,12 @@ export function PrHeadsPanel({
           </Badge>
         ))}
       </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="GitHub username" htmlFor="pr-head-add" className="w-56">
-          <Input
-            id="pr-head-add"
-            value={newHead}
-            placeholder="username"
-            onChange={(e) => setNewHead(e.target.value.replace(/^@/, "").trim())}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                stage();
-              }
-            }}
-          />
-        </Field>
-        <Button size="sm" icon={Plus} disabled={!newHead || busy} onClick={stage}>
-          Add
-        </Button>
-      </div>
+      <AddByUsername
+        id="pr-head-add"
+        busy={busy}
+        problem={(login) => (draft.some((x) => x.toLowerCase() === login.toLowerCase()) ? `@${login} is already in the list.` : null)}
+        onAdd={stage}
+      />
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-3">
         {dirty ? <span className="text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
         {dirty ? (

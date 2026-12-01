@@ -10,7 +10,7 @@ const read = (f) => fs.readFileSync(path.join(src, f), "utf8");
 
 test("sitemap.ts and robots.ts exist and export a default", () => {
   assert.match(read("app/sitemap.ts"), /export default function sitemap/);
-  assert.match(read("app/sitemap.ts"), /lastModified/);
+  assert.match(read("lib/sitemap-entries.ts"), /lastModified/);
   assert.match(read("app/robots.ts"), /export default function robots/);
   assert.match(read("app/robots.ts"), /sitemap:/);
 });
@@ -27,11 +27,10 @@ test("every public page exports its own metadata", () => {
   for (const p of ["blog", "events", "people", "projects", "verticals", "join"]) {
     assert.match(read(`app/${p}/page.tsx`), /export const metadata/, p);
   }
-  assert.match(read("app/verticals/[slug]/page.tsx"), /export async function generateMetadata/);
 });
 
 test("titles do not repeat the site suffix the template adds", () => {
-  for (const f of ["app/blog/page.tsx", "app/verticals/[slug]/page.tsx", "app/blog/[vertical]/[slug]/page.tsx"]) {
+  for (const f of ["app/blog/page.tsx", "app/blog/[vertical]/[slug]/page.tsx"]) {
     assert.doesNotMatch(read(f), /\| SSN Coding Club/, f);
   }
 });
@@ -56,6 +55,8 @@ test("resolveLeaders shows the People name, keeps the login, falls back to the l
   assert.equal(out[2].displayName, null);
 });
 
-test("vertical page uses resolveLeaders", () => {
-  assert.match(read("app/verticals/[slug]/page.tsx"), /resolveLeaders\(/);
+test("the_vertical_hub_page_is_only_a_redirect_to_the_portal", () => {
+  const page = read("app/verticals/[slug]/page.tsx");
+  assert.match(page, /permanentRedirect\(/);
+  assert.doesNotMatch(page, /resolveLeaders|getPostsByVertical/);
 });

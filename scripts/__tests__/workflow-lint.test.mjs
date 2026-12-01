@@ -93,3 +93,18 @@ test("workflow: the build smoke test restores the Next.js build cache first", ()
   assert.match(step, /restore-keys:/, "fall back to the latest cache when only source files changed");
   assert.doesNotMatch(step, /\.next\/(standalone|server|static)\b/, "only the build cache, never build output");
 });
+
+// Owner decision 2026-12-01: deploy jobs reuse the build cache the check job just saved for the same commit.
+// Restore only (no save), and with the identical path and key, or GitHub treats it as a different cache.
+test("workflow: deploy builds restore the check job's Next.js cache without saving their own", () => {
+  const build = lines.findIndex((l) => /run: vercel build\b/.test(l));
+  const restore = lines.findIndex((l) => /uses: actions\/cache\/restore@v\d+/.test(l));
+  assert.notEqual(restore, -1, "deploy job restores the build cache");
+  assert.ok(restore < build, "restore before vercel build");
+  const step = lines.slice(restore, build).join("\n");
+  const save = lines.slice(lines.findIndex((l) => /uses: actions\/cache@v\d+/.test(l))).join("\n");
+  const keyOf = (s) => /key: (\$\{\{ runner\.os \}\}-nextjs-[^\n]+)/.exec(s)?.[1];
+  assert.equal(keyOf(step), keyOf(save), "same key as the check job's cache");
+  assert.match(step, /path: apps\/\*\/\.next\/cache/, "same path as the check job's cache");
+  assert.doesNotMatch(lines.slice(build).join("\n"), /uses: actions\/cache@/, "deploy jobs never save a cache");
+});

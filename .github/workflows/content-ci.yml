@@ -178,6 +178,16 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel pull --yes --environment=production --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
 
+      - name: "Restore Next.js build cache"
+        # Reuses the cache the check job saved for this exact commit (same path and key). Restore only: deploy
+        # jobs never write a cache. Next checks every entry against its inputs, so it only makes the build faster.
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/*/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/**/*.ts', 'apps/**/*.tsx', 'apps/**/*.css', 'packages/**/*.ts', 'packages/**/*.tsx', 'packages/**/*.mjs', 'packages/**/*.css', 'content/**', '!**/node_modules/**', '!**/.next/**') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: "Build"
         # No token: build only reads the .vercel/ settings and env that `vercel pull` wrote.
         run: vercel build --prod

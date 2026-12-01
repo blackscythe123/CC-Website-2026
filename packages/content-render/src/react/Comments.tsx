@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CommentsConfig } from "../index";
+import { giscusFrameUpdate } from "../giscus-messages";
 import "../../styles/comments.css";
 
 // Reader comments stored in this repo's GitHub Discussions, through the giscus widget iframe.
@@ -80,7 +81,9 @@ function Frame({ config, term, title, returnAnchor }: { config: CommentsConfig; 
       if (event.origin !== GISCUS_ORIGIN || event.source !== ref.current?.contentWindow) return;
       const data = (event.data as { giscus?: Record<string, unknown> })?.giscus;
       if (!data || typeof data !== "object") return;
-      if (typeof data.resizeHeight === "number" && data.resizeHeight > 0) {setHeight(Math.min(Math.ceil(data.resizeHeight), 20000));setReady(true);setUnavailable(false)}
+      // Any answer from giscus means it loaded, including "Discussion not found" on a page with no comments yet.
+      const update = giscusFrameUpdate(data);
+      if (update.ready) {if(update.height)setHeight(update.height);setReady(true);setUnavailable(false)}
       if (data.signOut) {
         try {
           localStorage.removeItem(SESSION_KEY);

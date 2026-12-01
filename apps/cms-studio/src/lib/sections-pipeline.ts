@@ -20,6 +20,7 @@ import {
   validateItem,
   validateJsonSection,
   validateSectionsConfig,
+  CLUB_CONFIG_PATH,
   validateHallOfFameCollection,
   type HallOfFameItem,
   type SectionType,
@@ -41,7 +42,9 @@ import { OWNER, REPO, MAIN_BRANCH } from "@/lib/repo";
 const MAIN = MAIN_BRANCH;
 
 export const SECTION_BRANCH_RE = /^section\/(club|[a-z0-9-]+)\/[a-z0-9-]+$/;
-const CONFIG_PATH_RE = /^content\/verticals\/([a-z0-9-]+)\/sections\.json$/;
+const CONFIG_PATH_RE = /^content\/(?:verticals\/([a-z0-9-]+)|(club))\/sections\.json$/;
+/** The scope a sections.json path belongs to ("club" for content/club/sections.json). */
+const configScope = (m: RegExpExecArray) => m[1] || m[2];
 const SECTION_UPLOAD_RE = /^apps\/main-portal\/public\/uploads\/sections\/(club|[a-z0-9-]+)\/[a-z0-9][a-z0-9_-]*\.(?:png|jpe?g|webp|gif)$/;
 /** Most files one section request may change, item files and new images together (GitHub's own listing cap for Studio requests). */
 export const MAX_SECTION_PR_FILES = 40;
@@ -96,8 +99,9 @@ export function classifySectionFiles(files: PRFile[]): SectionChangeCheck {
     if (rest.length !== 1) return { ok: false, error: "A section request must change exactly one section file." };
     if (uploads.length) return { ok: false, error: "Changing which sections are shown can't include images." };
     if (first.status === "removed") return { ok: false, error: "Turn sections off instead of deleting sections.json." };
-    if (!parseSectionPath(`content/verticals/${cfg[1]}/leaderboard.json`)) return { ok: false, error: `Unknown vertical '${cfg[1]}'.` };
-    return { ok: true, kind: "config", scope: cfg[1], path: first.filename, status: first.status, uploads: [] };
+    const cfgScope = configScope(cfg);
+    if (!sectionPath(cfgScope, "events")) return { ok: false, error: `Unknown vertical '${cfgScope}'.` };
+    return { ok: true, kind: "config", scope: cfgScope, path: first.filename, status: first.status, uploads: [] };
   }
   const parsed = rest.map((f) => ({ f, where: parseSectionPath(f.filename) }));
   const unknown = parsed.find((x) => !x.where);
@@ -191,7 +195,7 @@ function parseOnMain(text: string, name: string): unknown {
 export function sectionFileProblems(path: string, text: string): string[] {
   const cfg = CONFIG_PATH_RE.exec(path);
   try {
-    if (cfg) return validateSectionsConfig(JSON.parse(text)).errors;
+    if (cfg) return validateSectionsConfig(JSON.parse(text), configScope(cfg)).errors;
     const where = parseSectionPath(path);
     if (!where) return ["Not a section file."];
     const def = SECTION_TYPES[where.type];
@@ -212,7 +216,7 @@ function sealKey(): Buffer {
  * A recursive Git tree avoids the Contents API's directory listing cap; truncated/unreadable trees fail closed.
  */
 async function hallCollectionProblems(octokit: Octokit, scope: string, mainSha: string, changes: {path:string;text:string|null}[]): Promise<string[]> {
-  const prefix = `content/verticals/${scope}/hall-of-fame/`;
+  const prefix = sectionPath(scope, "hall-of-fame")!;
   const {data:tree} = await octokit.git.getTree({owner:OWNER,repo:REPO,tree_sha:mainSha,recursive:"1"});
   if(tree.truncated) return ["Couldn't read the complete Hall of Fame collection. Nothing was saved or published."];
   const paths = tree.tree.filter(f=>f.type === "blob" && f.path?.startsWith(prefix)).map(f=>f.path!);
@@ -255,7 +259,7 @@ export function hasValidSeal(body: string | null | undefined, branch: string, sh
 
 const fail = (message: string, status: number) => Object.assign(new Error(message), { status });
 
-const ROLE_RANK: SectionEditorRole[] = ["editor", "vertical_head", "pr_head", "superadmin"];
+const ROLE_RANK: SectionEditorRole[] = ["editor", "vertical_head", "office_bearer", "pr_head", "superadmin"];
 
 /**
  * Who may change these files: section editors for content (for EVERY item, per team for people); the Head or a
@@ -264,7 +268,8 @@ const ROLE_RANK: SectionEditorRole[] = ["editor", "vertical_head", "pr_head", "s
 function roleFor(roles: ClubRoles, login: string, check: Extract<SectionChangeCheck, { ok: true }>): SectionEditorRole | null {
   if (check.kind === "config") {
     if (!canManageSections(roles, login, check.scope)) return null;
-    return roles.superadmins.some((s) => s.toLowerCase() === login.toLowerCase()) ? "superadmin" : "vertical_head";
+    if (roles.superadmins.some((s) => s.toLowerCase() === login.toLowerCase())) return "superadmin";
+    return check.scope === "club" ? "office_bearer" : "vertical_head";
   }
   let best: SectionEditorRole | null = null;
   for (const it of check.items) {
@@ -297,7 +302,8 @@ export interface SectionImage {
 /** The repo path a change writes, after checking the target is real. */
 export function changePath(change: SectionChange): string {
   if (change.mode === "config") {
-    if (!sectionPath(change.target.scope, "leaderboard")) throw fail("Sections can only be set for a vertical.", 400);
+    if (change.target.scope === "club") return CLUB_CONFIG_PATH;
+    if (!sectionPath(change.target.scope, "leaderboard")) throw fail("Sections can only be set for a vertical or the Club.", 400);
     return `content/verticals/${change.target.scope}/sections.json`;
   }
   const t = change.target;
@@ -588,7 +594,7 @@ export function couldSeeSectionScope(roles: ClubRoles, login: string, scope: str
   const me = login.toLowerCase();
   const has = (list: string[] | undefined) => (list || []).some((u) => u.toLowerCase() === me);
   if (has(roles.superadmins)) return true;
-  if (scope === "club") return has(roles.pr_heads) || Object.values(roles.vertical_heads || {}).some(has);
+  if (scope === "club") return has(roles.pr_heads) || has(roles.office_bearers) || Object.values(roles.club_section_editors || {}).some(has) || Object.values(roles.vertical_heads || {}).some(has);
   if (has(roles.vertical_heads?.[scope])) return true;
   return Object.values(roles.section_editors?.[scope] || {}).some(has);
 }
@@ -814,7 +820,7 @@ export async function withdrawSectionRequest(p: { token: string; login: string; 
 export async function readSectionFromMain(token: string, target: SectionTarget | { scope: string; type: "sections" }): Promise<unknown> {
   const octokit = getOctokit(token);
   if (target.type === "sections") {
-    const f = await readAt(octokit, `content/verticals/${target.scope}/sections.json`, MAIN);
+    const f = await readAt(octokit, target.scope === "club" ? CLUB_CONFIG_PATH : `content/verticals/${target.scope}/sections.json`, MAIN);
     return f ? parseOnMain(f.text, "sections.json") : { version: 1, sections: [] };
   }
   const t = target as SectionTarget;

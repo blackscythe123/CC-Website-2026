@@ -6,6 +6,8 @@ import TrackView from "@coding-club/content-render/track-view";
 import { parseYouTubeUrl } from "@coding-club/content-render";
 import { validateTrack } from "@coding-club/content-schema/tracks";
 import { Button, ConfirmDialog, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
+import SortableList from "@/components/ui/SortableList";
+import { moveItem as moveInList } from "@/components/ui/sortableSteps";
 import { useUnsavedGuard } from "@/lib/hooks/useStudioState";
 import BulkTools from "./BulkTools";
 import { allTopicKeys, duplicateSubtopic, duplicateTopic, listSections, moveItemsTo, pruneKeys, toggleKey } from "./trackTools";
@@ -74,12 +76,19 @@ function ItemsEditor({
   const update = (index: number, patch: Partial<EditItem>) => onChange(items.map((it, i) => (i === index ? { ...it, ...patch } : it)));
   return (
     <div className="space-y-2">
-      {items.map((it, i) => {
+      <SortableList
+        className="space-y-2"
+        items={items}
+        getId={(it) => it.key}
+        label={(it) => it.title.trim() || "this resource"}
+        onMove={(from, to) => onChange(moveInList(items, from, to))}
+        renderItem={(it, i, handle) => {
         const problem = itemProblem(it);
         const base = `${idPrefix}-item-${it.key}`;
         return (
           <div key={it.key} className="rounded-lg border border-border bg-bg p-3">
             <div className="flex items-center gap-2">
+              {handle}
               {onSelect ? (
                 <label className="inline-flex items-center gap-1.5 text-[12px] text-muted">
                   <input type="checkbox" className="h-4 w-4" aria-label={`Select to move “${it.title.trim() || "this resource"}”`} checked={selected.includes(it.key)} onChange={(e) => onSelect(it.key, e.target.checked)} />
@@ -143,7 +152,8 @@ function ItemsEditor({
             </div>
           </div>
         );
-      })}
+        }}
+      />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={Link2} onClick={() => onChange([...items, emptyItem("link")])}>
           Add link
@@ -454,13 +464,20 @@ export default function TrackEditor({
             </div>
           ) : null}
 
-          {edit.topics.map((topic, ti) => {
+          <SortableList
+            className="space-y-4"
+            items={edit.topics}
+            getId={(topic) => topic.key}
+            label={(topic, ti) => topic.title.trim() || `topic ${ti + 1}`}
+            onMove={(from, to) => setEdit((e) => ({ ...e, topics: moveInList(e.topics, from, to) }))}
+            renderItem={(topic, ti, topicHandle) => {
             const tp = `topic-${topic.key}`;
             const placed = placedIn(topic);
             const folded = collapsed.includes(topic.key);
             return (
               <section key={topic.key} aria-label={`Topic ${ti + 1}`} className="space-y-3 rounded-xl border border-border-strong bg-surface p-4">
                 <div className="flex items-center gap-2">
+                  {topicHandle}
                   <IconButton
                     size="sm"
                     icon={folded ? ChevronRight : ChevronDown}
@@ -501,12 +518,19 @@ export default function TrackEditor({
                   onMoveTo={(i, to) => moveItem(topic.key, i, to)}
                 />
 
-                {topic.subtopics.map((sub, si) => {
+                <SortableList
+                  className="space-y-3"
+                  items={topic.subtopics}
+                  getId={(sub) => sub.key}
+                  label={(sub, si) => sub.title.trim() || `subtopic ${si + 1}`}
+                  onMove={(from, to) => setTopic(ti, { subtopics: moveInList(topic.subtopics, from, to) })}
+                  renderItem={(sub, si, subHandle) => {
                   const sp = `${tp}-sub-${sub.key}`;
                   const subPlaced = placedIn(topic, sub);
                   return (
                     <div key={sub.key} className="ml-2 space-y-3 border-l-2 border-border pl-4 sm:ml-4">
                       <div className="flex items-center gap-2">
+                        {subHandle}
                         <h4 className="text-[13px] font-bold">Subtopic {si + 1}</h4>
                         {subPlaced ? <span className="text-[12px] text-muted">· {subPlaced} blog{subPlaced === 1 ? "" : "s"} placed here</span> : null}
                         <span className="flex-1" />
@@ -533,7 +557,8 @@ export default function TrackEditor({
                       />
                     </div>
                   );
-                })}
+                  }}
+                />
                 <Button size="sm" icon={ListPlus} variant="ghost" onClick={() => setTopic(ti, { subtopics: [...topic.subtopics, emptySubtopic()] })}>
                   Add subtopic
                 </Button>
@@ -541,7 +566,8 @@ export default function TrackEditor({
                 )}
               </section>
             );
-          })}
+            }}
+          />
           <div className="flex flex-wrap items-center gap-3">
             <Button icon={Plus} onClick={() => setEdit((e) => ({ ...e, topics: [...e.topics, emptyTopic()] }))}>
               Add topic

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { githubAvatarUrl } from "@/lib/avatar";
+import { avatarInitials } from "./avatarInitials";
 
 const FALLBACK_COLORS = ["#2563EB", "#7C3AED", "#BE123C", "#C2410C", "#047857", "#0E7490", "#4F46E5"];
 
@@ -45,7 +46,7 @@ export default function Avatar({ src, login, size = 28, className = "" }: { src?
       className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ${className}`}
       style={{ ...style, background: colorFor(login), fontSize: Math.max(9, size * 0.38) }}
     >
-      {login.replace(/^mock-/, "").slice(0, 2).toUpperCase()}
+      {avatarInitials(login)}
     </span>
   );
 }

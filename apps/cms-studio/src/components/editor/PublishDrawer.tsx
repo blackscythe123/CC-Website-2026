@@ -5,7 +5,10 @@ import { CircleAlert, CircleCheck, CircleDashed, GitPullRequest, Info, Send, X }
 import type { VerticalOption } from "@/lib/verticals";
 import { CLUB_VERTICAL, getVertical } from "@/lib/verticals";
 import { getSubmitChecklist, type ChecklistItem } from "@/lib/submitChecklist";
-import { addTag } from "@/lib/tags";
+import { addTag, MAX_TAG_LENGTH } from "@/lib/tags";
+import { existingSpelling, suggestTags } from "@/lib/tagSuggestions";
+import { useTagIndex } from "@/lib/hooks/useTagIndex";
+import PostCardPreview from "@/components/editor/PostCardPreview";
 import { Button, Drawer, Field, Input, Select, Textarea } from "@/components/ui";
 import type { Placement } from "@coding-club/content-schema/tracks";
 import PlacementPicker from "@/components/editor/PlacementPicker";
@@ -13,7 +16,7 @@ import PlacementPicker from "@/components/editor/PlacementPicker";
 const SUMMARY_SOFT_LIMIT = 200;
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-function ChecklistRow({ item, verticalName }: { item: ChecklistItem; verticalName: string }) {
+export function ChecklistRow({ item, verticalName, coverImage }: { item: ChecklistItem; verticalName: string; coverImage?: string }) {
   const Icon = item.ok ? CircleCheck : item.level === "required" ? CircleAlert : item.level === "recommended" ? CircleAlert : CircleDashed;
   const tone = item.ok ? "text-success" : item.level === "required" ? "text-danger" : item.level === "recommended" ? "text-warning" : "text-subtle";
   const label = item.id === "vertical" && item.ok ? `Vertical: ${verticalName}` : item.label;
@@ -23,9 +26,13 @@ function ChecklistRow({ item, verticalName }: { item: ChecklistItem; verticalNam
       <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} aria-hidden />
       <span>
         {label}
-        <span className="sr-only">{item.ok ? " — done" : item.level === "required" ? " — required" : ` — ${item.level}`}</span>
-        {note ? <span className="text-muted"> — {note}</span> : null}
+        <span className="sr-only">{item.ok ? ", done" : item.level === "required" ? ", required" : `, ${item.level}`}</span>
+        {note ? <span className="text-muted">: {note}</span> : null}
       </span>
+      {item.id === "cover" && item.ok && coverImage ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={coverImage} alt="Your cover image" className="ml-auto h-9 w-14 shrink-0 rounded object-cover" />
+      ) : null}
     </li>
   );
 }
@@ -36,6 +43,9 @@ interface PublishDrawerProps {
   title: string;
   content: string;
   coverImage: string;
+  /** Optional description of the cover image for people who cannot see it. */
+  /** Minutes to read, for the card preview. */
+  readingTime?: number;
   availableVerticals: VerticalOption[];
   selectedVertical: string;
   onVerticalChange: (slug: string) => void;
@@ -60,6 +70,7 @@ interface PublishDrawerProps {
 export default function PublishDrawer(props: PublishDrawerProps) {
   const { open, onClose, availableVerticals, selectedVertical, summary, tags, revision, submitting } = props;
   const [tagInput, setTagInput] = useState("");
+  const tagIndex = useTagIndex(open);
 
   const checklist = getSubmitChecklist({
     title: props.title,
@@ -73,9 +84,10 @@ export default function PublishDrawer(props: PublishDrawerProps) {
   const vertical = getVertical(selectedVertical);
 
   const commitTag = () => {
-    props.onTagsChange(addTag(tags, tagInput));
+    props.onTagsChange(addTag(tags, existingSpelling(tagIndex, tagInput)));
     setTagInput("");
   };
+  const suggestions = suggestTags(tagIndex, tagInput, tags, selectedVertical);
 
   const footer = (
     <div className="space-y-2">
@@ -92,10 +104,10 @@ export default function PublishDrawer(props: PublishDrawerProps) {
       >
         {submitting
           ? revision
-            ? "Pushing revisions…"
+            ? "Sending your changes…"
             : "Submitting…"
           : revision
-          ? `Push revisions to request #${revision.number}`
+          ? "Send your changes"
           : props.editing
           ? "Submit edit for review"
           : "Submit for review"}
@@ -107,7 +119,7 @@ export default function PublishDrawer(props: PublishDrawerProps) {
   );
 
   return (
-    <Drawer open={open} onClose={onClose} title={revision ? `Update request #${revision.number}` : props.editing ? "Submit edit for review" : "Submit for review"} footer={footer}>
+    <Drawer open={open} onClose={onClose} title={revision ? "Send your changes" : props.editing ? "Submit edit for review" : "Submit for review"} footer={footer}>
       <div className="space-y-5 px-5 py-5">
         {props.serverError ? (
           <div role="alert" className="flex items-start gap-2 rounded-lg bg-danger-bg p-3 text-sm text-danger">
@@ -123,13 +135,22 @@ export default function PublishDrawer(props: PublishDrawerProps) {
           </div>
         ) : null}
 
+        <PostCardPreview
+          title={props.title}
+          summary={summary}
+          tags={tags}
+          vertical={selectedVertical}
+          coverImage={props.coverImage}
+          readMinutes={props.readingTime}
+        />
+
         <section aria-labelledby="checklist-title" className="rounded-xl border border-border bg-surface px-4 py-3">
           <h3 id="checklist-title" className="text-[13px] font-bold">
             {checklist.canSubmit ? "Ready to submit" : "Before you submit"}
           </h3>
           <ul className="mt-1.5">
             {checklist.items.map((item) => (
-              <ChecklistRow key={item.id} item={item} verticalName={vertical?.name || selectedVertical} />
+              <ChecklistRow key={item.id} item={item} verticalName={vertical?.name || selectedVertical} coverImage={props.coverImage} />
             ))}
           </ul>
         </section>
@@ -158,7 +179,7 @@ export default function PublishDrawer(props: PublishDrawerProps) {
         <Field
           label="Summary"
           htmlFor="publish-summary"
-          hint={summary.length > SUMMARY_SOFT_LIMIT ? "Long summaries get cut off on cards" : "Recommended — shown on cards and link previews"}
+          hint={summary.length > SUMMARY_SOFT_LIMIT ? "Long summaries get cut off on cards" : "Recommended: shown on cards and link previews"}
           counter={{ value: summary.length, max: SUMMARY_SOFT_LIMIT }}
         >
           <Textarea
@@ -170,7 +191,13 @@ export default function PublishDrawer(props: PublishDrawerProps) {
           />
         </Field>
 
-        <Field label="Tags" htmlFor="publish-tags" hint="Press Enter or comma to add a tag">
+
+        <Field
+          label="Tags"
+          htmlFor="publish-tags"
+          hint={`Press Enter or comma to add a tag. Each tag can be up to ${MAX_TAG_LENGTH} characters.`}
+          counter={tagInput.trim() ? { value: tagInput.replace(/,/g, "").trim().replace(/^#/, "").length, max: MAX_TAG_LENGTH } : undefined}
+        >
           <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-border-strong bg-bg px-2 py-1.5 focus-within:border-accent">
             {tags.map((t) => (
               <span key={t} className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-2 py-0.5 pl-2.5 pr-1 text-xs font-semibold">
@@ -202,6 +229,26 @@ export default function PublishDrawer(props: PublishDrawerProps) {
               className="h-7 min-w-[8rem] flex-1 border-none px-1 shadow-none focus:border-none"
             />
           </div>
+          {suggestions.length ? (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Tags other posts already use">
+              <span className="text-xs text-muted">Already used:</span>
+              {suggestions.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  // keep the typed text from being added as its own tag when the field loses focus
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    props.onTagsChange(addTag(tags, t));
+                    setTagInput("");
+                  }}
+                  className="rounded-full border border-border bg-bg px-2.5 py-0.5 text-xs font-semibold hover:border-accent hover:text-accent"
+                >
+                  #{t}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </Field>
 
         {selectedVertical !== "club" ? (

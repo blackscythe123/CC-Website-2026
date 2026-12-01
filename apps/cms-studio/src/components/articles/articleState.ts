@@ -26,6 +26,11 @@ export function pendingRequests(openRequests: { title: string }[], sentHere?: Pe
 }
 
 /** The text shown on an article that already has a request open. */
+/** Where a pending unpublish/restore request is found and published: the requester's own list in Reviews. */
+export function pendingHref() {
+  return "/admin/reviews?tab=mine";
+}
+
 export function pendingLabel(kind: "unpublish" | "restore") {
   return kind === "unpublish" ? "Unpublish requested" : "Restore requested";
 }

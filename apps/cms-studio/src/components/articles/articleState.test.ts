@@ -23,3 +23,16 @@ describe("wording", () => {
     expect(m).not.toMatch(/https?:|PR #|pull request/i);
   });
 });
+
+// Owner report (2026-12-01): "Unpublish requested" said a request existed but not where; the owner couldn't find
+// it. The badge now links to the requester's own list in Reviews, where it is published.
+describe("pending request badge", () => {
+  it("the_unpublish_requested_badge_links_to_the_request_in_reviews", async () => {
+    const { pendingHref } = await import("./articleState");
+    expect(pendingHref()).toBe("/admin/reviews?tab=mine");
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const row = readFileSync(join(__dirname, "ArticleRow.tsx"), "utf8");
+    expect(row).toMatch(/<Link[^>]*href=\{pendingHref\(\)\}/);
+  });
+});

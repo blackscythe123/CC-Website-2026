@@ -16,11 +16,13 @@ import BlogsIsolated from './BlogsIsolated';
 import type {Blog} from '@coding-club/scrapbook-ui';
 import type {ClubEvent,Project} from '@coding-club/scrapbook-ui/types';
 import type {Roadmap} from '@coding-club/content-schema/sections';
+import ClubSection from '@coding-club/scrapbook-ui/ClubSection';
+import type {PortalSectionsData} from '@coding-club/scrapbook-ui/sections-view';
 import type {Team} from '../lib/sections';
 import {homePages,fallbackRoute} from '../lib/home-pages';
-/** Every section shows real CMS content; projects, events, people and roadmap are left out until there is some. */
-export default function ScrollHome({blogs,events,projects,teams,roadmap}:{blogs:Blog[];events:ClubEvent[];projects:Project[];teams:Team[];roadmap:Roadmap|null}){
-const available={projects:projects.length>0,events:events.length>0,people:teams.length>0,roadmap:roadmap!==null};
+/** Every section shows real CMS content. The Club's own switches (content/club/sections.json) decide which club sections are on the page; the nav, the terminal and this page share one list (homePages). */
+export default function ScrollHome({blogs,events,projects,teams,roadmap,club,clubSections}:{blogs:Blog[];events:ClubEvent[];projects:Project[];teams:Team[];roadmap:Roadmap|null;club:PortalSectionsData;clubSections:string[]}){
+const available={clubSections};
  const ids=homePages(available).map(([id])=>id);
  const reload=useRef<boolean|null>(null);
  useSectionEntrances();
@@ -37,5 +39,17 @@ const available={projects:projects.length>0,events:events.length>0,people:teams.
   window.scrollTo({top:Math.max(0,y),behavior:'instant'});
   window.dispatchEvent(new CustomEvent('ssn:section-change',{detail:{id}}));
  },[]);
- return <div className="ssn-scroll-site"><section id="section-home" className="ssn-scroll-panel ssn-hero-panel"><Landing onNavigate={go} available={available}/></section><section id="section-about" className="ssn-scroll-panel"><AboutLetter/></section><section id="section-verticals" className="ssn-scroll-panel"><Verticals/></section>{projects.length>0?<section id="section-projects" className="ssn-scroll-panel"><ProjectsIsolated projects={projects}/></section>:<PlannedSectionPreview type="projects" label="SSN Coding Club"/>}{events.length>0?<section id="section-events" className="ssn-scroll-panel"><EventsBooks events={events}/></section>:<PlannedSectionPreview type="events" label="SSN Coding Club"/>}<section id="section-blogs" className="ssn-scroll-panel"><BlogsIsolated items={blogs}/></section><section id="section-people" className="ssn-scroll-panel"><People teams={teams}/></section>{roadmap?<section id="section-roadmap" className="vertical-roadmap-section" aria-label="SSN Coding Club roadmap"><ClubRoadmap vertical="Coding Club" roadmap={roadmap} command="club-roadmap_"/></section>:<PlannedSectionPreview type="roadmap" label="Coding Club" roadmapMode="rail"/>}<section id="section-join" className="ssn-scroll-panel"><JoinUs/></section></div>;
+ const clubBlogs=blogs.filter(b=>b.id.startsWith('club/'));
+ const blocks:Record<string,()=>React.ReactNode>={
+  home:()=><section key="home" id="section-home" className="ssn-scroll-panel ssn-hero-panel"><Landing onNavigate={go} available={available}/></section>,
+  about:()=><section key="about" id="section-about" className="ssn-scroll-panel"><AboutLetter/></section>,
+  verticals:()=><section key="verticals" id="section-verticals" className="ssn-scroll-panel"><Verticals/></section>,
+  projects:()=>projects.length>0?<section key="projects" id="section-projects" className="ssn-scroll-panel"><ProjectsIsolated projects={projects}/></section>:<PlannedSectionPreview key="projects" type="projects" label="SSN Coding Club"/>,
+  events:()=>events.length>0?<section key="events" id="section-events" className="ssn-scroll-panel"><EventsBooks events={events}/></section>:<PlannedSectionPreview key="events" type="events" label="SSN Coding Club"/>,
+  blogs:()=><section key="blogs" id="section-blogs" className="ssn-scroll-panel"><BlogsIsolated items={blogs}/></section>,
+  people:()=><section key="people" id="section-people" className="ssn-scroll-panel"><People teams={teams}/></section>,
+  roadmap:()=>roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label="SSN Coding Club roadmap"><ClubRoadmap vertical="Coding Club" roadmap={roadmap} command="club-roadmap_"/></section>:<PlannedSectionPreview key="roadmap" type="roadmap" label="Coding Club" roadmapMode="rail"/>,
+  join:()=><section key="join" id="section-join" className="ssn-scroll-panel"><JoinUs/></section>,
+ };
+ return <div className="ssn-scroll-site">{ids.map(id=>blocks[id]?blocks[id]():<ClubSection key={id} type={id} data={club} blogs={clubBlogs} liveLeaderboardUrl="/api/leaderboard"/>)}</div>;
 }

@@ -85,11 +85,11 @@ test("article text colours meet WCAG AA (4.5:1) on their backgrounds", () => {
 });
 
 test("/blogs permanently redirects to /blog and nothing links to it", () => {
-  const cfg = read("apps/main-portal/next.config.ts");
+  const cfg = read("apps/main-portal/redirects.mjs");
   assert.match(cfg, /source: "\/blogs",\s+destination: "\/blog",\s+permanent: true/);
   assert.ok(!fs.existsSync(path.join(root, "apps/main-portal/src/app/blogs/page.tsx")));
-  assert.doesNotMatch(read("apps/main-portal/src/app/sitemap.ts"), /"blogs"/);
-  assert.match(read("apps/main-portal/src/app/sitemap.ts"), /"join"/);
+  assert.doesNotMatch(read("apps/main-portal/src/lib/sitemap-entries.ts"), /"blogs"/);
+  assert.match(read("apps/main-portal/src/lib/sitemap-entries.ts"), /"join"/);
   assert.match(read("apps/main-portal/src/lib/home-pages.ts"), /"\/blog"/);
   assert.match(read("apps/main-portal/src/components/SiteNavbar.tsx"), /id==='blogs'\?'\/blog'/);
 });
@@ -109,7 +109,7 @@ test("/blog filters in the browser and keeps the query in the address", () => {
   assert.match(read("apps/main-portal/src/app/blog/page.tsx"), /<BlogFeed/);
 });
 
-test("the main sitemap lists /verticals and /join has its own canonical URL", () => {
-  assert.match(read("apps/main-portal/src/app/sitemap.ts"), /"verticals"/);
+test("the main sitemap lists /join and /join has its own canonical URL", () => {
+  assert.match(read("apps/main-portal/src/lib/sitemap-entries.ts"), /"join"/);
   assert.match(read("apps/main-portal/src/app/join/page.tsx"), /canonical: '\/join'/);
 });

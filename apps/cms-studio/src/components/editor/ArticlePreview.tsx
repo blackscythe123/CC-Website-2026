@@ -1,4 +1,5 @@
 import { verticalLabel } from "@/lib/verticals";
+import { CARD_DATE_NOTE } from "@/lib/cardPreview";
 
 interface ArticlePreviewProps {
   authorName: string;
@@ -13,6 +14,8 @@ interface ArticlePreviewProps {
   readingTime?: number;
   summary?: string;
   tags?: string[];
+  /** Describes the cover image for screen readers. */
+  coverAlt?: string;
 }
 
 /** The article as readers will see it — always a light page, in every Studio theme. */
@@ -28,18 +31,19 @@ export default function ArticlePreview({
   readingTime,
   summary,
   tags,
+  coverAlt,
 }: ArticlePreviewProps) {
   return (
     <article className="article-preview rounded-xl border border-border p-6 shadow-card sm:p-10">
       {coverImage ? (
         // Same sizing as the published post (main-portal blog page), so the preview crops exactly like the live site.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={coverImage} alt="" className="!mt-0 mb-8 max-h-[480px] w-full rounded-xl object-cover" />
+        <img src={coverImage} alt={coverAlt ?? ""} className="!mt-0 mb-8 max-h-[480px] w-full rounded-xl object-cover" />
       ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-[#4B5563]">
         <span className="rounded-full bg-[#FFF1F2] px-2.5 py-0.5 font-semibold text-[#BE123C]">{verticalLabel(selectedVertical)}</span>
-        <span>{new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+        <span>{CARD_DATE_NOTE}</span>
         {readingTime ? <span>· {readingTime} min read</span> : null}
         {wordCount !== undefined ? <span>· {wordCount} words</span> : null}
       </div>

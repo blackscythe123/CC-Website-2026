@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     }));
     const requests = await listSectionRequests(user.token, user.login, roles);
     const peopleTeams = PEOPLE_TEAMS.filter((team) => sectionEditorRole(roles, user.login, { scope: "club", type: "people", team }));
-    return NextResponse.json({ login: user.login, superadmin, targets, managed, peopleTeams, prHeads: superadmin ? roles.pr_heads || [] : undefined, requests });
+    return NextResponse.json({ login: user.login, superadmin, targets, managed, peopleTeams, prHeads: superadmin ? roles.pr_heads || [] : undefined, officeBearers: superadmin ? roles.office_bearers || [] : undefined, clubGrants: superadmin ? roles.club_section_editors || {} : undefined, requests });
   } catch (e) {
     console.error("Sections overview error:", e);
     return NextResponse.json({ error: "Couldn't load sections from GitHub." }, { status: 502 });

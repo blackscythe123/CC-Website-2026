@@ -4,20 +4,39 @@ import {
   GITHUB_USERNAME_REGEX,
   RolesConflictError,
   cloneRoles,
+  type ClubRoles,
   getLiveClubRolesForWrite,
+  normalizeClubGrants,
   normalizeSectionEditors,
   writeRolesAndSyncCodeowners,
 } from "@/lib/roles";
 import { VERTICAL_SECTION_TYPES } from "@coding-club/content-schema/sections";
-import { GRANTABLE_SECTION_TYPES } from "@/lib/sections-auth";
+import { CLUB_GRANTABLE_SECTION_TYPES, GRANTABLE_SECTION_TYPES, canGrantClubSections } from "@/lib/sections-auth";
 import { canManageSections, grantProblem } from "@/lib/sections-auth";
 import { sessionUser } from "@/lib/sections-api";
+
+const superLists = (isSuper: boolean, r: ClubRoles) => (isSuper ? { officeBearers: r.office_bearers || [], clubGrants: r.club_section_editors || {} } : {});
+
+const sameLogins = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.some((y) => y.toLowerCase() === x.toLowerCase()));
+
+/** A list of GitHub logins, de-duplicated case-insensitively: null when one isn't a username, undefined when over the cap of 50. */
+function parseLogins(list: unknown[]): string[] | null | undefined {
+  if (list.length > 50) return undefined;
+  const out: string[] = [];
+  for (const login of list) {
+    if (typeof login !== "string" || !GITHUB_USERNAME_REGEX.test(login)) return null;
+    if (!out.some((x) => x.toLowerCase() === login.toLowerCase())) out.push(login);
+  }
+  return out;
+}
 
 /**
  * POST /api/sections/editors
  *   { vertical, type, login, action: "grant" | "revoke" }  → Head of that vertical or a Superadmin
  *   { prHead: login, action: "grant" | "revoke" }           → Superadmin only
  *   { prHeads: [logins], action: "set" }                    → Superadmin only, the whole list at once
+ *   { officeBearers: [logins], action: "set" }              → Superadmin only, the whole list at once
+ *   { clubGrants: { <club section>: [logins] }, action: "set" } → Superadmin only, all club grants at once
  * Writes roles.json like the People screen: one conflict-checked commit on main naming who did it.
  */
 export async function POST(request: NextRequest) {
@@ -44,6 +63,31 @@ export async function POST(request: NextRequest) {
       const same = wanted.length === current.length && wanted.every((x) => current.some((c) => c.toLowerCase() === x.toLowerCase()));
       if (!same) roles.pr_heads = wanted;
       message = `chore(governance): update pr heads by @${user.login}`;
+    } else if (action === "set" && Array.isArray(body?.officeBearers)) {
+      // Owner decision 2026-12-01: only Superadmins appoint Office Bearers (never derived from the People page).
+      if (!canGrantClubSections(roles, user.login)) return NextResponse.json({ error: "Only a Superadmin can appoint Office Bearers." }, { status: 403 });
+      const wanted = parseLogins(body.officeBearers);
+      if (!wanted) return NextResponse.json({ error: wanted === null ? "Not a GitHub username." : "Bad request." }, { status: 400 });
+      // Same people in another order is not a change (nothing is committed).
+      if (!sameLogins(wanted, live.office_bearers || [])) roles.office_bearers = wanted;
+      message = `chore(governance): update office bearers by @${user.login}`;
+    } else if (action === "set" && body?.clubGrants !== undefined) {
+      if (!canGrantClubSections(roles, user.login)) return NextResponse.json({ error: "Only a Superadmin can give access to club sections." }, { status: 403 });
+      const grants = body.clubGrants;
+      if (!grants || typeof grants !== "object" || Array.isArray(grants)) return NextResponse.json({ error: "Bad request." }, { status: 400 });
+      const next: Record<string, string[]> = {};
+      for (const [type, logins] of Object.entries(grants as Record<string, unknown>)) {
+        if (!(CLUB_GRANTABLE_SECTION_TYPES as readonly string[]).includes(type)) return NextResponse.json({ error: `"${type}" can't be given as club access.` }, { status: 400 });
+        if (!Array.isArray(logins)) return NextResponse.json({ error: "Bad request." }, { status: 400 });
+        const list = parseLogins(logins);
+        if (!list) return NextResponse.json({ error: "Not a GitHub username." }, { status: 400 });
+        next[type] = list;
+      }
+      const normalized = normalizeClubGrants(next);
+      const liveGrants = live.club_section_editors || {};
+      const types = new Set([...Object.keys(normalized), ...Object.keys(liveGrants)]);
+      if ([...types].some((t) => !sameLogins(normalized[t] || [], liveGrants[t] || []))) roles.club_section_editors = normalized;
+      message = `chore(governance): update club section access by @${user.login}`;
     } else if (action === "set") {
       // Save all of one vertical's section access at once (the Sections screen's "Save access" button).
       const { vertical, editors } = body || {};
@@ -103,10 +147,10 @@ export async function POST(request: NextRequest) {
     }
     // Nothing to commit (revoking access that was never granted, appointing someone already appointed): don't write an identical roles.json.
     if (JSON.stringify(roles) === JSON.stringify(live)) {
-      return NextResponse.json({ message: "No change.", sectionEditors: live.section_editors, prHeads: isSuper ? live.pr_heads : undefined });
+      return NextResponse.json({ message: "No change.", sectionEditors: live.section_editors, prHeads: isSuper ? live.pr_heads : undefined, ...superLists(isSuper, live) });
     }
     await writeRolesAndSyncCodeowners(roles, user.token, { name: user.name, email: `${user.login}@users.noreply.github.com`, message }, sha);
-    return NextResponse.json({ message: "Saved.", sectionEditors: roles.section_editors, prHeads: isSuper ? roles.pr_heads : undefined });
+    return NextResponse.json({ message: "Saved.", sectionEditors: roles.section_editors, prHeads: isSuper ? roles.pr_heads : undefined, ...superLists(isSuper, roles) });
   } catch (e) {
     if (e instanceof RolesConflictError) return NextResponse.json({ error: e.message }, { status: 409 });
     console.error("Section editors error:", e);

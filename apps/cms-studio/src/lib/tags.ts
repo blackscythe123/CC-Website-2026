@@ -1,4 +1,5 @@
-const MAX_TAG_LENGTH = 32;
+/** The longest a single tag may be (the editor cuts longer ones). The article schema sets no limit on how many tags a post has. */
+export const MAX_TAG_LENGTH = 32;
 
 /** Adds a typed tag to the list: trims, drops commas and a leading "#", ignores empty and duplicate (case-insensitive) tags. */
 export function addTag(tags: string[], raw: string): string[] {

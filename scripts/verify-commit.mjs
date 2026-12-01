@@ -66,7 +66,7 @@ const cmsSelfPublishedRegex = new RegExp(
 // A portal-section change (events, projects, leaderboard, people, ...) published from the CMS Sections screen
 // by someone allowed to edit that section (docs/designs/vertical-sections.md).
 const cmsSectionEditedRegex = new RegExp(
-  `^(?:Published|Section-edited)-by: @(${GH_USER}) <\\1@users\\.noreply\\.github\\.com> \\((superadmin|vertical_head|pr_head|editor)\\)$`
+  `^(?:Published|Section-edited)-by: @(${GH_USER}) <\\1@users\\.noreply\\.github\\.com> \\((superadmin|vertical_head|pr_head|office_bearer|editor)\\)$`
 );
 // Studio squash subjects: feat (publish/edit/track), chore (unpublish, remove track) — see buildMergeSubject.
 const cmsSubjectRegex = /^(?:feat|chore)\([a-z0-9-]+\):\s+.+\s\(#\d+\)$/;

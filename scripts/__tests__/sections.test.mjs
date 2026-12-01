@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { SECTION_TYPES, VERTICAL_SECTION_TYPES, rankEntries, validateSectionsConfig, parseSectionPath, validateJsonSection } from "../../packages/content-schema/src/sections.mjs";
+import { SECTION_TYPES, VERTICAL_SECTION_TYPES, CLUB_SECTION_TYPES, rankEntries, validateSectionsConfig, parseSectionPath, validateJsonSection } from "../../packages/content-schema/src/sections.mjs";
 import { shouldDeployApp } from "../lib/affected-apps.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -86,6 +86,15 @@ test("extension rule: every section type is registered in the schema, the portal
     assert.ok(SECTION_TYPES[type].label, type);
     assert.ok(blocks.includes(type.includes("-") ? `'${type}'` : `${type}:`), `VerticalPortalHome has no renderer for "${type}"`);
     assert.equal(validateSectionsConfig({ version: 1, sections: [{ type }] }).ok, true, type);
+  }
+  // The Club's sections (main site) follow the same rule: schema, main-site renderer, CMS.
+  const club = fs.readFileSync(path.join(repoRoot, "packages/scrapbook-ui/src/components/ClubSection.tsx"), "utf8");
+  const clubBlocks = club.slice(club.indexOf("const blocks"));
+  const mainHome = fs.readFileSync(path.join(repoRoot, "apps/main-portal/src/components/ScrollHome.tsx"), "utf8");
+  for (const type of CLUB_SECTION_TYPES) {
+    assert.ok(SECTION_TYPES[type].label, type);
+    assert.ok(clubBlocks.includes(type.includes("-") ? `'${type}'` : `${type}:`) || mainHome.includes(`section-${type}`), `the main site has no renderer for club section "${type}"`);
+    assert.equal(validateSectionsConfig({ version: 1, sections: [{ type }] }, "club").ok, true, type);
   }
   const cms = fs.readdirSync(path.join(repoRoot, "apps/cms-studio/src"), { recursive: true }).map(String).map((f) => f.replaceAll("\\", "/"))
     // the Sections screen UI only (not its API, lib or tests)

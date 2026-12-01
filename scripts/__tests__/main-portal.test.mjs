@@ -8,11 +8,11 @@ import { homePages, landingCommands, fallbackRoute } from "../../apps/main-porta
 
 const src = path.resolve(import.meta.dirname, "../../apps/main-portal/src");
 const read = (f) => fs.readFileSync(path.join(src, f), "utf8");
-const none = { projects: false, events: false, people: false, roadmap: false };
-const all = { projects: true, events: true, people: true, roadmap: true };
+const none = { clubSections: [] };
+const all = { clubSections: ["events", "roadmap", "people"] };
 
 test("landing terminal only offers sections that exist", () => {
-  assert.deepEqual(landingCommands(none).map(([c]) => c), ["about", "verticals", "projects", "events", "blogs", "people", "roadmap", "join"]);
+  assert.deepEqual(landingCommands(none).map(([c]) => c), ["about", "verticals", "projects", "blogs", "join"]);
   assert.deepEqual(landingCommands(all).map(([c]) => c),
     ["about", "verticals", "projects", "events", "blogs", "people", "roadmap", "join"]);
   // every offered command is either a home section or a real page

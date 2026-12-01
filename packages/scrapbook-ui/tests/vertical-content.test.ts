@@ -44,8 +44,9 @@ test('published configuration keeps the original section plans, including empty 
   'competitive-programming':['projects','events','blogs','leaderboard','resources','roadmap'],
   cybersecurity:['projects','events','blogs','leaderboard','resources'],
   ssnhacks:['events','hackathon-calendar','find-people','hall-of-fame','blogs','senior-tapes','q-and-a'],
+  'open-source':['blogs','resources','hall-of-fame'],
  };
- for(const slug of ['ar-vr-game-dev','design-ui-ux','full-stack','open-source'])expected[slug]=['projects','events','blogs'];
+ for(const slug of ['ar-vr-game-dev','design-ui-ux','full-stack'])expected[slug]=['projects','events','blogs'];
  for(const [slug,types] of Object.entries(expected)){
   const config=JSON.parse(fs.readFileSync(new URL(`../../../content/verticals/${slug}/sections.json`,import.meta.url),'utf8'));
   assert.deepEqual(config.sections.map((s:{type:string})=>s.type),types,slug);

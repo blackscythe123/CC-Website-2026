@@ -12,6 +12,7 @@ import { useQueryState } from "@/lib/hooks/useStudioState";
 import { Button, ConfirmDialog, Dialog, Field, Input, Select, Skeleton, TabPanel, Tabs } from "@/components/ui";
 import AssignRoleCard, { type CandidateUser } from "@/components/people/AssignRoleCard";
 import { SuperadminsCard, VerticalTeams, type RemoveTarget } from "@/components/people/TeamCards";
+import OfficeBearersCard from "@/components/people/OfficeBearersCard";
 import { ApplicationsList, ApplyDialog, JoinVerticalView, type BulkDecision, type DecisionOutcome } from "@/components/people/Applications";
 import BulkAddPanel from "@/components/people/BulkAddPanel";
 import { ROLE_LABEL, applyReviewLocally, filterTeam, mergeConfirmedReviews, type RoleFilter } from "@/components/people/shared";
@@ -329,6 +330,7 @@ export default function TeamAndRolesPage() {
                     </div>
                   </div>
                   <SuperadminsCard roles={shownRoles!} roleInfo={roleInfo} onRemove={setRemoving} />
+                  {roleInfo?.role === "superadmin" ? <OfficeBearersCard officeBearers={roles.office_bearers || []} onSaved={(list) => setRoles((r) => (r ? { ...r, office_bearers: list } : r))} /> : null}
                   <VerticalTeams roles={shownRoles!} roleInfo={roleInfo} onRemove={setRemoving} onMove={(t) => { setMoveTo(""); setMoving(t); }} />
                 </>
               ) : null}

@@ -1,3 +1,5 @@
+import { CLUB_SECTION_TYPES } from "@coding-club/content-schema/sections";
+
 /** The draft access list differs from what is saved (order and letter case don't matter). */
 export function accessChanged(saved: Record<string, string[]>, draft: Record<string, string[]>): boolean {
   const norm = (m: Record<string, string[]>) =>
@@ -85,6 +87,14 @@ export function nextDraft(o: {
   if (!o.sameVertical) return o.saved;
   return accessChanged(o.previousSaved, o.draft) ? o.draft : o.saved;
 }
+
+/** Club sections a Superadmin can give access to, one by one: every club section except People (it has its own rules). */
+export function clubAccessTypes(): string[] {
+  return CLUB_SECTION_TYPES.filter((t) => t !== "people");
+}
+
+/** The staged club access differs from what is saved (order, letter case and empty lists do not matter). */
+export const clubAccessChanged = accessChanged;
 
 /** PR Heads as one list (order and letter case don't matter). */
 export function prHeadsChanged(saved: string[], draft: string[]): boolean {

@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { SECTION_TYPES, CONFIG_SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType, type ConfigSectionType } from "@coding-club/content-schema/sections";
+import { SECTION_TYPES, CONFIG_SECTION_TYPES, CLUB_SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType, type ConfigSectionType } from "@coding-club/content-schema/sections";
 import { GRANTABLE_SECTION_TYPES } from "@/lib/sections-auth";
 import { Badge, Button, Card, IconButton, Input, PersonName, Select } from "@/components/ui";
+import SortableList from "@/components/ui/SortableList";
+import { moveItem } from "@/components/ui/sortableSteps";
 import AddByUsername from "@/components/people/AddByUsername";
 import { usePeopleNames } from "@/lib/hooks/usePeople";
 import { useToast } from "@/components/toast/ToastProvider";
@@ -13,7 +15,7 @@ import { useConfirmed, useUnsavedGuard } from "@/lib/hooks/useStudioState";
 import { scopeName } from "./sectionForms";
 import { useReportDirty } from "./useReportDirty";
 import { everyoneHas, hasAccess, setAccess, setPersonAccess, setSectionAccess, strayLogins } from "./accessGrid";
-import { accessChanged, configSaveState, nextDraft, prHeadsChanged, stageLogin } from "./sectionsState";
+import { accessChanged, clubAccessChanged, clubAccessTypes, configSaveState, nextDraft, prHeadsChanged, stageLogin } from "./sectionsState";
 export { accessChanged };
 
 export interface ManagedVertical {
@@ -32,19 +34,21 @@ interface Row {
   title: string;
 }
 
-function rowsFrom(data: { sections?: { type: ConfigType; title?: string }[] } | null): Row[] {
+/** The Club has no Blogs row: its sections are the club types only (owner decision 2026-12-01). */
+function rowsFrom(data: { sections?: { type: ConfigType; title?: string }[] } | null, scope: string): Row[] {
   const saved = data?.sections ?? [];
-  const listed = saved.some(s=>s.type==="blogs")?saved:[{type:"blogs" as const},...saved];
+  const isClub = scope === "club";
+  const listed = isClub || saved.some(s=>s.type==="blogs")?saved:[{type:"blogs" as const},...saved];
   const on: Row[] = listed.map((s) => ({ type: s.type, on: true, title: s.title ?? "" }));
-  const off: Row[] = CONFIG_SECTION_TYPES.filter((t) => !listed.some((s) => s.type === t)).map((type) => ({ type, on: false, title: "" }));
+  const off: Row[] = (isClub ? (CLUB_SECTION_TYPES as ConfigType[]) : CONFIG_SECTION_TYPES).filter((t) => !listed.some((s) => s.type === t)).map((type) => ({ type, on: false, title: "" }));
   return [...on, ...off];
 }
 
 type ConfigData = { sections?: { type: ConfigType; title?: string }[] } | null;
 
 /** Whether the edited list shows something different from what is saved (no file = nothing switched on). */
-export function configChanged(saved: ConfigData, next: { version?: number; sections: { type: string; title?: string }[] }): boolean {
-  const key = (list: { type: string; title?: string }[]) => JSON.stringify((list.some(s=>s.type==="blogs")?list:[{type:"blogs"},...list]).map((s) => [s.type, s.title?.trim() || ""]));
+export function configChanged(saved: ConfigData, next: { version?: number; sections: { type: string; title?: string }[] }, scope?: string): boolean {
+  const key = (list: { type: string; title?: string }[]) => JSON.stringify((scope==="club"||list.some(s=>s.type==="blogs")?list:[{type:"blogs"},...list]).map((s) => [s.type, s.title?.trim() || ""]));
   return key(saved?.sections ?? []) !== key(next.sections);
 }
 
@@ -68,16 +72,16 @@ export function ConfigPanel({
   onSubmit: (data: unknown) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [rows, setRows] = useState<Row[]>(() => rowsFrom(data));
+  const [rows, setRows] = useState<Row[]>(() => rowsFrom(data, scope));
   const [seenData, setSeenData] = useState(data);
   const [showErrors, setShowErrors] = useState(false);
   const payload = { version: 1, sections: rows.filter((r) => r.on).map((r) => ({ type: r.type, ...(r.title.trim() ? { title: r.title.trim() } : {}) })) };
-  const errors = validateSectionsConfig(payload).errors;
-  const changed = configChanged(data, payload);
+  const errors = validateSectionsConfig(payload, scope).errors;
+  const changed = configChanged(data, payload, scope);
   // Fresh data from GitHub replaces the rows only when nothing was edited (never wipe unsaved rows).
   if (JSON.stringify(seenData?.sections ?? []) !== JSON.stringify(data?.sections ?? [])) {
     setSeenData(data);
-    if (!configChanged(seenData, payload)) setRows(rowsFrom(data));
+    if (!configChanged(seenData, payload, scope)) setRows(rowsFrom(data, scope));
   }
   const save = configSaveState({ changed, requestOpen, settling });
   useUnsavedGuard(save.dirty);
@@ -97,12 +101,18 @@ export function ConfigPanel({
       <div>
         <h3 className="text-base font-bold">Shown on the portal</h3>
         <p className="mt-0.5 text-sm text-muted">
-          Choose which sections {scopeName(scope)}&apos;s website shows, and in what order. Blogs are always shown, but can be moved within the list.
+          Choose which sections {scopeName(scope)}&apos;s website shows, and in what order. {scope === "club" ? "Turn sections on or off and move them in the list." : "Blogs are always shown, but can be moved within the list."}
         </p>
       </div>
-      <ul className="space-y-2">
-        {rows.map((r, i) => (
-          <li key={r.type} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
+      <SortableList
+        className="space-y-2"
+        items={rows}
+        getId={(r) => r.type}
+        label={(r) => configLabel(r.type)}
+        onMove={(from, to) => setRows((rs) => moveItem(rs, from, to))}
+        renderItem={(r, i, handle) => (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2">
+            {handle}
             <label className="flex min-w-36 flex-1 items-center gap-2 text-sm font-semibold">
               <input type="checkbox" checked={r.on} disabled={r.type==="blogs"} onChange={(e) => patch(i, { on: e.target.checked })} className="h-4 w-4" />
               {configLabel(r.type)}
@@ -118,9 +128,10 @@ export function ConfigPanel({
             />
             <IconButton icon={ArrowUp} size="sm" label={`Move ${configLabel(r.type)} up`} disabled={i === 0} onClick={() => move(i, -1)} />
             <IconButton icon={ArrowDown} size="sm" label={`Move ${configLabel(r.type)} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
-          </li>
-        ))}
-      </ul>
+          </div>
+        )}
+      />
+
       {showErrors && errors.length ? (
         <ul className="list-disc rounded-lg bg-danger-bg p-3 pl-7 text-sm text-danger" role="alert">
           {errors.map((e) => (
@@ -457,6 +468,114 @@ export function PrHeadsPanel({
         ) : null}
         <Button variant="primary" disabled={!dirty} loading={busy} onClick={() => void save()}>
           Save PR Heads
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * Club access (Superadmin only): who may edit each club section besides Office Bearers. Same staged pattern as
+ * access: changes stay on screen until "Save club access" stores the whole set in one commit.
+ */
+export function ClubAccessPanel({
+  grants,
+  onChanged,
+  onDirtyChange,
+}: {
+  grants: Record<string, string[]>;
+  onChanged: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [saved, setConfirmed] = useConfirmed(grants, "club", (a, b) => !clubAccessChanged(a, b));
+  const savedKey = JSON.stringify(saved);
+  const [draft, setDraft] = useState<Record<string, string[]>>(saved);
+  const [seen, setSeen] = useState({ key: savedKey, saved });
+  if (savedKey !== seen.key) {
+    setSeen({ key: savedKey, saved });
+    setDraft(nextDraft({ draft, previousSaved: seen.saved, saved, sameVertical: true }));
+  }
+  const dirty = clubAccessChanged(saved, draft);
+  useUnsavedGuard(dirty);
+  useReportDirty(dirty, onDirtyChange);
+
+  const stage = (type: string, login: string) => {
+    const r = stageLogin(draft[type] || [], login);
+    if (r.problem) return toast.info(r.problem);
+    setDraft((d) => ({ ...d, [type]: r.list }));
+  };
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { ok, data } = await readApiJson(
+        await fetch("/api/sections/editors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set", clubGrants: draft }) })
+      );
+      if (!ok) throw new Error(data.error || "Could not save club access");
+      setConfirmed((data.clubGrants as Record<string, string[]> | undefined) ?? draft);
+      if (data.message === "No change.") toast.info("Nothing to save.");
+      else {
+        toast.success("Club access saved.");
+        onChanged();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save club access");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="space-y-3">
+      <div>
+        <h3 className="text-base font-bold">Club access</h3>
+        <p className="mt-0.5 text-sm text-muted">
+          Office Bearers can already edit every club section except People. Give anyone else access to one club section, then press Save club access.
+        </p>
+      </div>
+      <ul className="space-y-3">
+        {clubAccessTypes().map((t) => (
+          <li key={t} className="rounded-lg border border-border p-3">
+            <p className="text-sm font-semibold">{accessLabel(t)}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {(draft[t] || []).length === 0 ? <span className="text-[13px] text-muted">Only Superadmins and Office Bearers so far.</span> : null}
+              {(draft[t] || []).map((g) => (
+                <Badge key={g} tone="accent">
+                  <PersonName login={g} size={18} />
+                  <button
+                    type="button"
+                    aria-label={`Remove @${g} from ${accessLabel(t)}`}
+                    className="ml-0.5 rounded-full hover:text-danger"
+                    disabled={busy}
+                    onClick={() => setDraft((d) => ({ ...d, [t]: (d[t] || []).filter((x) => x !== g) }))}
+                  >
+                    <X className="h-3 w-3" aria-hidden />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+            <div className="mt-2">
+              <AddByUsername
+                id={`club-access-${t}`}
+                busy={busy}
+                problem={(login) => ((draft[t] || []).some((x) => x.toLowerCase() === login.toLowerCase()) ? `@${login} is already in the list.` : null)}
+                onAdd={(login) => stage(t, login)}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-3">
+        {dirty ? <span className="text-[13px] font-semibold text-warning">Unsaved changes</span> : null}
+        {dirty ? (
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDraft(saved)}>
+            Undo
+          </Button>
+        ) : null}
+        <Button variant="primary" disabled={!dirty} loading={busy} onClick={() => void save()}>
+          Save club access
         </Button>
       </div>
     </Card>

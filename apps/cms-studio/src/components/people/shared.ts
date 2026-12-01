@@ -87,3 +87,42 @@ export function filterTeam(roles: ClubRoles, query: string, role: RoleFilter, na
 export function visibleApplications<T extends { status: string }>(requests: T[], filter: "pending" | "all"): T[] {
   return filter === "all" ? requests : requests.filter((r) => r.status === "pending");
 }
+
+/** What each role can do, in plain words. The role pickers (Apply, Add or change a role) all read this one list. */
+export const ROLE_ABOUT: Record<UserRoleType, string> = {
+  superadmin: "run every vertical and the whole club",
+  vertical_head: "lead the vertical",
+  deputy: "also review articles",
+  member: "write articles",
+};
+
+/** "Member: write articles". */
+export const roleOptionText = (role: UserRoleType): string => `${ROLE_LABEL[role]}: ${ROLE_ABOUT[role]}`;
+
+export interface ChipTag {
+  label: string;
+  tone: "success" | "info" | "warning" | "neutral" | "accent";
+}
+
+/** The visible tag on a known-contributor chip, from the status the roles API gives (no status or a plain collaborator = no role). */
+export function chipTag(status: string | undefined): ChipTag {
+  const s = (status || "").toLowerCase();
+  if (s.startsWith("applicant")) return { label: "Applied", tone: "warning" };
+  if (s.startsWith("super")) return { label: "Superadmin", tone: "accent" };
+  if (s.includes("head")) return { label: "Head", tone: "accent" };
+  if (s.startsWith("deputy")) return { label: "Deputy", tone: "info" };
+  if (s.startsWith("member")) return { label: "Member", tone: "success" };
+  return { label: "No role", tone: "neutral" };
+}
+
+/** Known contributors narrowed as the user types: login, real name or tag, any case, "@" ignored. */
+export function filterCandidates<T extends { login: string; name?: string; status?: string }>(list: T[], query: string, names: Record<string, string> = {}): T[] {
+  const q = query.trim().replace(/^@/, "").toLowerCase();
+  if (!q) return list;
+  return list.filter(
+    (c) =>
+      c.login.toLowerCase().includes(q) ||
+      (c.name || names[c.login.toLowerCase()] || "").toLowerCase().includes(q) ||
+      chipTag(c.status).label.toLowerCase().includes(q)
+  );
+}

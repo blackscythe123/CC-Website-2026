@@ -56,9 +56,19 @@ const CLUB_TEAM_ALIASES: Record<string, string> = {
   publicrelations: "pr",
 };
 
-const HEAD = new Set(["lead", "head", "verticallead", "verticalhead"]);
-const DEPUTY = new Set(["subhead", "sublead", "deputy", "deputylead", "deputyhead", "colead"]);
-const MEMBER = new Set(["member", "members"]);
+/**
+ * The titles that give a Studio role, as people write them. The parser below and the hint on the Bulk add screen
+ * both read this one list, so what the screen says is always what the parser does.
+ */
+export const DESIGNATION_TITLES: Record<BulkRole, readonly string[]> = {
+  vertical_head: ["Lead", "Head", "Vertical Lead", "Vertical Head"],
+  deputy: ["Sub Lead", "Subhead", "Deputy", "Deputy Lead", "Deputy Head", "Co Lead"],
+  member: ["Member", "Members"],
+};
+const titleSet = (role: BulkRole) => new Set(DESIGNATION_TITLES[role].map(key));
+const HEAD = titleSet("vertical_head");
+const DEPUTY = titleSet("deputy");
+const MEMBER = titleSet("member");
 
 export interface ParsedRow {
   /** 1-based position among the pasted rows. */

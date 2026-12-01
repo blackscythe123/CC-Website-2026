@@ -16,6 +16,7 @@ import { ApplicationsList, ApplyDialog, JoinVerticalView, type BulkDecision, typ
 import BulkAddPanel from "@/components/people/BulkAddPanel";
 import { ROLE_LABEL, applyReviewLocally, filterTeam, mergeConfirmedReviews, type RoleFilter } from "@/components/people/shared";
 import { ALL_VERTICALS } from "@/lib/verticals";
+import { seedPeople } from "@/lib/hooks/usePeople";
 
 /** Where the names, titles and photos on the public People page are edited. */
 const PEOPLE_PAGE_HREF = "/admin/sections?scope=club&type=people";
@@ -82,7 +83,10 @@ export default function TeamAndRolesPage() {
           .then(({ ok, data }) => {
             if (!ok) throw new Error(data.error || "Couldn't load the team");
             if (data.roles) setRoles(data.roles as ClubRoles);
-            if (data.candidates) setCandidates(data.candidates as CandidateUser[]);
+            if (data.candidates) {
+              setCandidates(data.candidates as CandidateUser[]);
+              seedPeople(data.candidates as CandidateUser[]);
+            }
           })
           .catch((err) => {
             failed = failed || (err instanceof Error ? err.message : "Couldn't load the team");

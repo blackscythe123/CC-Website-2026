@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, CalendarPlus, ClipboardPaste, Download, FileSpreadsheet, GripVertical, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarPlus, ClipboardPaste, Download, FileSpreadsheet, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { rankEntries, validateJsonSection, type Leaderboard } from "@coding-club/content-schema/sections";
 import { Badge, Button, Card, Field, IconButton, Input, Select, Textarea } from "@/components/ui";
+import SortableList from "@/components/ui/SortableList";
 import { fingerprint } from "@/lib/hooks/useStudioState";
 import { slugify } from "./sectionForms";
 import { useReportDirty } from "./useReportDirty";
@@ -307,7 +308,6 @@ export default function LeaderboardEditor({
   const [showErrors, setShowErrors] = useState(false);
   // The last change that replaced or removed data, so it can be taken back.
   const [undo, setUndo] = useState<{ label: string; before: BoardDraft[] } | null>(null);
-  const [drag, setDrag] = useState<{ bi: number; ei: number } | null>(null);
   const baseline = useRef<string | null>(null);
   if (baseline.current === null) baseline.current = boardsSnapshot(boards);
   const dirty = boardsSnapshot(boards) !== baseline.current;
@@ -400,32 +400,15 @@ export default function LeaderboardEditor({
               ) : null}
               {b.csvMessage ? <p className="text-xs text-muted">{b.csvMessage}</p> : null}
 
-              {b.entries.map((e, ei) => (
-                <div
-                  key={ei}
-                  className={`flex flex-wrap items-center gap-2 ${drag && drag.bi === bi && drag.ei === ei ? "opacity-50" : ""}`}
-                  onDragOver={(ev) => drag && drag.bi === bi && ev.preventDefault()}
-                  onDrop={(ev) => {
-                    ev.preventDefault();
-                    if (drag && drag.bi === bi && drag.ei !== ei) update(bi, { entries: moveEntry(b.entries, drag.ei, ei) });
-                    setDrag(null);
-                  }}
-                >
-                  <span
-                    draggable
-                    role="img"
-                    aria-label={`Drag row ${ei + 1} to move it`}
-                    title="Drag to move"
-                    className="cursor-grab text-muted"
-                    onDragStart={(ev) => {
-                      ev.dataTransfer.effectAllowed = "move";
-                      ev.dataTransfer.setData("text/plain", String(ei));
-                      setDrag({ bi, ei });
-                    }}
-                    onDragEnd={() => setDrag(null)}
-                  >
-                    <GripVertical className="h-4 w-4" aria-hidden />
-                  </span>
+              <SortableList
+                className="space-y-2"
+                items={b.entries}
+                getId={(_e, ei) => `${bi}-${ei}`}
+                label={(e, ei) => `row ${ei + 1}${e.name ? ` (${e.name})` : ""}`}
+                onMove={(from, to) => update(bi, { entries: moveEntry(b.entries, from, to) })}
+                renderItem={(e, ei, handle) => (
+                <div className="flex flex-wrap items-center gap-2">
+                  {handle}
                   <Badge tone="neutral" className="w-9 justify-center" title="Rank (ties share a rank)">
                     #{rankOf.get(ei)}
                   </Badge>
@@ -451,7 +434,8 @@ export default function LeaderboardEditor({
                     onClick={() => update(bi, { entries: b.entries.filter((_, j) => j !== ei) })}
                   />
                 </div>
-              ))}
+                )}
+              />
               <div className="flex flex-wrap justify-between gap-2">
                 <Button size="sm" icon={Plus} onClick={() => update(bi, { entries: [...b.entries, emptyEntry()] })}>
                   Add a row

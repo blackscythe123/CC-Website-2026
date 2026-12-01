@@ -8,6 +8,8 @@ import { Badge, Button, Card, IconButton, Input, PersonName, Select } from "@/co
 import SortableList from "@/components/ui/SortableList";
 import { moveItem } from "@/components/ui/sortableSteps";
 import AddByUsername from "@/components/people/AddByUsername";
+import PersonPicker from "@/components/people/PersonPicker";
+import { orderPeople, type PickerPerson } from "@/components/people/pickerPeople";
 import { usePeopleNames } from "@/lib/hooks/usePeople";
 import { useToast } from "@/components/toast/ToastProvider";
 import { readApiJson } from "@/lib/hooks/apiClient";
@@ -251,9 +253,7 @@ export function AccessPanel({
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [picks, setPicks] = useState<Record<string, string>>({});
   const [view, setView] = useState<"list" | "grid">("list");
-  const names = usePeopleNames(managed.people.map((p) => p.login));
   // What the last save returned; shown until the (possibly lagging) re-read from GitHub catches up.
   const fromServer = managed.editors || {};
   const [saved, setConfirmed] = useConfirmed(fromServer, managed.vertical, (a, b) => !accessChanged(a, b));
@@ -309,7 +309,6 @@ export function AccessPanel({
             {GRANTABLE_SECTION_TYPES.map((t) => {
               const granted = draft[t] || [];
               const options = managed.people.filter((p) => !granted.some((g) => g.toLowerCase() === p.login.toLowerCase()));
-              const pick = picks[t] || "";
               return (
                 <li key={t} className="rounded-lg border border-border p-3">
                   <p className="text-sm font-semibold">{accessLabel(t)}</p>
@@ -329,31 +328,13 @@ export function AccessPanel({
                       </Badge>
                     ))}
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Select
-                      aria-label={`Add someone to ${accessLabel(t)}`}
-                      className="w-56"
-                      value={pick}
-                      onChange={(e) => setPicks((p) => ({ ...p, [t]: e.target.value }))}
-                    >
-                      <option value="">{options.length ? "Pick a person..." : "No one left to add"}</option>
-                      {options.map((p) => (
-                        <option key={p.login} value={p.login}>
-                          {names[p.login.toLowerCase()] ? `${names[p.login.toLowerCase()]} (@${p.login}, ${p.role})` : `@${p.login} (${p.role})`}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
-                      size="sm"
-                      icon={Plus}
-                      disabled={!pick}
-                      onClick={() => {
-                        setDraft((d) => ({ ...d, [t]: [...(d[t] || []), pick] }));
-                        setPicks((p) => ({ ...p, [t]: "" }));
-                      }}
-                    >
-                      Add
-                    </Button>
+                  <div className="mt-2">
+                    <PersonPicker
+                      label={`Add someone to ${accessLabel(t)}`}
+                      people={orderPeople(options.map((p) => ({ ...p, vertical: managed.vertical })))}
+                      verticalName={scopeName}
+                      onPick={(login) => setDraft((d) => ({ ...d, [t]: [...(d[t] || []), login] }))}
+                    />
                   </div>
                 </li>
               );
@@ -480,10 +461,13 @@ export function PrHeadsPanel({
  */
 export function ClubAccessPanel({
   grants,
+  people = [],
   onChanged,
   onDirtyChange,
 }: {
   grants: Record<string, string[]>;
+  /** Everyone the picker offers (Heads, Deputies, Members, PR Heads), in order. */
+  people?: PickerPerson[];
   onChanged: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -556,9 +540,17 @@ export function ClubAccessPanel({
                 </Badge>
               ))}
             </div>
-            <div className="mt-2">
+            <div className="mt-2 space-y-3">
+              <PersonPicker
+                label={`Add someone to ${accessLabel(t)}`}
+                people={people.filter((p) => !(draft[t] || []).some((x) => x.toLowerCase() === p.login.toLowerCase()))}
+                verticalName={scopeName}
+                disabled={busy}
+                onPick={(login) => stage(t, login)}
+              />
               <AddByUsername
                 id={`club-access-${t}`}
+                label="Or add any GitHub username"
                 busy={busy}
                 problem={(login) => ((draft[t] || []).some((x) => x.toLowerCase() === login.toLowerCase()) ? `@${login} is already in the list.` : null)}
                 onAdd={(login) => stage(t, login)}

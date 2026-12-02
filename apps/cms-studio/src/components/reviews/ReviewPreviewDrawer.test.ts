@@ -5,6 +5,7 @@ import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
 import ReviewPreviewDrawer, { type PreviewArticle } from "./ReviewPreviewDrawer";
 import { approveOutcome } from "./approveOutcome";
 import { changeKind } from "./changeKind";
+import { FULL_NAME } from "@/lib/repo";
 
 // The real Drawer is a browser portal; render its header actions and body in place instead.
 vi.mock("@/components/ui", async (orig) => {
@@ -51,7 +52,7 @@ describe("the review preview's images", () => {
     ...article, headSha: sha, coverImage: "/uploads/1-cover.webp",
     markdownBody: "Text\n\n![A meme](/uploads/2-meme.webp)\n\n![Elsewhere](https://example.com/x.png)",
   };
-  const raw = (file: string) => `https://raw.githubusercontent.com/blackscythe123/CC-Website-2026/${sha}/apps/main-portal/public/uploads/${file}`;
+  const raw = (file: string) => `https://raw.githubusercontent.com/${FULL_NAME}/${sha}/apps/main-portal/public/uploads/${file}`;
 
   it("a_request_preview_shows_images_that_only_exist_on_its_branch", () => {
     const html = render({ article: withImages });

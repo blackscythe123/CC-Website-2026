@@ -65,9 +65,9 @@ test("own app, content and cms-studio rules still hold", () => {
   assert.equal(deploys("oss-portal", ["content/verticals/ai-ml/posts/a.md"]), false);
 });
 
-test("real repo: scrapbook-ui does not redeploy cms-studio but does redeploy main-portal", () => {
+test("real repo: shared portal URL helpers redeploy CMS previews and the main portal", () => {
   const files = ["packages/scrapbook-ui/src/components/X.tsx"];
-  assert.equal(shouldDeployApp("cms-studio", files).build, false);
+  assert.equal(shouldDeployApp("cms-studio", files).build, true);
   assert.equal(shouldDeployApp("main-portal", files).build, true);
   assert.ok(DEPLOYABLE_APPS.includes("cms-studio"));
 });

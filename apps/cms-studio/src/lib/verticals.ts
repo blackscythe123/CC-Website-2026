@@ -1,4 +1,5 @@
 import portals from "../../../../content/club/portals.json";
+import {postUrl} from "@coding-club/scrapbook-ui/portals";
 
 export type VerticalIconKey =
   | "brain"
@@ -64,6 +65,5 @@ export function verticalLabel(slug: string): string {
  * https://<portal domain>/posts/<slug>; a club post lives on the main site at <main>/blog/club/<slug>.
  */
 export function publicPostUrl(vertical: string, slug: string): string {
-  const v = vertical === CLUB_VERTICAL.slug ? undefined : getVertical(vertical);
-  return v ? `https://${v.domain}/posts/${slug}` : `${MAIN_PORTAL_URL}/blog/club/${slug}`;
+  return new URL(postUrl(vertical, slug), MAIN_PORTAL_URL + "/").toString();
 }

@@ -23,7 +23,8 @@
     "next": "16.4.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "sanitize-html": "^2.18.1"
+    "sanitize-html": "^2.18.1",
+    "@coding-club/scrapbook-ui": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

@@ -33,3 +33,11 @@ describe("verticals", () => {
     expect(source).not.toMatch(/\.codingclub\.tech/);
   });
 });
+
+// CMS and public readers must share the canonical post-link builder.
+it("CMS preview links delegate to the shared postUrl helper",()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,"../verticals.ts"),"utf8");
+ expect(source).toContain('import {postUrl} from "@coding-club/scrapbook-ui/portals"');
+ expect(source).toContain('postUrl(vertical, slug)');
+ expect(publicPostUrl('unknown-vertical','x')).toBe(`${MAIN_PORTAL_URL}/blog`);
+});

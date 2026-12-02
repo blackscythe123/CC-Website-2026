@@ -10,7 +10,7 @@ test('navigation, SEO and CMS preview links follow a completely new domain regis
  try{
   const portals=JSON.parse(fs.readFileSync(path.join(root,'content/club/portals.json'),'utf8')).map((p:any)=>({...p,domain:p.isDefault?'club.example.org':`${p.vertical}.club.example.org`}));
   const files=['packages/scrapbook-ui/src/portals.ts','packages/scrapbook-ui/src/portal-seo.ts','apps/main-portal/src/lib/site.ts','apps/cms-studio/src/lib/verticals.ts'];
-  for(const file of files){fs.mkdirSync(path.dirname(path.join(tmp,file)),{recursive:true});fs.copyFileSync(path.join(root,file),path.join(tmp,file));}
+  for(const file of files){fs.mkdirSync(path.dirname(path.join(tmp,file)),{recursive:true});const source=fs.readFileSync(path.join(root,file),'utf8').replace('from "@coding-club/scrapbook-ui/portals"','from "../../../../packages/scrapbook-ui/src/portals"');fs.writeFileSync(path.join(tmp,file),source);}
   fs.mkdirSync(path.join(tmp,'content/club'),{recursive:true});fs.writeFileSync(path.join(tmp,'content/club/portals.json'),JSON.stringify(portals));
   fs.writeFileSync(path.join(tmp,'check.ts'),`
    const assert=require('node:assert/strict');

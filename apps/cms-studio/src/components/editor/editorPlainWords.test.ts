@@ -94,7 +94,7 @@ describe("after submitting", () => {
       )
     );
     expect(html).toContain("waiting for review by the vertical");
-    expect(html).toContain("https://cc-full-stack-portal.vercel.app/posts/my-post");
+    expect(html).toContain("https://web.ssncc.in/posts/my-post");
     expect(html).toContain("See it in Reviews");
     expect(html).toContain("/admin/reviews?tab=mine");
     expect(html).toContain("Write another");

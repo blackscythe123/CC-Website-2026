@@ -15,7 +15,7 @@ test('a_vertical_post_links_to_its_own_portal_never_the_main_site',()=>{
   assert.equal(postUrl(p.vertical,'x-y'),`https://${p.domain}/posts/x-y`);
   assert.equal(portalUrl(p.vertical),`https://${p.domain}`);
  }
- assert.equal(postUrl('cybersecurity','getting-started-with-ctfs'),'https://cc-cybersecurity-portal.vercel.app/posts/getting-started-with-ctfs');
+ assert.equal(postUrl('cybersecurity','getting-started-with-ctfs'),'https://cybersecurity.ssncc.in/posts/getting-started-with-ctfs');
 });
 test('an_unknown_vertical_never_gets_a_made_up_main_site_post_address',()=>{
  assert.equal(postUrl('nope','x'),'/blog');

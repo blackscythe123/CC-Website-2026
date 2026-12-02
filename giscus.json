@@ -1,13 +1,13 @@
 {
   "origins": [
-    "https://cc-main-portal.vercel.app",
-    "https://cc-ai-ml-portal.vercel.app",
-    "https://cc-ar-vr-portal.vercel.app",
-    "https://cc-cp-portal.vercel.app",
-    "https://cc-cybersecurity-portal.vercel.app",
-    "https://cc-ssnhacks-portal.vercel.app",
-    "https://cc-design-portal.vercel.app",
-    "https://cc-full-stack-portal.vercel.app",
-    "https://cc-oss-portal.vercel.app"
+    "https://ssncc.in",
+    "https://ai.ssncc.in",
+    "https://arvr.ssncc.in",
+    "https://cp.ssncc.in",
+    "https://cybersecurity.ssncc.in",
+    "https://hacks.ssncc.in",
+    "https://design.ssncc.in",
+    "https://web.ssncc.in",
+    "https://oss.ssncc.in"
   ]
 }

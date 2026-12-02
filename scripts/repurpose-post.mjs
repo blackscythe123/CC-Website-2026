@@ -52,7 +52,7 @@ export function portalDomain(vertical, portalsFile = PORTALS_FILE) {
   const wanted = vertical === "club" ? "all" : vertical;
   const hit = portals.find((p) => p.vertical === wanted && p.domain);
   const fallback = portals.find((p) => p.isDefault && p.domain);
-  return (hit ?? fallback)?.domain ?? "codingclub.tech";
+  return (hit ?? fallback)?.domain ?? "ssncc.in";
 }
 
 /** Vertical a post belongs to, taken from where the file lives; frontmatter is only a fallback. */

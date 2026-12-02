@@ -5,7 +5,7 @@ import { generateRepurposePack } from "@/lib/repurposer";
 
 // Bugs (owner report, 2026-12-01, "Master Guide: 3D Environments and XR"):
 // 1. X post 1 was 392/280 characters; 2. posts carried raw Markdown such as "[1. Essential terms](#1-essential-terms)"
-// from the table of contents; 3. every link pointed at the future *.codingclub.tech addresses, which don't resolve.
+// from the table of contents; 3. every link pointed at the never-bought *.codingclub.tech addresses, which don't resolve.
 const portals = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "..", "content", "club", "portals.json"), "utf8"));
 const list: { id?: string; slug?: string; domain: string }[] = Array.isArray(portals) ? portals : portals.portals;
 

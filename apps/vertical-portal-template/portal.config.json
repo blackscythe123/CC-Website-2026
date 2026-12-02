@@ -2,7 +2,7 @@
   "portalId": "full-stack-portal",
   "verticalSlug": "full-stack",
   "name": "Vertical Portal Template",
-  "domain": "web.codingclub.tech",
+  "domain": "web.ssncc.in",
   "tagline": "Starter for SSN Coding Club vertical subdomain portals",
   "description": "Starter template for SSN Coding Club autonomous vertical portals. It is wired to the full-stack vertical until a new vertical copies it."
 }

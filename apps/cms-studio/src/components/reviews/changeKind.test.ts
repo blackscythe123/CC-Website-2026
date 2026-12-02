@@ -7,10 +7,10 @@ describe("every request says what kind of change it is", () => {
     expect(changeKind({ kind: "publish", isEdit: false, vertical: "ai-ml", slug: "a" })).toMatchObject({ label: "New article", tone: "info", liveUrl: null });
     const edit = changeKind({ kind: "publish", isEdit: true, vertical: "ai-ml", slug: "a" });
     expect(edit!.label).toBe("Edit of a live article");
-    expect(edit!.liveUrl).toBe("https://cc-ai-ml-portal.vercel.app/posts/a");
+    expect(edit!.liveUrl).toBe("https://ai.ssncc.in/posts/a");
     const rm = changeKind({ kind: "unpublish", isEdit: true, vertical: "ai-ml", slug: "a" });
     expect(rm).toMatchObject({ label: "Removes this article from the website", tone: "danger" });
-    expect(rm!.liveUrl).toBe("https://cc-ai-ml-portal.vercel.app/posts/a");
+    expect(rm!.liveUrl).toBe("https://ai.ssncc.in/posts/a");
     expect(changeKind({ kind: "track", isEdit: false, vertical: "ai-ml" })!.label).toBe("New learning track");
     expect(changeKind({ kind: "track", isEdit: true, vertical: "ai-ml" })!.label).toBe("Edit of a learning track");
     expect(changeKind({ kind: "track", isEdit: true, deleting: true, vertical: "ai-ml" })).toMatchObject({ label: "Deletes this learning track", tone: "danger" });

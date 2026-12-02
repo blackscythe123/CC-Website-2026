@@ -46,3 +46,7 @@ yarn-error.log*
 next-env.d.ts
 
 .vercel
+
+# Claude Code: only the shared project hooks are committed (worktrees, local settings stay local)
+.claude/*
+!.claude/settings.json

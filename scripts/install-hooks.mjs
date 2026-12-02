@@ -20,7 +20,14 @@ try {
     }
   }
 
-  console.log("✅ Git commit-msg hook active via core.hooksPath & .git/hooks fallback.");
+  // pre-commit: vertical portal rules (scripts/agent-hooks/portal-rules.mjs)
+  const sourcePre = path.resolve(process.cwd(), ".githooks/pre-commit");
+  if (fs.existsSync(gitHooksDir) && fs.existsSync(sourcePre)) {
+    fs.copyFileSync(sourcePre, path.join(gitHooksDir, "pre-commit"));
+    try { fs.chmodSync(path.join(gitHooksDir, "pre-commit"), "755"); } catch {}
+  }
+
+  console.log("✅ Git commit-msg and pre-commit hooks active via core.hooksPath & .git/hooks fallback.");
 } catch (err) {
   console.warn("⚠️ Could not configure local git hooks:", err);
 }

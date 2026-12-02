@@ -1421,3 +1421,6 @@ html,body{overscroll-behavior-x:none}
 .event-calendar-links{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:12px;font-size:12px}
 .event-calendar-links span{font-weight:700;letter-spacing:.06em}
 .event-calendar-links a{text-decoration:underline;text-underline-offset:3px;color:inherit}
+
+/* Project card: plain feature bullets and a neutral letter mark for tech with no known logo. */
+.feature-list li .feature-bullet{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.55;flex-shrink:0;margin:7px 7px 0}.stack-mark{width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;opacity:.7}

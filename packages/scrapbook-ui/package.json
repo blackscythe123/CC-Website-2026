@@ -41,11 +41,12 @@
     "react-dom": "^19.0.0"
   },
   "dependencies": {
+    "@coding-club/content-render": "workspace:*",
+    "@coding-club/content-schema": "workspace:*",
     "gsap": "^3.14.0",
     "lucide-react": "^0.468.0",
-    "three": "^0.187.0",
-    "@coding-club/content-schema": "workspace:*",
-    "@coding-club/content-render": "workspace:*"
+    "simple-icons": "^16.39.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/react": "^19",

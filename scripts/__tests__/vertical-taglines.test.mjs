@@ -1,0 +1,41 @@
+// Owner decision 2026-12-02: a vertical's short line lives once, in content/verticals/<v>/about.json (tagline),
+// edited in CMS Studio → Sections → About. The main site's sticky note, the card that opens the vertical's site and
+// the People page all read it. It started because CP's card and note had drifted apart in two hardcoded copies.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { validateJsonSection } from "../../packages/content-schema/src/sections.mjs";
+import { ALL_VERTICALS } from "../../packages/content-render/src/sections.ts";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+
+test("every_vertical_has_its_tagline_in_content", () => {
+  for (const v of ALL_VERTICALS) {
+    const file = `content/verticals/${v}/about.json`;
+    assert.ok(fs.existsSync(path.join(root, file)), `${file} exists`);
+    const r = validateJsonSection("about", JSON.parse(read(file)));
+    assert.ok(r.ok, `${file}: ${r.errors.join("; ")}`);
+    assert.ok(r.data.tagline, `${file} has a tagline`);
+  }
+});
+
+test("no_vertical_tagline_is_hardcoded_in_the_apps", () => {
+  assert.doesNotMatch(read("packages/scrapbook-ui/src/components/VerticalArrival.tsx"), /lines:'/, "arrival card copy");
+  const notes = read("apps/main-portal/src/lib/scrapbook-verticals.ts");
+  assert.deepEqual([...notes.matchAll(/\{id:'([^']+)'[^}]*lines:\[/g)].map((m) => m[1]), ["pr"], "only the PR note (a club team) keeps its own words");
+  const teams = read("apps/main-portal/src/lib/sections.ts");
+  assert.deepEqual([...teams.matchAll(/\{ id: "([^"]+)"[^}]*tagline: "/g)].map((m) => m[1]).sort(), ["office-bearers", "pr"], "only club teams keep a tagline in code");
+});
+
+test("the_note_the_card_and_people_all_read_the_about_tagline", () => {
+  assert.match(read("packages/scrapbook-ui/src/components/VerticalPortalHome.tsx"), /<VerticalArrival slug=\{slug\} tagline=\{data\.about\?\.tagline\}\/>/);
+  assert.match(read("apps/main-portal/src/app/page.tsx"), /taglines=\{getVerticalTaglines\(\)\}/);
+  const board = read("apps/main-portal/src/components/Verticals.tsx");
+  assert.match(board, /taglines\[verticalSlug\(v\.id\)\]/);
+  assert.match(board, /<VerticalDeparture slug=\{canonical\(active\)\} tagline=\{taglines\[canonical\(active\)\]\}/);
+  assert.match(read("apps/main-portal/src/lib/sections.ts"), /tagline: t\.tagline \?\? taglines\[t\.id\]/);
+  // The portal always reads about.json, so the card has its words even while the About section is off.
+  assert.match(read("packages/content-render/src/sections.ts"), /about: loadJsonSection<AboutConfig>\(contentRoot, vertical, "about"\),/);
+});

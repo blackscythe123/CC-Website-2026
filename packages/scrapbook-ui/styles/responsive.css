@@ -15,7 +15,8 @@
  #section-home .realistic-landing .command-box-heading{font-size:11px;margin-bottom:8px}
  #section-home .realistic-landing .command-row{font-size:11px;padding:5px 0;grid-template-columns:10px 75px 1fr;gap:4px}
  #section-home .realistic-landing .prompt-form{margin:14px 0 0;font-size:11px}
- #section-home .realistic-landing .screen-illustration{padding:0;margin:0;display:block}
+ #section-home .realistic-landing .screen-illustration{padding:0;margin:0;display:flex;align-items:center;justify-content:center}
+ #section-home .realistic-landing .screen-illustration svg{position:static;inset:auto;width:92%;height:auto;max-height:60%;transform:none}
  #section-home .realistic-landing .quote-sticky{font-size:17px;bottom:12%;right:10%;padding:12px}
  #section-home .realistic-landing .photo-scroll{display:none}
 }

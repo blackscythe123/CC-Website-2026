@@ -52,6 +52,7 @@ const EXTRA_DESCRIPTION: Record<string, string> = {
   "senior-tapes": "learn from our seniors",
   "find-people": "find your teammates",
   "q-and-a": "ask the community",
+  "ar-studio": "launch the 3d & ar studio",
 };
 const EXTRA_COLORS = ["#c0392b", "#2e7d9a", "#8a6d1f", "#6b4fa0"];
 
@@ -65,7 +66,7 @@ export function landingCommands(available: HomeAvailability): [command: string, 
 }
 
 // Commands that are also real pages; everything else only exists as a section of the home page.
-const REAL_ROUTES = new Set(["events", "projects", "people", "blogs", "verticals", "join", "hall-of-fame", "resources", "leaderboard", "hackathon-calendar", "senior-tapes", "find-people", "q-and-a"]);
+const REAL_ROUTES = new Set(["events", "projects", "people", "blogs", "verticals", "join", "hall-of-fame", "resources", "leaderboard", "hackathon-calendar", "senior-tapes", "find-people", "q-and-a", "ar-studio"]);
 
 /** Where to go when a home section is not on the page: the real route if there is one, else the top of home. */
 export function fallbackRoute(route: string): string {

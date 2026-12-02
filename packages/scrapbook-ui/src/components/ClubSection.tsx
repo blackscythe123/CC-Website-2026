@@ -4,6 +4,7 @@ import HackathonCalendar from './HackathonCalendar';
 import FindYourPeople from './FindYourPeople';
 import SeniorTapes from './SeniorTapes';
 import QuestionsBoard from './QuestionsBoard';
+import ArStudio from './ArStudio';
 import LiveLeaderboard from './LiveLeaderboard';
 import {CodingLeaderboard,HallOfFame,ResourceRoom} from './CommunityExtras';
 import {toAchievements,type PortalSectionsData} from '../sections-view';
@@ -21,6 +22,7 @@ export default function ClubSection({type,data,blogs=[],liveLeaderboardUrl}:{typ
  const title=(t:string)=>data.sections.find(s=>s.type===t)?.title;
  const blocks:Record<string,()=>React.ReactNode>={
   'q-and-a':()=><QuestionsBoard key="q-and-a" vertical="club" title={title('q-and-a')} settings={data.questions} commentsConfig={data.questionsComments}/>,
+  'ar-studio':()=><ArStudio key="ar-studio" title={title('ar-studio')} config={data.arStudio} vertical={LABEL}/>,
   'find-people':()=><FindYourPeople key="find-people" links={data.findPeople||[]} title={title('find-people')}/>,
   'senior-tapes':()=><SeniorTapes key="senior-tapes" tapes={data.seniorTapes||[]} title={title('senior-tapes')}/>,
   'hackathon-calendar':()=><HackathonCalendar key="hackathon-calendar" title={title('hackathon-calendar')?.toUpperCase()} entries={(data.hackathons||[]).map(event=>({id:event.slug,title:event.title,date:event.date,endDate:event.endDate,url:event.url,source:event.organiser,description:event.description}))}/>,

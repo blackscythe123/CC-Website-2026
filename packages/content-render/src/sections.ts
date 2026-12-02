@@ -14,6 +14,7 @@ import {
   validateJsonSection,
   validateSectionsConfig,
   type QuestionsConfig,
+  type ArStudioConfig,
   type EventItem,
   type HackathonItem,
   type SeniorTapeItem,
@@ -113,6 +114,7 @@ export interface PortalSections {
   roadmap: Roadmap | null;
   questions: QuestionsConfig | null;
   questionsComments: CommentsConfig | null;
+  arStudio: ArStudioConfig | null;
 }
 
 /** Published collections are independent and loaded only when their section is enabled. */
@@ -135,6 +137,7 @@ export function loadPortalSections(contentRoot: string, vertical: string): Porta
     findPeople:on.has("find-people")?loadItems<FindPeopleItem>(contentRoot,vertical,"find-people").sort((a,b)=>a.order-b.order||a.title.localeCompare(b.title)):[],
     leaderboard: on.has("leaderboard") ? loadJsonSection<Leaderboard>(contentRoot, vertical, "leaderboard") : null,
     roadmap: on.has("roadmap") ? loadJsonSection<Roadmap>(contentRoot, vertical, "roadmap") : null,
+    arStudio: on.has("ar-studio") ? loadJsonSection<ArStudioConfig>(contentRoot, vertical, "ar-studio") : null,
   };
 }
 

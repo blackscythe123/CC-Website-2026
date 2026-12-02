@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import ProjectsIsolated from './ProjectsIsolated';
 import EventsBooks from './EventsBooks';
 import {CodingLeaderboard,HallOfFame,ResourceRoom} from './CommunityExtras';
+import ArStudio from './ArStudio';
 import type {ClubEvent,Project} from '../types';
 import '../../styles/section-preview.css';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'),{ssr:false});
@@ -21,6 +22,7 @@ export default function PlannedSectionPreview({type,title,label,upcomingLimit,ro
  }else if(type==='leaderboard'){
   content=<CodingLeaderboard title={title} label={label} designPreview boards={[{id:'empty-board',title:'Standings coming soon',period:'Awaiting publication',unit:'points',status:'active',entries:Array.from({length:3},(_,i)=>({id:'empty-place-'+i,name:'To be announced',score:0}))}]}/>;
  }else if(type==='resources')content=<ResourceRoom title={title} vertical={label} blogs={[]} links={[]}/>;
+ else if(type==='ar-studio')content=<ArStudio title={title} config={null} vertical={label}/>;
  else content=<section id="section-roadmap" className="vertical-roadmap-section"><RoadmapJourney vertical={label} roadmap={{mode:roadmapMode||(label==='AI / ML'?'sea':'road'),name:label,stops:Array.from({length:5},()=>({title:'Coming soon',summary:explanation,practice:'Learning resources will appear here.',prerequisites:'To be announced'}))}}/></section>;
  return <div className="local-design-preview"><aside className="local-design-preview-notice" role="status"><strong>CONTENT COMING SOON</strong><span>Awaiting publication. New content will appear here automatically.</span></aside>{content}</div>;
 }

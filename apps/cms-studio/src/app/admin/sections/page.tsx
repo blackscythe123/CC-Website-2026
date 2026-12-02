@@ -15,6 +15,7 @@ import ItemEditor, { type ItemSubmit } from "@/components/sections/ItemEditor";
 import LeaderboardEditor from "@/components/sections/LeaderboardEditor";
 import QuestionsEditor from "@/components/sections/QuestionsEditor";
 import RoadmapEditor from "@/components/sections/RoadmapEditor";
+import ArStudioEditor from "@/components/sections/ArStudioEditor";
 import { isOrdered, nextOrder, planMove, sortForPortal, stageOrders, type OrderEntry } from "@/components/sections/reorder";
 import PendingChanges from "@/components/sections/PendingChanges";
 import { itemFingerprint } from "@/lib/itemFingerprint";
@@ -664,6 +665,14 @@ export default function SectionsPage() {
                     <QuestionsEditor initial={content as never} submitting={submitting}
                       onSubmit={data=>void send({target:tgt(),mode:"json",data})}
                       onCancel={()=>guarded("cancel",closeEditor)} onDirtyChange={setEditorDirty}/>
+                  ) : type === "ar-studio" ? (
+                    <ArStudioEditor
+                      initial={content as never}
+                      submitting={submitting}
+                      onSubmit={(data) => void send({ target: tgt(), mode: "json", data })}
+                      onCancel={() => guarded("cancel", closeEditor)}
+                      onDirtyChange={setEditorDirty}
+                    />
                   ) : (
                     <RoadmapEditor
                       scope={scope}

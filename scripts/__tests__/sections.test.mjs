@@ -272,3 +272,41 @@ test("enabled empty designs retain their configuration and consume the first pub
     assert.deepEqual([disabled.projects.length,disabled.events.length],[0,0]);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test("ar-studio validates config, loads only when enabled, and triggers ar-vr-portal deploy", async () => {
+  const { loadPortalSections } = await import("../../packages/content-render/src/sections.ts");
+  const valid = {
+    version: 1,
+    headline: "Meet AXL-03 on stage.",
+    description: "Switch moves, enter AR, or upload any GLB.",
+    defaultMove: "bounce",
+    allowCustomGlb: true,
+    moves: [
+      { id: "bounce", label: "Groove Bounce", tempo: "108 BPM" },
+      { id: "robot", label: "Synth Robot" },
+      { id: "wave", label: "Fluid Wave" },
+    ],
+  };
+  assert.equal(validateJsonSection("ar-studio", valid).ok, true);
+  assert.equal(validateJsonSection("ar-studio", { ...valid, moves: valid.moves.slice(0, 2) }).ok, false);
+  assert.equal(validateJsonSection("ar-studio", { ...valid, defaultMove: "spin" }).ok, false);
+  assert.equal(validateJsonSection("ar-studio", { ...valid, extra: true }).ok, false);
+  assert.equal(parseSectionPath("content/verticals/ar-vr-game-dev/ar-studio.json")?.type, "ar-studio");
+  assert.equal(shouldDeployApp("ar-vr-portal", ["content/verticals/ar-vr-game-dev/ar-studio.json"]).build, true);
+  assert.equal(shouldDeployApp("ai-ml-portal", ["content/verticals/ar-vr-game-dev/ar-studio.json"]).build, false);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-ar-studio-"));
+  const base = path.join(root, "verticals", "ar-vr-game-dev");
+  try {
+    fs.mkdirSync(base, { recursive: true });
+    fs.writeFileSync(path.join(base, "ar-studio.json"), JSON.stringify(valid));
+    fs.writeFileSync(path.join(base, "sections.json"), JSON.stringify({ version: 1, sections: [{ type: "projects" }, { type: "blogs" }] }));
+    assert.equal(loadPortalSections(root, "ar-vr-game-dev").arStudio, null);
+    fs.writeFileSync(path.join(base, "sections.json"), JSON.stringify({ version: 1, sections: [{ type: "projects" }, { type: "blogs" }, { type: "ar-studio" }] }));
+    const loaded = loadPortalSections(root, "ar-vr-game-dev");
+    assert.deepEqual(loaded.sections.map((s) => s.type), ["projects", "blogs", "ar-studio"]);
+    assert.deepEqual(loaded.arStudio, valid);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

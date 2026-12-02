@@ -91,6 +91,31 @@ const QuestionsSchema = z.object({
   guidance: optText(240),
 }).strict();
 
+export const AR_DANCE_PRESETS = ["bounce", "robot", "wave", "spin"];
+const ArStudioSchema = z
+  .object({
+    version: z.literal(1),
+    headline: text(120),
+    description: text(300),
+    defaultMove: z.enum(AR_DANCE_PRESETS).default("bounce"),
+    allowCustomGlb: z.boolean().default(true),
+    moves: z
+      .array(
+        z
+          .object({
+            id: z.enum(AR_DANCE_PRESETS),
+            label: text(30),
+            tempo: optText(30),
+          })
+          .strict()
+      )
+      .min(3, "needs at least 3 dance moves")
+      .max(4, "can list at most 4 dance moves"),
+  })
+  .strict()
+  .refine((d) => new Set(d.moves.map((m) => m.id)).size === d.moves.length, "each dance move can only be listed once")
+  .refine((d) => d.moves.some((m) => m.id === d.defaultMove), "defaultMove must match one of the configured moves");
+
 const ResourceSchema = z
   .object({
     title: text(100),
@@ -190,6 +215,7 @@ export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
   "senior-tapes": {kind:"items",dir:"senior-tapes",label:"Senior Tapes",scopes:["vertical","club"],schema:SeniorTapeSchema,body:null},
   "find-people": {kind:"items",dir:"find-people",label:"Find Your People",scopes:["vertical","club"],schema:FindPeopleSchema,body:null},
   "q-and-a": { kind: "json", file: "q-and-a.json", label: "Q&A", scopes: ["vertical", "club"], schema: QuestionsSchema },
+  "ar-studio": { kind: "json", file: "ar-studio.json", label: "AR Studio", scopes: ["vertical", "club"], schema: ArStudioSchema },
   resources: { kind: "items", dir: "resources", label: "Resources", scopes: ["vertical", "club"], schema: ResourceSchema, body: null },
   leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical", "club"], schema: LeaderboardSchema, live: true },
   roadmap: { kind: "json", file: "roadmap.json", label: "Roadmap", scopes: ["vertical", "club"], schema: RoadmapSchema },
@@ -301,6 +327,12 @@ export function validateJsonSection(type, json, ctx = {}) {
     const errors = ctx.bytes > MAX_ITEM_FILE_BYTES ? ["Q&A configuration is larger than 40 KB."] : [];
     if (!result.success) errors.push(...issues(result.error));
     return {ok: errors.length === 0, errors, data: errors.length ? null : result.data};
+  }
+  if (type === "ar-studio") {
+    const result = ArStudioSchema.safeParse(json);
+    const errors = ctx.bytes > MAX_ITEM_FILE_BYTES ? ["AR Studio configuration is larger than 40 KB."] : [];
+    if (!result.success) errors.push(...issues(result.error));
+    return { ok: errors.length === 0, errors, data: errors.length ? null : result.data };
   }
   if (type === "roadmap") {
     const r = validateRoadmap(json);

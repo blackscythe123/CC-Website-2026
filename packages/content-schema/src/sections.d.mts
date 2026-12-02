@@ -1,4 +1,4 @@
-export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people" | "hackathon-calendar" | "senior-tapes" | "find-people" | "q-and-a";
+export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people" | "hackathon-calendar" | "senior-tapes" | "find-people" | "q-and-a" | "ar-studio";
 
 export interface EventItem {
   slug: string;
@@ -141,3 +141,7 @@ export const MAX_FEATURED_PEOPLE: number;
 export function validateHallOfFameCollection(items: readonly Pick<HallOfFameItem,"featured"|"people">[]): {ok:boolean;errors:string[];featuredPeople:number};
 
 export interface QuestionsConfig {version:1;introduction:string;guidance?:string}
+export type ArDancePreset = "bounce" | "robot" | "wave" | "spin";
+export declare const AR_DANCE_PRESETS: readonly ArDancePreset[];
+export interface ArStudioMove { id: ArDancePreset; label: string; tempo?: string }
+export interface ArStudioConfig { version: 1; headline: string; description: string; defaultMove: ArDancePreset; allowCustomGlb: boolean; moves: ArStudioMove[] }

@@ -53,5 +53,6 @@ test('every portal shows exactly the sections its sections.json lists, in that o
  }
  // A Head can turn sections off: the renderer never forces a design plan back in.
  assert.deepEqual(portalTabs('ar-vr-game-dev',[{type:'projects'},{type:'blogs'}]),['projects','blogs']);
+ assert.deepEqual(portalTabs('ar-vr-game-dev',[{type:'projects'},{type:'blogs'},{type:'ar-studio'}]),['projects','blogs','ar-studio']);
  assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
 });

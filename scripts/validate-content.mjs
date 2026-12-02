@@ -483,6 +483,7 @@ const sectionFile = (rel, type, abs) => {
 };
 const itemDirs = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && !d.teamDirs).map((d) => d.dir);
 const SECTION_ITEM_TEAM_DIRS = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && d.teamDirs).map((d) => d.dir);
+const verticalJsonSections = Object.entries(SECTION_TYPES).filter(([, d]) => d.kind === "json" && d.scopes.includes("vertical"));
 for (const vertical of TECH_VERTICALS) {
   const base = path.join(VERTICALS_DIR, vertical);
   for(const issue of validateHallOfFameCollection(hallCollections.get(vertical) || []).errors) {
@@ -490,7 +491,8 @@ for (const vertical of TECH_VERTICALS) {
     errors.push({file:`content/verticals/${vertical}/hall-of-fame/`,issue});
   }
   if (!fs.existsSync(base)) continue;
-  for (const [file, type] of [["sections.json", "sections"], ["leaderboard.json", "leaderboard"], ["roadmap.json", "roadmap"], ["q-and-a.json", "q-and-a"]]) {
+  if (fs.existsSync(path.join(base, "sections.json"))) sectionFile(`content/verticals/${vertical}/sections.json`, "sections", path.join(base, "sections.json"));
+  for (const [type, { file }] of verticalJsonSections) {
     if (fs.existsSync(path.join(base, file))) sectionFile(`content/verticals/${vertical}/${file}`, type, path.join(base, file));
   }
   for (const dir of itemDirs) {

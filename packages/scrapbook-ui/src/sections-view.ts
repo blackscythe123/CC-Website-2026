@@ -1,6 +1,6 @@
 // Maps CMS-managed section items (content-schema/sections) onto the shapes the scrapbook components draw.
 // Colours and icons are decoration chosen here; every word comes from the content files.
-import type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadmap,SectionType,ConfigSectionType,HackathonItem,SeniorTapeItem,FindPeopleItem,QuestionsConfig} from '@coding-club/content-schema/sections';
+import type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadmap,SectionType,ConfigSectionType,HackathonItem,SeniorTapeItem,FindPeopleItem,QuestionsConfig,ArStudioConfig} from '@coding-club/content-schema/sections';
 import type {CommentsConfig} from '@coding-club/content-render';
 import type {ClubEvent,Project} from './types';
 
@@ -20,8 +20,9 @@ export type PortalSectionsData={
  roadmap:Roadmap|null;
  questions:QuestionsConfig|null;
  questionsComments:CommentsConfig|null;
+ arStudio:ArStudioConfig|null;
 };
-export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[],hallOfFame:[],resources:[],hackathons:[],seniorTapes:[],findPeople:[],leaderboard:null,roadmap:null,questions:null,questionsComments:null};
+export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[],hallOfFame:[],resources:[],hackathons:[],seniorTapes:[],findPeople:[],leaderboard:null,roadmap:null,questions:null,questionsComments:null,arStudio:null};
 
 /** Configured anchor order; legacy configurations keep Blogs first. AI/ML and Cyber updates follow Blogs. */
 export function portalTabs(slug:string,sections:{type:string}[]):string[]{

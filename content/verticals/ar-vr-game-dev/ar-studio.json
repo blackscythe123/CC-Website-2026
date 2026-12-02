@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "headline": "Meet AXL-03 on the spatial stage.",
+  "description": "Switch dance moves in real time, launch AR Viewer Mode with WebXR or your device camera, or upload any .glb model from your device to inspect it in 3D and AR.",
+  "defaultMove": "bounce",
+  "allowCustomGlb": true,
+  "moves": [
+    {
+      "id": "bounce",
+      "label": "Groove Bounce",
+      "tempo": "108 BPM"
+    },
+    {
+      "id": "robot",
+      "label": "Synth Robot",
+      "tempo": "120 BPM"
+    },
+    {
+      "id": "wave",
+      "label": "Fluid Wave",
+      "tempo": "96 BPM"
+    },
+    {
+      "id": "spin",
+      "label": "Turbo Spin",
+      "tempo": "128 BPM"
+    }
+  ]
+}

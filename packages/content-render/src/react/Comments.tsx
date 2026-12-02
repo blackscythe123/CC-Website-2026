@@ -169,18 +169,20 @@ function Frame({ config, term, title, returnAnchor }: { config: CommentsConfig; 
   if (!src) return null;
   return (
     <div className="cc-comments__embed">
-    {!ready&&<div className="cc-comments__embed-status" role="status">{unavailable?<>The discussion couldn’t load here.<a href={discussionSearchUrl(config,term)} target="_blank" rel="noopener noreferrer">Find this conversation on GitHub ↗</a></>:"Opening the conversation…"}</div>}
     <iframe
       ref={ref}
       src={src}
       title={title}
       className="cc-comments__frame"
-      style={{ height:ready?height:180, visibility:ready?"visible":"hidden" }}
+      // Never hidden: giscus only reports (and so only becomes "ready") once its frame is visible on screen.
+      // Hiding it until it reported left the box empty for good (2026-12-03).
+      style={{ height:ready?height:180 }}
       onError={()=>setUnavailable(true)}
       loading="lazy"
       allow="clipboard-write"
       referrerPolicy="strict-origin-when-cross-origin"
     />
+    {unavailable&&!ready&&<div className="cc-comments__embed-status" role="status">The discussion couldn’t load here.<a href={discussionSearchUrl(config,term)} target="_blank" rel="noopener noreferrer">Find this conversation on GitHub ↗</a></div>}
     </div>
   );
 }

@@ -71,3 +71,14 @@ test("the_comments_box_opens_a_found_discussion_by_number_and_rechecks_after_a_r
   assert.match(src, /findDiscussionNumber\(/);
   assert.match(src, /setConfig: \{ number: found \}/);
 });
+
+// Bug (2026-12-03): giscus only reports to the page once its frame is visible on screen, and the box kept the frame
+// hidden until giscus reported, so readers were left with "The discussion couldn't load here" over a working widget.
+test("the_comments_frame_is_never_hidden_while_it_loads", () => {
+  const src = fs.readFileSync(path.resolve(import.meta.dirname, "../../packages/content-render/src/react/Comments.tsx"), "utf8");
+  const css = fs.readFileSync(path.resolve(import.meta.dirname, "../../packages/content-render/styles/comments.css"), "utf8");
+  assert.doesNotMatch(src, /visibility\s*:/, "the giscus frame must stay visible so giscus can report");
+  assert.doesNotMatch(src, /opacity\s*:\s*0/);
+  assert.match(src, /\{unavailable&&!ready&&<div className="cc-comments__embed-status"/, "the GitHub fallback only shows after giscus stayed silent");
+  assert.doesNotMatch(css, /\.cc-comments__embed-status\{[^}]*position:absolute/, "the fallback line must not cover the frame");
+});

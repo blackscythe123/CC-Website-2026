@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { switchLabel } from "./sectionStatus";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { SECTION_TYPES, CONFIG_SECTION_TYPES, CLUB_SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType, type ConfigSectionType } from "@coding-club/content-schema/sections";
 import { GRANTABLE_SECTION_TYPES } from "@/lib/sections-auth";
@@ -30,7 +31,7 @@ type ConfigType = ConfigSectionType;
 /** A block the portal's own team built (apps/<portal>/custom-sections.json): on/off and order only; its content is code. */
 export type CustomOption = { type: string; title: string };
 const isCustom = (type: string) => type.startsWith("custom-");
-const configLabel=(type:ConfigType,custom:CustomOption[]=[])=>type==="blogs"?"Blogs":isCustom(type)?`${custom.find(c=>c.type===type)?.title??type.slice(7).replaceAll("-"," ")} (built by the team)`:SECTION_TYPES[type as SectionType]?.label??type;
+const configLabel=(type:ConfigType,custom:CustomOption[]=[])=>type==="blogs"?"Blogs":isCustom(type)?`${custom.find(c=>c.type===type)?.title??type.slice(7).replaceAll("-"," ")} (built by the team)`:switchLabel(type);
 /** Name of a section in the access lists. "people" is this vertical's team on the club People page. */
 export const accessLabel=(type:string)=>type==="people"?"People page (our team)":SECTION_TYPES[type as SectionType]?.label??type;
 interface Row {
@@ -116,7 +117,7 @@ export function ConfigPanel({
       <div>
         <h3 className="text-base font-bold">Shown on the portal</h3>
         <p className="mt-0.5 text-sm text-muted">
-          A custom title changes the navigation label and default heading. A heading override changes only the heading. Choose which sections {scopeName(scope)}&apos;s website shows, and in what order. {scope === "club" ? "Turn sections on or off and move them in the list." : "Blogs are always shown, but can be moved within the list."}{custom.length ? " Rows marked \u201cbuilt by the team\u201d are features your team built into the website; you can switch them on or off and move them, and their content is changed in code." : ""}
+          Tick a section to show it on the website. “Name in the menu” renames it in the website’s menu (and its heading); “Heading on the page” changes only the big heading above it. Choose which sections {scopeName(scope)}&apos;s website shows, and in what order. {scope === "club" ? "Turn sections on or off and move them in the list." : "Blogs are always shown, but can be moved within the list."}{custom.length ? " Rows marked \u201cbuilt by the team\u201d are features your team built into the website; you can switch them on or off and move them, and their content is changed in code." : ""}
         </p>
       </div>
       <SortableList
@@ -134,14 +135,14 @@ export function ConfigPanel({
             </label>
             <Input
               aria-label={`Custom title for ${configLabel(r.type, custom)}`}
-              placeholder="Custom title (optional)"
+              placeholder="Name in the menu (optional)"
               maxLength={40}
               disabled={!r.on}
               className="w-48"
               value={r.title}
               onChange={(e) => patch(i, { title: e.target.value })}
             />
-            <Input aria-label={`Section heading for ${configLabel(r.type, custom)}`} placeholder="Heading override (optional)" maxLength={80} disabled={!r.on} className="w-48" value={r.heading} onChange={(e) => patch(i, { heading: e.target.value })}/>
+            <Input aria-label={`Section heading for ${configLabel(r.type, custom)}`} placeholder="Heading on the page (optional)" maxLength={80} disabled={!r.on} className="w-48" value={r.heading} onChange={(e) => patch(i, { heading: e.target.value })}/>
             <IconButton icon={ArrowUp} size="sm" label={`Move ${configLabel(r.type, custom)} up`} disabled={i === 0} onClick={() => move(i, -1)} />
             <IconButton icon={ArrowDown} size="sm" label={`Move ${configLabel(r.type, custom)} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
           </div>

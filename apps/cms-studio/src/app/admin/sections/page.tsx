@@ -15,6 +15,8 @@ import ItemEditor, { type ItemSubmit } from "@/components/sections/ItemEditor";
 import LeaderboardEditor from "@/components/sections/LeaderboardEditor";
 import QuestionsEditor from "@/components/sections/QuestionsEditor";
 import AboutEditor from "@/components/sections/AboutEditor";
+import SectionStatusLine from "@/components/sections/SectionStatusLine";
+import { MAIN_PORTAL_URL, getVertical } from "@/lib/verticals";
 import RoadmapEditor from "@/components/sections/RoadmapEditor";
 import { isOrdered, nextOrder, planMove, sortForPortal, stageOrders, type OrderEntry } from "@/components/sections/reorder";
 import PendingChanges from "@/components/sections/PendingChanges";
@@ -83,6 +85,11 @@ type EditorState =
   | { kind: "json" };
 
 const typeLabel = (t: SectionType) => SECTION_TYPES[t].label;
+/** The website a scope's sections show on (from content/club/portals.json). */
+const siteName = (scope: string) => (scope === "club" ? new URL(MAIN_PORTAL_URL).host : getVertical(scope)?.domain || "the website");
+/** The switched-on list from sections.json; undefined while loading or unreadable (the status line stays quiet). */
+const configSections = (config: unknown): { type: string }[] | undefined =>
+  config === undefined ? undefined : config === null ? [] : Array.isArray((config as { sections?: unknown }).sections) ? ((config as { sections: { type: string }[] }).sections) : [];
 const fingerprintsOf = (items: Item[]): Record<string, string> => Object.fromEntries(items.map((i) => [i.slug, itemFingerprint(i.frontmatter, i.body)]));
 
 /**
@@ -106,6 +113,7 @@ export default function SectionsPage() {
 
   const [content, setContent] = useState<unknown>(undefined); // undefined = loading
   const [config, setConfig] = useState<unknown>(undefined);
+  const [configFailed, setConfigFailed] = useState(false);
   // Staged item changes for the current section (people: across teams), kept on this device per section.
   const [trayState, setTrayState] = useState<{ key: string; items: Tray }>({ key: "", items: [] });
   const [contentFor, setContentFor] = useState("");
@@ -251,17 +259,20 @@ export default function SectionsPage() {
 
   const manage = !!target?.manage;
   const loadConfig = useCallback(async (silent = false) => {
-    if (!scope || !manage) return;
+    // Read for every editor (not only Heads): each section form says whether it is shown (sections.json is public).
+    if (!scope) return;
     if (!silent) setConfig(undefined);
     try {
       const { ok, data } = await readApiJson(await fetch(`/api/sections/content?scope=${encodeURIComponent(scope)}&type=sections`));
       if (!ok) throw new Error(data.error || "Couldn't load which sections are shown");
       setConfig(data.data ?? null);
+      setConfigFailed(false);
     } catch (err) {
       toastRef.current.error(err instanceof Error ? err.message : "Couldn't load which sections are shown");
       if (!silent) setConfig(null);
+      setConfigFailed(true);
     }
-  }, [scope, manage]);
+  }, [scope]);
   useEffect(() => {
     void loadConfig();
   }, [loadConfig]);
@@ -610,7 +621,7 @@ export default function SectionsPage() {
         <div className="mt-2 flex flex-wrap gap-2" role="tablist" aria-label="Section">
           {(target?.types ?? []).map((t) => (
             <Button key={t} size="sm" variant={t === type ? "primary" : "secondary"} role="tab" aria-selected={t === type} disabled={locked} onClick={() => guarded("type", () => setType(t))}>
-              {typeLabel(t)}
+              {t === "about" ? "Tagline & About" : typeLabel(t)}
             </Button>
           ))}
         </div>
@@ -631,6 +642,8 @@ export default function SectionsPage() {
                 </Select>
               </div>
             ) : null}
+
+            <SectionStatusLine type={type} sections={configFailed ? undefined : configSections(config)} site={siteName(scope)} canSwitch={manage} />
 
             {def.kind === "items" && content !== undefined ? (
               <PendingChanges

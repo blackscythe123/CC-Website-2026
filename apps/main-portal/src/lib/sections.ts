@@ -1,7 +1,7 @@
 // Main-site data from CMS-managed files. The Club's own switches (content/club/sections.json) decide which club
 // sections exist: people (content/club/people/<team>/*.md), events (club + every vertical that switched events on),
 // projects (every vertical's, plus the Club's while it has projects on), the club roadmap and every other club section.
-import { loadAllEvents, loadAllProjects, loadClubSections, loadPeople, loadVerticalTaglines } from "@coding-club/content-render/sections";
+import { loadAllEvents, loadAllProjects, loadClubSections, loadPeople, loadPinnedPosts, loadVerticalTaglines } from "@coding-club/content-render/sections";
 import { toEvents, toProjects } from "@coding-club/scrapbook-ui/sections-view";
 import { verticalCategories, type VerticalSlug } from "@coding-club/scrapbook-ui";
 import type { ClubEvent, Project } from "@coding-club/scrapbook-ui/types";
@@ -34,6 +34,11 @@ export function getClubSections() {
 }
 
 /** Section types the Club has switched on, in the Club's order. */
+/** Blogs pinned first on the main page, chosen in the CMS (Sections, Coding Club). */
+export function getPinnedPosts(): string[] {
+  return loadPinnedPosts(resolveContentDir());
+}
+
 export function getClubSectionTypes(): string[] {
   return getClubSections().sections.map((s) => s.type);
 }

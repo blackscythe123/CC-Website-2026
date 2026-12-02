@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { switchLabel } from "./sectionStatus";
+import PinnedPostsEditor from "./PinnedPostsEditor";
+import { pinsChanged } from "./pinnedPosts";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { SECTION_TYPES, CONFIG_SECTION_TYPES, CLUB_SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType, type ConfigSectionType } from "@coding-club/content-schema/sections";
 import { GRANTABLE_SECTION_TYPES } from "@/lib/sections-auth";
@@ -57,10 +59,11 @@ export function rowsFrom(data: ConfigData, scope: string): Row[] {
   return [...on, ...off];
 }
 
-type ConfigData = { sections?: { type: ConfigType; title?: string; heading?: string }[]; custom?: CustomOption[] } | null;
+type ConfigData = { sections?: { type: ConfigType; title?: string; heading?: string }[]; custom?: CustomOption[]; pinnedPosts?: string[] } | null;
 
 /** Whether the edited list shows something different from what is saved (no file = nothing switched on). */
-export function configChanged(saved: ConfigData, next: { version?: number; sections: { type: string; title?: string; heading?: string }[] }, scope?: string): boolean {
+export function configChanged(saved: ConfigData, next: { version?: number; sections: { type: string; title?: string; heading?: string }[]; pinnedPosts?: string[] }, scope?: string): boolean {
+  if (scope === "club" && pinsChanged(saved?.pinnedPosts, next.pinnedPosts)) return true;
   const key = (list: { type: string; title?: string; heading?: string }[]) => JSON.stringify((scope==="club"||list.some(s=>s.type==="blogs")?list:[{type:"blogs"},...list]).map((s) => [s.type, s.title?.trim() || "", s.heading?.trim() || ""]));
   return key(saved?.sections ?? []) !== key(next.sections);
 }
@@ -86,18 +89,23 @@ export function ConfigPanel({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(data, scope));
+  // Club only: blogs pinned first on the main page (kept in the same content/club/sections.json).
+  const [pins, setPins] = useState<string[]>(() => data?.pinnedPosts ?? []);
   const [seenData, setSeenData] = useState(data);
   const [showErrors, setShowErrors] = useState(false);
   const custom = scope === "club" ? [] : data?.custom ?? [];
   // A custom block keeps its declared name unless the Head typed another one.
   const titleOf = (r: Row) => r.title.trim() || (isCustom(r.type) ? custom.find((c) => c.type === r.type)?.title ?? "" : "");
-  const payload = { version: 1, sections: rows.filter((r) => r.on).map((r) => ({ type: r.type, ...(titleOf(r) ? { title: titleOf(r) } : {}), ...(r.heading.trim() ? { heading: r.heading.trim() } : {}) })) };
+  const payload = { version: 1, sections: rows.filter((r) => r.on).map((r) => ({ type: r.type, ...(titleOf(r) ? { title: titleOf(r) } : {}), ...(r.heading.trim() ? { heading: r.heading.trim() } : {}) })), ...(scope === "club" && pins.length ? { pinnedPosts: pins } : {}) };
   const errors = validateSectionsConfig(payload, scope).errors;
   const changed = configChanged(data, payload, scope);
   // Fresh data from GitHub replaces the rows only when nothing was edited (never wipe unsaved rows).
-  if (JSON.stringify(seenData?.sections ?? []) !== JSON.stringify(data?.sections ?? [])) {
+  if (JSON.stringify(seenData?.sections ?? []) !== JSON.stringify(data?.sections ?? []) || pinsChanged(seenData?.pinnedPosts, data?.pinnedPosts)) {
     setSeenData(data);
-    if (!configChanged(seenData, payload, scope)) setRows(rowsFrom(data, scope));
+    if (!configChanged(seenData, payload, scope)) {
+      setRows(rowsFrom(data, scope));
+      setPins(data?.pinnedPosts ?? []);
+    }
   }
   const save = configSaveState({ changed, requestOpen, settling });
   useUnsavedGuard(save.dirty);
@@ -148,6 +156,8 @@ export function ConfigPanel({
           </div>
         )}
       />
+
+      {scope === "club" ? <PinnedPostsEditor pins={pins} onChange={setPins} /> : null}
 
       {showErrors && errors.length ? (
         <ul className="list-disc rounded-lg bg-danger-bg p-3 pl-7 text-sm text-danger" role="alert">

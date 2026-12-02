@@ -99,7 +99,12 @@ export interface Roadmap {
 export interface SectionsConfig {
   version: 1;
   sections: { type: ConfigSectionType; title?: string; heading?: string }[];
+  /** Club only: "<scope>/<slug>" of posts shown first on the main page, in order. */
+  pinnedPosts?: string[];
 }
+export declare const MAX_PINNED_POSTS: number;
+/** Pinned posts first in their pinned order, then the rest in their given order. */
+export declare function orderPinned<T extends { vertical: string; slug: string }>(posts: T[], pinned: string[] | undefined): T[];
 export interface SectionTypeDef {
   kind: "items" | "json";
   dir?: string;

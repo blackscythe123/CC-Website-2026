@@ -231,10 +231,15 @@ export const CUSTOM_SECTION_RE = /^custom-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const MAX_CUSTOM_SECTIONS = 8;
 export const isCustomSectionType = (type) => typeof type === "string" && CUSTOM_SECTION_RE.test(type) && type.length <= 40;
 const customType = z.string().max(40, "is longer than 40 characters").regex(CUSTOM_SECTION_RE, 'must look like "custom-my-feature"');
-const configSchema = (types, allowCustom) =>
+/** "<scope>/<slug>" of a published post (scope: club or a vertical). */
+const PIN_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const MAX_PINNED_POSTS = 6;
+const configSchema = (types, allowCustom, club = false) =>
   z
     .object({
       version: z.literal(1),
+      // Club only: blogs shown first on the main page, in this order (owner decision 2026-12-03).
+      ...(club ? { pinnedPosts: z.array(z.string().regex(PIN_RE, "must be <scope>/<slug>")).max(MAX_PINNED_POSTS).optional() } : {}),
       sections: z
         .array(
           z
@@ -248,10 +253,20 @@ const configSchema = (types, allowCustom) =>
         .max(types.length + (allowCustom ? MAX_CUSTOM_SECTIONS : 0)),
     })
     .strict()
-    .refine((c) => new Set(c.sections.map((s) => s.type)).size === c.sections.length, "a section type can only be listed once");
+    .refine((c) => new Set(c.sections.map((s) => s.type)).size === c.sections.length, "a section type can only be listed once")
+    .refine((c) => !c.pinnedPosts || new Set(c.pinnedPosts).size === c.pinnedPosts.length, "a post can only be pinned once");
 const SectionsConfigSchema = configSchema(CONFIG_SECTION_TYPES, true);
 // The Club never lists "blogs": the main site has its own blog.
-const ClubSectionsConfigSchema = configSchema(CLUB_SECTION_TYPES, false);
+const ClubSectionsConfigSchema = configSchema(CLUB_SECTION_TYPES, false, true);
+
+/** Pinned posts first in their pinned order (pins to missing posts are skipped), then the rest in their given order. */
+export function orderPinned(posts, pinned) {
+  const key = (p) => `${p.vertical}/${p.slug}`;
+  const byKey = new Map(posts.map((p) => [key(p), p]));
+  const first = (pinned ?? []).map((k) => byKey.get(k)).filter(Boolean);
+  const taken = new Set(first.map(key));
+  return [...first, ...posts.filter((p) => !taken.has(key(p)))];
+}
 
 function issues(err) {
   return err.issues.map((i) => `${i.path.length ? i.path.join(".") + " " : ""}${i.message}`);

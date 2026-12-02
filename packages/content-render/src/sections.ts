@@ -155,6 +155,17 @@ export const ALL_VERTICALS = [
 ];
 
 /** The Club's own sections (main site), from content/club/sections.json. Same shape as a vertical's. */
+/** The main page's pinned blogs ("<scope>/<slug>", in order) from content/club/sections.json; [] when none or invalid. */
+export function loadPinnedPosts(contentRoot: string): string[] {
+  const file = path.join(scopeDir(contentRoot, "club"), "sections.json");
+  try {
+    const r = validateSectionsConfig(JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ file, "utf8")), "club");
+    return r.ok && r.config ? r.config.pinnedPosts ?? [] : [];
+  } catch {
+    return [];
+  }
+}
+
 export function loadClubSections(contentRoot: string): PortalSections {
   return loadPortalSections(contentRoot, "club");
 }

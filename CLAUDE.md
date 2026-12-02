@@ -80,6 +80,7 @@ Owner rule (2026-11-28): **nothing on a portal is hardcoded content.** Each bloc
 | Resources | `content/verticals/<v>/resources/<slug>.md` | the vertical's blogs are listed too |
 | Leaderboard | `content/verticals/<v>/leaderboard.json` | **live**: portals re-read it every ~5 min, no redeploy |
 | Roadmap | `content/verticals/<v>/roadmap.json` (club: `content/club/roadmap.json`) | exactly 5 stops |
+| About | `content/verticals/<v>/about.json` (club: `content/club/about.json`) | short `tagline` (up to 4 lines) shown on the main site's sticky note, the card that opens the portal and the People page, even while the section is off; plus an optional heading + plain-text intro shown when the section is on; the Club's fills the main site's About letter |
 | People (main site) | `content/club/people/<team>/<slug>.md` | team = office-bearers, pr or a vertical |
 
 Every type above except People also exists for the **Club** under `content/club/` (same file names: `content/club/projects/`, `hall-of-fame/`, `resources/`, `leaderboard.json`, `q-and-a.json`, ...), shown on the main site once switched on.
@@ -99,6 +100,15 @@ Every type above except People also exists for the **Club** under `content/club/
 3. Give it a form in the CMS Sections screen (and, if the Club can use it, render it for the main site in `packages/scrapbook-ui/src/components/ClubSection.tsx`) and keep `classifySectionFiles` / tests in `apps/cms-studio` covering it.
 4. Live data: read it at request time through a portal route with a short cache (like `api/leaderboard`) and add its path to `LIVE_CONTENT_PATTERNS` in `scripts/lib/affected-apps.mjs`.
 `scripts/__tests__/sections.test.mjs` fails if a type is missing from the schema, the portal renderer or the CMS, or if sample content returns to the shared UI package. Hardcoding content in an app to skip the CMS is not allowed.
+
+**A vertical's own custom features (owner decision 2026-12-02, after PR #79's AR/VR viewers).** A vertical team may build a feature of its own in code (an interactive demo, a game, a viewer). It does not have to be CMS-managed, but CMS sections always come first and must never break:
+1. Build it only inside that vertical's app (`apps/<vertical>-portal/`). Do not change `packages/`, another vertical's app, the main site or the CMS for it unless the owner asked for it first.
+2. `page.tsx` keeps `<VerticalPortalHome … sections={getSections()} …/>` first and unchanged. Never put anything before it, wrap it, filter its sections or change `src/lib/sections.ts`. New routes and pages of your own are fine.
+3. Two ways to show it on the home page:
+   - **Not in the nav** (the default): render it after `<VerticalPortalHome>`. It stays below every CMS section.
+   - **In the nav, movable and switchable by the Head**: declare it in `apps/<portal>/custom-sections.json` with the same `{ "type": "custom-<id>", "title": "…" }` entries as `sections.json` (its `$comment` explains the file), export the blocks from `src/custom-sections.tsx` as `CUSTOM_SECTIONS`, pass `custom={CUSTOM_SECTIONS}` to `<VerticalPortalHome>` and `customTypes` to `<VerticalNavbar>`. The Head then switches it on/off, moves and renames it in CMS Studio → Sections ("built by the team"); its content stays in code. A `custom-…` entry with no code behind it shows nothing, and CI rejects one the portal doesn't declare. Example: `apps/ar-vr-portal`.
+4. Never reuse a CMS anchor id (`section-<type>`, `section-blogs`).
+`scripts/__tests__/portal-custom-features.test.mjs` enforces this, `pnpm run test:content` checks the declarations, and `scripts/agent-hooks/portal-rules.mjs` shows these rules to an AI agent the first time it edits a portal (Claude Code hook in `.claude/settings.json`) and runs the guard in the git pre-commit hook for everyone.
 
 ---
 

@@ -2,5 +2,5 @@
 name: "Thiyagarajaa P K"
 role: "Sub Head"
 photo: "/images/team-2026/thiyagarajaa-p-k.webp"
-order: 170
+order: 160
 ---

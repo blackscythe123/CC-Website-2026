@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# Vertical portal rules (CLAUDE.md §4, AGENTS.md §11): runs the portal guard when a portal or the shared UI is staged.
+node scripts/agent-hooks/portal-rules.mjs --pre-commit

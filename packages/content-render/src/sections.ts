@@ -13,7 +13,7 @@ import {
   validateItem,
   validateJsonSection,
   validateSectionsConfig,
-  type QuestionsConfig,
+  type QuestionsConfig, type AboutConfig,
   type EventItem,
   type HackathonItem,
   type SeniorTapeItem,
@@ -27,6 +27,7 @@ import {
   type Roadmap,
   type SectionType,
   type SectionsConfig,
+  validateCustomSections,
 } from "@coding-club/content-schema/sections";
 
 
@@ -112,6 +113,7 @@ export interface PortalSections {
   leaderboard: Leaderboard | null;
   roadmap: Roadmap | null;
   questions: QuestionsConfig | null;
+  about: AboutConfig | null;
   questionsComments: CommentsConfig | null;
 }
 
@@ -123,6 +125,8 @@ export function loadPortalSections(contentRoot: string, vertical: string): Porta
   return {
     sections,
     questions: on.has("q-and-a") ? loadJsonSection<QuestionsConfig>(contentRoot,vertical,"q-and-a") : null,
+    // Always read: the tagline is used on the arrival card even while the About section itself is off.
+    about: loadJsonSection<AboutConfig>(contentRoot, vertical, "about"),
     questionsComments: commentsOn(comments,vertical) ? comments : null,
     events: on.has("events") ? loadItems<EventItem>(contentRoot, vertical, "events").sort(byDate) : [],
     projects: on.has("projects") ? loadItems<ProjectItem>(contentRoot, vertical, "projects").sort((a, b) => a.title.localeCompare(b.title)) : [],
@@ -174,6 +178,30 @@ export function loadAllProjects(contentRoot: string): (ProjectItem & { scope: st
     out.push(...loadItems<ProjectItem>(contentRoot, v, "projects").map((p) => ({ ...p, scope: v })));
   }
   return out.sort((a, b) => a.title.localeCompare(b.title));
+}
+
+/**
+ * The portal's own blocks (custom-sections.json beside the app's package.json; the build runs in the app folder).
+ * [] when the portal has none or the file is invalid, so the nav and home never show a custom tab without its code.
+ */
+export function loadPortalCustomTypes(appRoot: string = process.cwd()): string[] {
+  const file = path.join(appRoot, "custom-sections.json");
+  if (!fs.existsSync(/* turbopackIgnore: true */ file)) return [];
+  try {
+    return validateCustomSections(JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ file, "utf8"))).sections.map((s) => s.type);
+  } catch {
+    return [];
+  }
+}
+
+/** Each vertical's short tagline (content/verticals/<v>/about.json), edited in CMS Studio → Sections → About. */
+export function loadVerticalTaglines(contentRoot: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const v of ALL_VERTICALS) {
+    const tagline = loadJsonSection<AboutConfig>(contentRoot, v, "about")?.tagline;
+    if (tagline) out[v] = tagline;
+  }
+  return out;
 }
 
 /** Main site People: entries per team folder (office-bearers, pr, each vertical), sorted by order then name. */

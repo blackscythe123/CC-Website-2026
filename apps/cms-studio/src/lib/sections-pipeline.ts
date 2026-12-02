@@ -24,6 +24,8 @@ import {
   validateHallOfFameCollection,
   type HallOfFameItem,
   type SectionType,
+  customSectionsPath,
+  validateCustomSections,
 } from "@coding-club/content-schema/sections";
 import {
   assertCompletePRListing,
@@ -817,11 +819,28 @@ export async function withdrawSectionRequest(p: { token: string; login: string; 
 }
 
 /** Current published content of a section (from main), for the editor. */
+/** Custom blocks a vertical's portal app declares, from main. Never fails the Sections screen: a bad file means none. */
+export async function readCustomSections(octokit: Octokit, vertical: string): Promise<{ type: string; title: string }[]> {
+  try {
+    const registry = await readAt(octokit, "content/club/portals.json", MAIN);
+    const portals = registry ? (JSON.parse(registry.text) as { vertical?: string; appDir?: string }[]) : [];
+    const appDir = portals.find((p) => p?.vertical === vertical)?.appDir;
+    if (!appDir || !/^apps\/[a-z0-9-]+$/.test(appDir)) return [];
+    const file = await readAt(octokit, customSectionsPath(appDir), MAIN);
+    return file ? validateCustomSections(JSON.parse(file.text)).sections : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function readSectionFromMain(token: string, target: SectionTarget | { scope: string; type: "sections" }): Promise<unknown> {
   const octokit = getOctokit(token);
   if (target.type === "sections") {
     const f = await readAt(octokit, target.scope === "club" ? CLUB_CONFIG_PATH : `content/verticals/${target.scope}/sections.json`, MAIN);
-    return f ? parseOnMain(f.text, "sections.json") : { version: 1, sections: [] };
+    const config = f ? parseOnMain(f.text, "sections.json") : { version: 1, sections: [] };
+    if (target.scope === "club" || !config || typeof config !== "object") return config;
+    // The portal's own blocks (apps/<portal>/custom-sections.json): offered as rows the Head can switch on and move.
+    return { ...(config as object), custom: await readCustomSections(octokit, target.scope) };
   }
   const t = target as SectionTarget;
   const base = sectionPath(t.scope, t.type, t.team);

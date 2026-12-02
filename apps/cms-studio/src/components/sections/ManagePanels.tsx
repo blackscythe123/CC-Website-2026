@@ -27,7 +27,10 @@ export interface ManagedVertical {
 }
 
 type ConfigType = ConfigSectionType;
-const configLabel=(type:ConfigType)=>type==="blogs"?"Blogs":SECTION_TYPES[type].label;
+/** A block the portal's own team built (apps/<portal>/custom-sections.json): on/off and order only; its content is code. */
+export type CustomOption = { type: string; title: string };
+const isCustom = (type: string) => type.startsWith("custom-");
+const configLabel=(type:ConfigType,custom:CustomOption[]=[])=>type==="blogs"?"Blogs":isCustom(type)?`${custom.find(c=>c.type===type)?.title??type.slice(7).replaceAll("-"," ")} (built by the team)`:SECTION_TYPES[type as SectionType]?.label??type;
 /** Name of a section in the access lists. "people" is this vertical's team on the club People page. */
 export const accessLabel=(type:string)=>type==="people"?"People page (our team)":SECTION_TYPES[type as SectionType]?.label??type;
 interface Row {
@@ -37,17 +40,23 @@ interface Row {
   heading: string;
 }
 
-/** The Club has no Blogs row: its sections are the club types only (owner decision 2026-12-01). */
-function rowsFrom(data: { sections?: { type: ConfigType; title?: string; heading?: string }[] } | null, scope: string): Row[] {
-  const saved = data?.sections ?? [];
+/**
+ * The Club has no Blogs row: its sections are the club types only (owner decision 2026-12-01).
+ * A vertical also gets one row per block its portal declares (data.custom); a saved custom entry the portal no longer
+ * declares is dropped, so saving never keeps a dead nav link.
+ */
+export function rowsFrom(data: ConfigData, scope: string): Row[] {
+  const custom = scope === "club" ? [] : data?.custom ?? [];
+  const saved = (data?.sections ?? []).filter((s) => !isCustom(s.type) || custom.some((c) => c.type === s.type));
   const isClub = scope === "club";
   const listed = isClub || saved.some(s=>s.type==="blogs")?saved:[{type:"blogs" as const},...saved];
   const on: Row[] = listed.map((s) => ({ type: s.type, on: true, title: s.title ?? "", heading: s.heading ?? "" }));
-  const off: Row[] = (isClub ? (CLUB_SECTION_TYPES as ConfigType[]) : CONFIG_SECTION_TYPES).filter((t) => !listed.some((s) => s.type === t)).map((type) => ({ type, on: false, title: "", heading: "" }));
+  const all: ConfigType[] = [...(isClub ? (CLUB_SECTION_TYPES as ConfigType[]) : CONFIG_SECTION_TYPES), ...custom.map((c) => c.type as ConfigType)];
+  const off: Row[] = all.filter((t) => !listed.some((s) => s.type === t)).map((type) => ({ type, on: false, title: "", heading: "" }));
   return [...on, ...off];
 }
 
-type ConfigData = { sections?: { type: ConfigType; title?: string; heading?: string }[] } | null;
+type ConfigData = { sections?: { type: ConfigType; title?: string; heading?: string }[]; custom?: CustomOption[] } | null;
 
 /** Whether the edited list shows something different from what is saved (no file = nothing switched on). */
 export function configChanged(saved: ConfigData, next: { version?: number; sections: { type: string; title?: string; heading?: string }[] }, scope?: string): boolean {
@@ -66,7 +75,7 @@ export function ConfigPanel({
   onDirtyChange,
 }: {
   scope: string;
-  data: { sections?: { type: ConfigType; title?: string; heading?: string }[] } | null;
+  data: ConfigData;
   submitting: boolean;
   /** A request that changes this list is already waiting to be published. */
   requestOpen: boolean;
@@ -78,7 +87,10 @@ export function ConfigPanel({
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(data, scope));
   const [seenData, setSeenData] = useState(data);
   const [showErrors, setShowErrors] = useState(false);
-  const payload = { version: 1, sections: rows.filter((r) => r.on).map((r) => ({ type: r.type, ...(r.title.trim() ? { title: r.title.trim() } : {}), ...(r.heading.trim() ? { heading: r.heading.trim() } : {}) })) };
+  const custom = scope === "club" ? [] : data?.custom ?? [];
+  // A custom block keeps its declared name unless the Head typed another one.
+  const titleOf = (r: Row) => r.title.trim() || (isCustom(r.type) ? custom.find((c) => c.type === r.type)?.title ?? "" : "");
+  const payload = { version: 1, sections: rows.filter((r) => r.on).map((r) => ({ type: r.type, ...(titleOf(r) ? { title: titleOf(r) } : {}), ...(r.heading.trim() ? { heading: r.heading.trim() } : {}) })) };
   const errors = validateSectionsConfig(payload, scope).errors;
   const changed = configChanged(data, payload, scope);
   // Fresh data from GitHub replaces the rows only when nothing was edited (never wipe unsaved rows).
@@ -104,24 +116,24 @@ export function ConfigPanel({
       <div>
         <h3 className="text-base font-bold">Shown on the portal</h3>
         <p className="mt-0.5 text-sm text-muted">
-          A custom title changes the navigation label and default heading. A heading override changes only the heading. Choose which sections {scopeName(scope)}&apos;s website shows, and in what order. {scope === "club" ? "Turn sections on or off and move them in the list." : "Blogs are always shown, but can be moved within the list."}
+          A custom title changes the navigation label and default heading. A heading override changes only the heading. Choose which sections {scopeName(scope)}&apos;s website shows, and in what order. {scope === "club" ? "Turn sections on or off and move them in the list." : "Blogs are always shown, but can be moved within the list."}{custom.length ? " Rows marked \u201cbuilt by the team\u201d are features your team built into the website; you can switch them on or off and move them, and their content is changed in code." : ""}
         </p>
       </div>
       <SortableList
         className="space-y-2"
         items={rows}
         getId={(r) => r.type}
-        label={(r) => configLabel(r.type)}
+        label={(r) => configLabel(r.type, custom)}
         onMove={(from, to) => setRows((rs) => moveItem(rs, from, to))}
         renderItem={(r, i, handle) => (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2">
             {handle}
             <label className="flex min-w-36 flex-1 items-center gap-2 text-sm font-semibold">
               <input type="checkbox" checked={r.on} disabled={r.type==="blogs"} onChange={(e) => patch(i, { on: e.target.checked })} className="h-4 w-4" />
-              {configLabel(r.type)}
+              {configLabel(r.type, custom)}
             </label>
             <Input
-              aria-label={`Custom title for ${configLabel(r.type)}`}
+              aria-label={`Custom title for ${configLabel(r.type, custom)}`}
               placeholder="Custom title (optional)"
               maxLength={40}
               disabled={!r.on}
@@ -129,17 +141,9 @@ export function ConfigPanel({
               value={r.title}
               onChange={(e) => patch(i, { title: e.target.value })}
             />
-            <Input
-              aria-label={`Section heading for ${configLabel(r.type)}`}
-              placeholder="Heading override (optional)"
-              maxLength={80}
-              disabled={!r.on}
-              className="w-48"
-              value={r.heading}
-              onChange={(e) => patch(i, { heading: e.target.value })}
-            />
-            <IconButton icon={ArrowUp} size="sm" label={`Move ${configLabel(r.type)} up`} disabled={i === 0} onClick={() => move(i, -1)} />
-            <IconButton icon={ArrowDown} size="sm" label={`Move ${configLabel(r.type)} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
+            <Input aria-label={`Section heading for ${configLabel(r.type, custom)}`} placeholder="Heading override (optional)" maxLength={80} disabled={!r.on} className="w-48" value={r.heading} onChange={(e) => patch(i, { heading: e.target.value })}/>
+            <IconButton icon={ArrowUp} size="sm" label={`Move ${configLabel(r.type, custom)} up`} disabled={i === 0} onClick={() => move(i, -1)} />
+            <IconButton icon={ArrowDown} size="sm" label={`Move ${configLabel(r.type, custom)} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)} />
           </div>
         )}
       />

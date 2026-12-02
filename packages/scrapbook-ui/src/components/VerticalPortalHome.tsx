@@ -9,6 +9,7 @@ import HackathonCalendar from './HackathonCalendar';
 import FindYourPeople from './FindYourPeople';
 import SeniorTapes from './SeniorTapes';
 import QuestionsBoard from './QuestionsBoard';
+import AboutSection from './AboutSection';
 import '../../styles/new-section-layout.css';
 import VerticalArrival,{isStickyArrival} from './VerticalArrival';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'));
@@ -20,17 +21,20 @@ import EventsBooks from './EventsBooks';
 import BlogsIsolated from './BlogsIsolated';
 import LiveLeaderboard from './LiveLeaderboard';
 import {verticalCategories,type VerticalSlug} from '../vertical-content';
-import {portalTabs,toEvents,toProjects,toAchievements,EMPTY_SECTIONS,type PortalSectionsData} from '../sections-view';
+import {portalTabs,tabLabel,toEvents,toProjects,toAchievements,EMPTY_SECTIONS,type PortalSectionsData} from '../sections-view';
 import type {Blog} from '../blog';
 /**
  * A vertical portal home. Blogs are always shown; every other section appears only when the vertical switched it
  * on in the CMS (content/verticals/<v>/sections.json), with the real items from its files.
  * liveLeaderboardUrl: same-origin route that serves the latest leaderboard.json (refreshes without a redeploy).
+ * custom: the portal's own blocks (apps/<portal>/src/custom-sections.tsx, declared in custom-sections.json). Each shows
+ * where the Head placed its "custom-…" entry in the CMS and only while it is switched on; CMS sections always render
+ * exactly as configured. Anything an app renders after this component instead stays below every section, outside the nav.
  */
-export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false,tracks=[]}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean;tracks?:{slug:string;title:string;summary?:string;topicCount:number}[]}){
+export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false,custom,tracks=[]}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean;custom?:Record<string,React.ReactNode>;tracks?:{slug:string;title:string;summary?:string;topicCount:number}[]}){
  const category=verticalCategories[slug];
  const displayedSections=localSectionPlan(slug,data.sections);
- const tabs=portalTabs(slug,displayedSections,tracks.length>0);
+ const tabs=portalTabs(slug,displayedSections,Object.keys(custom||{}),tracks.length>0);
  const first='section-'+tabs[0];
  const reload=useRef<boolean|null>(null);
  // isStickyArrival reads window/sessionStorage, so it is only read after mount (a lazy initialiser would differ between server and client).
@@ -55,6 +59,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   tracks:()=><section key="tracks" id="section-tracks" className="learning-tracks community-extra" aria-label={`${category} learning tracks`}><div className="terminal-command extra-terminal">ssn@codingclub:~$ <b>tracks_</b></div><header className="extra-heading"><h2><em>//</em> <SectionHeadingText text="LEARNING TRACKS"/></h2><p>Step-by-step paths through topics, articles, videos and practice.</p></header><div className="learning-track-grid">{tracks.map(track=><a className="learning-track-card" key={track.slug} href={`/tracks/${track.slug}`}><span>{track.topicCount} {track.topicCount===1?'topic':'topics'}</span><h3>{track.title}</h3>{track.summary&&<p>{track.summary}</p>}<strong>Explore track <span aria-hidden="true">↗</span></strong></a>)}</div></section>,
   blogs:()=><section key="blogs" id="section-blogs" className="ssn-scroll-panel" aria-label={`${category} blogs`}><BlogsIsolated items={blogs} title={title("blogs")?.toUpperCase()}/></section>,
   dispatches:()=><ClubBroadcast key="dispatches" items={broadcastItems}/>,
+  about:()=><AboutSection key="about" title={title('about')} about={data.about}/>,
   'q-and-a':()=><QuestionsBoard key="q-and-a" vertical={slug} title={title('q-and-a')} settings={data.questions} commentsConfig={data.questionsComments}/>,
   'find-people':()=><FindYourPeople key="find-people" links={data.findPeople||[]} title={title("find-people")}/>,
   'senior-tapes':()=><SeniorTapes key="senior-tapes" tapes={data.seniorTapes||[]} title={title("senior-tapes")}/>,
@@ -67,7 +72,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   roadmap:()=>data.roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label={`${category} learning roadmap`}><RoadmapJourney vertical={category} roadmap={data.roadmap} command={slug+'-roadmap_'}/></section>:<div key="roadmap">{empty('roadmap','roadmap','The learning roadmap is being written.')}</div>,
  };
  return <div className="ssn-scroll-site vertical-portal" data-vertical={slug}>
-  <VerticalArrival slug={slug}/>
-  {tabs.map(type=>blocks[type]?.())}
+  <VerticalArrival slug={slug} tagline={data.about?.tagline}/>
+  {tabs.map(type=>type.startsWith('custom-')?<div key={type} id={'section-'+type} className="portal-custom-section" aria-label={tabLabel(type,displayedSections)}>{custom?.[type]}</div>:blocks[type]?.())}
  </div>;
 }

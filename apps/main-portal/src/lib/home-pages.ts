@@ -17,7 +17,7 @@ const BASE: [id: string, label: string, gate?: string][] = [
   ["people", "people", "people"],
   ["roadmap", "roadmap", "roadmap"],
 ];
-const BASE_TYPES = new Set(BASE.flatMap(([, , gate]) => (gate ? [gate] : [])).concat("projects"));
+const BASE_TYPES = new Set(BASE.flatMap(([, , gate]) => (gate ? [gate] : [])).concat("projects", "about"));
 const labelFor = (type: string) => type.replaceAll("-", " ");
 
 /** Club sections other than the five the main site always laid out itself; each is a home section and a page. */

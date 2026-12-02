@@ -1,0 +1,14 @@
+{
+  "$comment": [
+    "This portal's OWN blocks: features the AR/VR team built in code (not CMS content). Rules: CLAUDE.md section 4 'A vertical's own custom features' and AGENTS.md section 11.",
+    "Each entry uses the same template as content/verticals/<v>/sections.json: { type, title }. type must be 'custom-<id>' (lowercase, dashes); title is the default nav label.",
+    "Every type listed here needs a block with the same key in src/custom-sections.tsx, and every block there must be listed here (scripts/__tests__/portal-custom-features.test.mjs checks both).",
+    "Once listed, the vertical's Head can switch it on/off, move it and rename it in CMS Studio -> Sections. Its content stays in code. Not listed = not in the nav: render it after <VerticalPortalHome> and it stays at the bottom.",
+    "CMS sections always come first in the Head's order; never put anything before or around <VerticalPortalHome> and never reuse a section-<type> id."
+  ],
+  "version": 1,
+  "sections": [
+    { "type": "custom-ar-viewer", "title": "AR Viewer" },
+    { "type": "custom-vr-viewer", "title": "VR Viewer" }
+  ]
+}

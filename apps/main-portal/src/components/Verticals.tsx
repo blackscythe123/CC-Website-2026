@@ -3,10 +3,11 @@ import {replaceNavigationUrl} from '@coding-club/scrapbook-ui/navigation-lifecyc
 import SectionHeadingText from './SectionHeadingText';
 import {useRef,useState,useEffect} from 'react';
 import {ArrowRight} from 'lucide-react';
-import {verticals} from '../lib/scrapbook-verticals';
+import {verticals,verticalSlug} from '../lib/scrapbook-verticals';
 import Illustration from './Illustration';
 import {VerticalDeparture,rememberVerticalArrival,type DepartureOrigin} from '@coding-club/scrapbook-ui/VerticalArrival';
-export default function Verticals(){
+export default function Verticals({taglines={}}:{taglines?:Record<string,string>}){
+ const linesOf=(v:(typeof verticals)[number]):string[]=>'lines' in v?[...v.lines]:(taglines[verticalSlug(v.id)]||'').split(/\n/).filter(Boolean);
  const [active,setActive]=useState<string|null>(null),[typed,setTyped]=useState('');const busy=useRef(false),warmed=useRef(new Set<string>());
  const [origin,setOrigin]=useState<DepartureOrigin|null>(null);
  useEffect(()=>{
@@ -37,7 +38,7 @@ export default function Verticals(){
   <div className="notes-grid">
    {verticals.map((v,i)=><a key={v.id} href={v.href} className={`sticky-note note-${i+1} ${active===v.id?'chosen':''}`} style={{'--paper':v.color,'--ink-accent':v.accent,'--angle':`${v.angle}deg`} as React.CSSProperties} onMouseEnter={()=>warm(v.href)} onFocus={()=>warm(v.href)} onClick={e=>go(v.id,e)} aria-label={`Explore ${v.name}`}>
     <span className="paper-grain" aria-hidden="true"/><span className="paper-edge" aria-hidden="true"/><span className="paper-curl" aria-hidden="true"/><span className="paper-crease" aria-hidden="true"/><span className={`fastener ${i%3===0?'tape':i%3===1?'pin pink-pin':'pin green-pin'}`}/>
-    <span className="note-number">{v.num}</span><strong className="note-name">{v.name}</strong><span className="note-rule"/><span className="note-lines">{v.lines.map((l,j)=><span key={j}>{l}</span>)}</span><span className="note-arrow"><ArrowRight size={22} strokeWidth={1.8}/></span><Illustration type={v.art}/>
+    <span className="note-number">{v.num}</span><strong className="note-name">{v.name}</strong><span className="note-rule"/><span className="note-lines">{linesOf(v).map((l,j)=><span key={j}>{l}</span>)}</span><span className="note-arrow"><ArrowRight size={22} strokeWidth={1.8}/></span><Illustration type={v.art}/>
     {i===1&&<span className="photo-chip">∿ ∿ ∿</span>}{i===2&&<span className="mini-sticky">secure<br/>explore<br/>defend</span>}{i===4&&<span className="swatches"><i/><i/><i/><i/><i/></span>}
    </a>)}
   </div>
@@ -50,6 +51,6 @@ export default function Verticals(){
   <div className="doodle-extra doodle-codeblock" aria-hidden="true"><svg viewBox="0 0 150 120"><rect x="6" y="8" width="138" height="99" rx="5"/><path d="M6 31h138M21 20h3m11 0h3m11 0h3M25 52l-13 12 13 12m26-24 13 12-13 12m40-30-13 36M91 89h30"/></svg><span>hello, world_</span></div>
   <div className="doodle-extra doodle-paperplane" aria-hidden="true"><svg viewBox="0 0 150 120"><path d="M8 50 140 7 96 108 73 71 8 50zm65 21L140 7 49 63m24 8-5 32 28-17M4 103q22-21 40 1"/></svg></div>
   <div className="leaf-corner"><span/><span/><span/><span/></div>
-  {active&&origin&&<VerticalDeparture slug={canonical(active)} origin={origin} onNavigate={()=>{const target=verticals.find(v=>v.id===active);if(!target)return;rememberVerticalArrival(canonical(active));const url=new URL(target.href,location.origin);url.searchParams.set('from','sticky-note');url.hash='section-projects';location.assign(url.toString())}}/>}
+  {active&&origin&&<VerticalDeparture slug={canonical(active)} tagline={taglines[canonical(active)]} origin={origin} onNavigate={()=>{const target=verticals.find(v=>v.id===active);if(!target)return;rememberVerticalArrival(canonical(active));const url=new URL(target.href,location.origin);url.searchParams.set('from','sticky-note');url.hash='section-projects';location.assign(url.toString())}}/>}
  </div>;
 }

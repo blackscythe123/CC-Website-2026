@@ -6,6 +6,14 @@
     },
     {
       "type": "blogs"
+    },
+    {
+      "type": "custom-ar-viewer",
+      "title": "AR Viewer"
+    },
+    {
+      "type": "custom-vr-viewer",
+      "title": "VR Viewer"
     }
   ]
 }

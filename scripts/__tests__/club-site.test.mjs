@@ -87,7 +87,8 @@ test("switching_a_club_section_off_hides_it_and_its_nav_entry", () => {
 });
 
 test("every_club_section_the_club_switches_on_gets_a_nav_entry_and_a_terminal_command", () => {
-  const extra = CLUB_SECTION_TYPES.filter((t) => !["events", "roadmap", "people", "projects"].includes(t));
+  // About feeds the main site's built-in About letter (owner request 2026-12-02), so it is not an extra page.
+  const extra = CLUB_SECTION_TYPES.filter((t) => !["events", "roadmap", "people", "projects", "about"].includes(t));
   assert.ok(extra.length >= 7);
   const pages = homePages({ clubSections: [...extra].reverse() }).map(([id]) => id);
   for (const t of extra) {

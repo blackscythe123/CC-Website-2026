@@ -4,7 +4,9 @@
     "techierahul17"
   ],
   "vertical_heads": {
-    "ai-ml": [],
+    "ai-ml": [
+      "balamurugan1962"
+    ],
     "ar-vr-game-dev": [
       "Itz-mehanth"
     ],
@@ -236,5 +238,7 @@
       ]
     }
   },
-  "pr_heads": []
+  "pr_heads": [],
+  "office_bearers": [],
+  "club_section_editors": {}
 }

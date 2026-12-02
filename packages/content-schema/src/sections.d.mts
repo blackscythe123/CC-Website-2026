@@ -1,4 +1,4 @@
-export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people" | "hackathon-calendar" | "senior-tapes" | "find-people" | "q-and-a";
+export type SectionType = "events" | "projects" | "hall-of-fame" | "resources" | "leaderboard" | "roadmap" | "people" | "hackathon-calendar" | "senior-tapes" | "find-people" | "q-and-a" | "about";
 
 export interface EventItem {
   slug: string;
@@ -51,7 +51,9 @@ export interface ResourceItem {
 export interface HackathonItem {slug:string;title:string;date:string;endDate?:string;organiser:string;url:string;description?:string;body:string}
 export interface SeniorTapeItem {slug:string;title:string;url:string;thumbnail?:string;description:string;source:string;type:"article"|"video";order:number;body:string}
 export interface FindPeopleItem {slug:string;title:string;description:string;url:string;buttonLabel:string;order:number;body:string}
-export type ConfigSectionType = SectionType | "blogs";
+/** A portal app's own block, declared in apps/<portal>/custom-sections.json (see CUSTOM_SECTION_RE). */
+export type CustomSectionType = `custom-${string}`;
+export type ConfigSectionType = SectionType | "blogs" | CustomSectionType;
 export interface PersonItem {
   slug: string;
   name: string;
@@ -118,6 +120,11 @@ export declare const SECTION_TYPES: Record<SectionType, SectionTypeDef>;
 export declare const CONFIG_SECTION_TYPES: ConfigSectionType[];
 export declare const VERTICAL_SECTION_TYPES: Exclude<SectionType, "people">[];
 /** scope "club": the Club config (club section types, no blogs). */
+export declare const CUSTOM_SECTION_RE: RegExp;
+export declare const MAX_CUSTOM_SECTIONS: number;
+export declare function isCustomSectionType(type: unknown): type is CustomSectionType;
+export declare function customSectionsPath(appDir: string): string;
+export declare function validateCustomSections(json: unknown): { ok: boolean; errors: string[]; sections: { type: CustomSectionType; title: string }[] };
 export declare function validateSectionsConfig(json: unknown, scope?: "club" | string): { ok: boolean; errors: string[]; config: SectionsConfig | null };
 /** Section types the Club can switch on (every type usable at club scope, including people). */
 export declare const CLUB_SECTION_TYPES: SectionType[];
@@ -141,3 +148,5 @@ export const MAX_FEATURED_PEOPLE: number;
 export function validateHallOfFameCollection(items: readonly Pick<HallOfFameItem,"featured"|"people">[], scope?: string): {ok:boolean;errors:string[];featuredPeople:number};
 
 export interface QuestionsConfig {version:1;introduction:string;guidance?:string}
+/** content/verticals/<v>/about.json (club: content/club/about.json). */
+export interface AboutConfig {version:1;tagline?:string;heading?:string;intro?:string}

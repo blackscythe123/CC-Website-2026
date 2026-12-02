@@ -14,22 +14,22 @@ This document serves as the single source of truth for all human developers, ver
 
 2. **Autonomous Engineering Verticals**:
    - The club is organized into **8 official technical engineering wings**:
-     1. `ai-ml`: **AI / ML** (`ai.codingclub.tech`)
-     2. `ar-vr-game-dev`: **AR, VR & Game Dev** (`arvr.codingclub.tech`)
-     3. `competitive-programming`: **Competitive Programming** (`cp.codingclub.tech`)
-     4. `cybersecurity`: **Cyber Security** (`cybersecurity.codingclub.tech`)
-     5. `ssnhacks`: **SSN Hacks** (`hacks.codingclub.tech`)
-     6. `design-ui-ux`: **Design & UI/UX** (`design.codingclub.tech`)
-     7. `full-stack`: **Full Stack** (`web.codingclub.tech`)
-     8. `open-source`: **Open Source (OSS)** (`oss.codingclub.tech`)
+     1. `ai-ml`: **AI / ML** (`ai.ssncc.in`)
+     2. `ar-vr-game-dev`: **AR, VR & Game Dev** (`arvr.ssncc.in`)
+     3. `competitive-programming`: **Competitive Programming** (`cp.ssncc.in`)
+     4. `cybersecurity`: **Cyber Security** (`cybersecurity.ssncc.in`)
+     5. `ssnhacks`: **SSN Hacks** (`hacks.ssncc.in`)
+     6. `design-ui-ux`: **Design & UI/UX** (`design.ssncc.in`)
+     7. `full-stack`: **Full Stack** (`web.ssncc.in`)
+     8. `open-source`: **Open Source (OSS)** (`oss.ssncc.in`)
    - Administrative wings (`Office Bearers`, `PR`) are strictly non-technical and do not have vertical article partitions.
    - Club-wide announcements exist under the root `club` partition (`content/club/posts/[slug].md`).
 
 3. **Subdomain Project Architecture & Production Transition**:
-   - Each vertical will eventually operate as its own independent subdomain web application (e.g., `web.codingclub.tech`, `hacks.codingclub.tech`).
+   - Each vertical will eventually operate as its own independent subdomain web application (e.g., `web.ssncc.in`, `hacks.ssncc.in`).
    - The monorepo provides a clean, standardized Black & White starter template at `apps/vertical-portal-template`.
    - Any new vertical web application in `apps/` must inherit `portal.config.json` and consume content from `content/verticals/[vertical-slug]/posts`.
-   - **Production Migration Rule:** Temporary domain entries in `content/club/portals.json` must be updated to their final production DNS records once designated vertical teams deploy their subdomain web applications.
+   - **Production domains (owner decision 2026-12-03):** every site lives on `ssncc.in`: `ssncc.in` (main), `cms.ssncc.in`, and `ai`, `arvr`, `cp`, `cybersecurity`, `hacks`, `design`, `web`, `oss` `.ssncc.in`. Hosting is the Vercel team `ssncc1` (project per app in `.github/vercel-projects.json`); DNS stays on Cloudflare (records "DNS only"). The old `cc-*.vercel.app` sites are retired, not kept as aliases. Addresses are read from `content/club/portals.json` and `content/club/site.json` only; `scripts/__tests__/vercel-projects.test.mjs` fails on anything else.
 
 ---
 
@@ -59,7 +59,7 @@ This document serves as the single source of truth for all human developers, ver
    - Images inserted in CMS Studio remain in browser memory / IndexedDB until final submission.
    - Upon draft submission, images are committed to `apps/main-portal/public/uploads/` on the **isolated draft branch**, never touching `main` without formal review.
 5. **Changed-App Deploys (GitHub Actions CD)**:
-   - Vercel projects are not Git-connected; production deploys run from GitHub Actions via the Vercel CLI after CI passes on `main`.
+   - Vercel projects (team `ssncc1`) are not Git-connected; production deploys run from GitHub Actions via the Vercel CLI after CI passes on `main`.
    - Each app deploys only when its files changed since its own last successful deploy (`scripts/lib/affected-apps.mjs`). Documentation, `docs/`, CI configuration and administrative scripts deploy nothing.
 
 ---

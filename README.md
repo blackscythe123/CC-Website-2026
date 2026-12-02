@@ -8,20 +8,20 @@ The rules every contributor and AI assistant must follow are in [`CLAUDE.md`](CL
 
 ## Sites
 
-Addresses come from [`content/club/portals.json`](content/club/portals.json) and [`content/club/site.json`](content/club/site.json). They are the current Vercel addresses until the `*.codingclub.tech` domains are set up (then only `portals.json` changes).
+Addresses come from [`content/club/portals.json`](content/club/portals.json) and [`content/club/site.json`](content/club/site.json). The sites live on `ssncc.in` (Vercel team `ssncc1`, DNS on Cloudflare); each app's Vercel project is listed in [`.github/vercel-projects.json`](.github/vercel-projects.json).
 
-| App | Folder | Live address | Planned domain |
+| App | Folder | Address | Vercel project |
 |---|---|---|---|
-| Main site | `apps/main-portal` | https://cc-main-portal.vercel.app | `codingclub.tech` |
-| CMS Studio | `apps/cms-studio` | https://cc-cms-studio.vercel.app | |
-| AI / ML | `apps/ai-ml-portal` | https://cc-ai-ml-portal.vercel.app | `ai.codingclub.tech` |
-| AR, VR & Game Dev | `apps/ar-vr-portal` | https://cc-ar-vr-portal.vercel.app | `arvr.codingclub.tech` |
-| Competitive Programming | `apps/cp-portal` | https://cc-cp-portal.vercel.app | `cp.codingclub.tech` |
-| Cyber Security | `apps/cybersecurity-portal` | https://cc-cybersecurity-portal.vercel.app | `cybersecurity.codingclub.tech` |
-| SSN Hacks | `apps/ssnhacks-portal` | https://cc-ssnhacks-portal.vercel.app | `hacks.codingclub.tech` |
-| Design & UI/UX | `apps/design-portal` | https://cc-design-portal.vercel.app | `design.codingclub.tech` |
-| Full Stack | `apps/full-stack-portal` | https://cc-full-stack-portal.vercel.app | `web.codingclub.tech` |
-| Open Source | `apps/oss-portal` | https://cc-oss-portal.vercel.app | `oss.codingclub.tech` |
+| Main site | `apps/main-portal` | https://ssncc.in | `ssncc-main` |
+| CMS Studio | `apps/cms-studio` | https://cms.ssncc.in | `ssncc-cms` |
+| AI / ML | `apps/ai-ml-portal` | https://ai.ssncc.in | `ssncc-ai-ml` |
+| AR, VR & Game Dev | `apps/ar-vr-portal` | https://arvr.ssncc.in | `ssncc-ar-vr` |
+| Competitive Programming | `apps/cp-portal` | https://cp.ssncc.in | `ssncc-cp` |
+| Cyber Security | `apps/cybersecurity-portal` | https://cybersecurity.ssncc.in | `ssncc-cybersecurity` |
+| SSN Hacks | `apps/ssnhacks-portal` | https://hacks.ssncc.in | `ssncc-hacks` |
+| Design & UI/UX | `apps/design-portal` | https://design.ssncc.in | `ssncc-design` |
+| Full Stack | `apps/full-stack-portal` | https://web.ssncc.in | `ssncc-full-stack` |
+| Open Source | `apps/oss-portal` | https://oss.ssncc.in | `ssncc-oss` |
 
 `apps/vertical-portal-template` is the starter a new vertical portal is copied from.
 

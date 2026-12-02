@@ -1,6 +1,6 @@
 // Maps CMS-managed section items (content-schema/sections) onto the shapes the scrapbook components draw.
 // Colours and icons are decoration chosen here; every word comes from the content files.
-import type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadmap,SectionType,ConfigSectionType,HackathonItem,SeniorTapeItem,FindPeopleItem,QuestionsConfig} from '@coding-club/content-schema/sections';
+import type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadmap,SectionType,ConfigSectionType,HackathonItem,SeniorTapeItem,FindPeopleItem,QuestionsConfig,AboutConfig} from '@coding-club/content-schema/sections';
 import type {CommentsConfig} from '@coding-club/content-render';
 import type {ClubEvent,Project} from './types';
 
@@ -19,13 +19,18 @@ export type PortalSectionsData={
  leaderboard:Leaderboard|null;
  roadmap:Roadmap|null;
  questions:QuestionsConfig|null;
+ about:AboutConfig|null;
  questionsComments:CommentsConfig|null;
 };
-export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[],hallOfFame:[],resources:[],hackathons:[],seniorTapes:[],findPeople:[],leaderboard:null,roadmap:null,questions:null,questionsComments:null};
+export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[],hallOfFame:[],resources:[],hackathons:[],seniorTapes:[],findPeople:[],leaderboard:null,roadmap:null,questions:null,about:null,questionsComments:null};
 
-/** Configured anchor order; legacy configurations keep Blogs first. AI/ML and Cyber updates follow Blogs. */
-export function portalTabs(slug:string,sections:{type:string}[]):string[]{
- const configured=sections.map(s=>s.type);
+/**
+ * Configured anchor order; legacy configurations keep Blogs first. AI/ML and Cyber updates follow Blogs.
+ * customTypes: the portal's own blocks that exist in its code (apps/<portal>/src/custom-sections.tsx). A "custom-…"
+ * entry in sections.json shows only when the app really has that block, so a stale entry never leaves a dead link.
+ */
+export function portalTabs(slug:string,sections:{type:string}[],customTypes:readonly string[]=[]):string[]{
+ const configured=sections.map(s=>s.type).filter(type=>!type.startsWith('custom-')||customTypes.includes(type));
  const ordered=configured.includes('blogs')?configured:['blogs',...configured];
  return ordered.flatMap(type=>type==='blogs'&&(slug==='ai-ml'||slug==='cybersecurity')?['blogs','dispatches']:[type]);
 }
@@ -56,3 +61,9 @@ export function toAchievements(items:HallOfFameItem[]):Achievement[]{
 
 /** The portal home (and its /verticals preview). Section links and aria-current only make sense there. */
 export function isPortalHomeRoute(path:string):boolean{return path==='/'||path.startsWith('/verticals/')}
+
+/** Nav label: the CMS title, else the type in words ("custom-ar-viewer" → "ar viewer"). */
+export function tabLabel(type:string,sections:{type:string;title?:string}[]):string{
+ if(type==='dispatches')return 'updates';
+ return (sections.find(s=>s.type===type)?.title||type.replace(/^custom-/,'').replaceAll('-',' ')).toLowerCase();
+}

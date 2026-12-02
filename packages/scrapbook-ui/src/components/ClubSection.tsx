@@ -4,6 +4,7 @@ import HackathonCalendar from './HackathonCalendar';
 import FindYourPeople from './FindYourPeople';
 import SeniorTapes from './SeniorTapes';
 import QuestionsBoard from './QuestionsBoard';
+import AboutSection from './AboutSection';
 import LiveLeaderboard from './LiveLeaderboard';
 import {CodingLeaderboard,HallOfFame,ResourceRoom} from './CommunityExtras';
 import {toAchievements,type PortalSectionsData} from '../sections-view';
@@ -20,6 +21,7 @@ const LABEL='Coding Club';
 export default function ClubSection({type,data,blogs=[],liveLeaderboardUrl}:{type:string;data:PortalSectionsData;blogs?:Blog[];liveLeaderboardUrl?:string}){
  const title=(t:string)=>data.sections.find(s=>s.type===t)?.title;
  const blocks:Record<string,()=>React.ReactNode>={
+  about:()=><AboutSection key="about" id="club-about" title={title('about')} about={data.about}/>,
   'q-and-a':()=><QuestionsBoard key="q-and-a" vertical="club" title={title('q-and-a')} settings={data.questions} commentsConfig={data.questionsComments}/>,
   'find-people':()=><FindYourPeople key="find-people" links={data.findPeople||[]} title={title('find-people')}/>,
   'senior-tapes':()=><SeniorTapes key="senior-tapes" tapes={data.seniorTapes||[]} title={title('senior-tapes')}/>,

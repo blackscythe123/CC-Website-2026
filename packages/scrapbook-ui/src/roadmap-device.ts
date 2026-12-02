@@ -11,9 +11,13 @@ export const PHONE_MAX_WIDTH=720;
 export function decideRoadmapView(d:DeviceInfo):RoadmapRender{
  if(d.reducedMotion)return {view:'list',reason:'reduced-motion'};
  if(!d.webgl)return {view:'list',reason:'no-webgl'};
- const lowMemory=typeof d.deviceMemory==='number'&&d.deviceMemory<=LOW_END_MEMORY_GB;
- const fewCores=typeof d.hardwareConcurrency==='number'&&d.hardwareConcurrency<=LOW_END_CORES;
- if(lowMemory||fewCores)return {view:'list',reason:'low-end-device'};
+ // One number alone can't call a device low-end when the other says otherwise: browsers report at most 8 GB and
+ // Brave reports less on purpose, so a 22-core PC said "4 GB" and got the list (2026-12-03). With both numbers,
+ // both must be low; with one (Firefox has no deviceMemory), that one decides.
+ const hasMemory=typeof d.deviceMemory==='number',hasCores=typeof d.hardwareConcurrency==='number';
+ const lowMemory=hasMemory&&d.deviceMemory!<=LOW_END_MEMORY_GB,fewCores=hasCores&&d.hardwareConcurrency!<=LOW_END_CORES;
+ const lowEnd=hasMemory&&hasCores?lowMemory&&fewCores:lowMemory||fewCores;
+ if(lowEnd)return {view:'list',reason:'low-end-device'};
  return {view:'3d',reason:null};
 }
 export const roadmapPixelRatio=(devicePixelRatio:number)=>Math.min(devicePixelRatio||1,ROADMAP_PIXEL_RATIO_CAP);

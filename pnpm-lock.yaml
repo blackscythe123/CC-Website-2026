@@ -133,6 +133,9 @@ importers:
 
   apps/cms-studio:
     dependencies:
+      '@coding-club/scrapbook-ui':
+        specifier: workspace:*
+        version: link:../../packages/scrapbook-ui
       '@coding-club/content-render':
         specifier: workspace:*
         version: link:../../packages/content-render

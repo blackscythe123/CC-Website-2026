@@ -56,6 +56,13 @@ test('every portal shows exactly the sections its sections.json lists, in that o
  assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
 });
 
+test('inline published tracks follow the roadmap without forcing tracks onto other portals',()=>{
+ const sections=[{type:'blogs'},{type:'roadmap'}];
+ assert.deepEqual(portalTabs('competitive-programming',sections,[],true),['blogs','roadmap','tracks']);
+ assert.deepEqual(portalTabs('competitive-programming',sections,[],false),['blogs','roadmap']);
+ assert.deepEqual(portalTabs('open-source',sections),['blogs','roadmap']);
+});
+
 test('a_portal_custom_block_shows_where_the_head_put_it_and_only_when_its_code_exists',()=>{
  const sections=[{type:'projects'},{type:'custom-ar-viewer',title:'AR Viewer'},{type:'blogs'},{type:'custom-gone'}];
  // custom-gone is in the CMS list but the app has no code for it: no tab, no dead link.
@@ -65,4 +72,10 @@ test('a_portal_custom_block_shows_where_the_head_put_it_and_only_when_its_code_e
  assert.equal(tabLabel('custom-ar-viewer',sections),'ar viewer');
  assert.equal(tabLabel('custom-vr-viewer',[]),'vr viewer');
  assert.equal(tabLabel('dispatches',[]),'updates');
+});
+
+test('custom blocks and inline tracks coexist without dead links or label changes',()=>{
+ const sections=[{type:'blogs'},{type:'custom-practice',title:'Practice'},{type:'hall-of-fame',heading:'Contributor of the Month'},{type:'custom-missing'},{type:'roadmap'}];
+ assert.deepEqual(portalTabs('competitive-programming',sections,['custom-practice'],true),['blogs','custom-practice','hall-of-fame','roadmap','tracks']);
+ assert.equal(tabLabel('hall-of-fame',sections),'hall of fame');
 });

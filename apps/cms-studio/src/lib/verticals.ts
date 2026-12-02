@@ -1,3 +1,6 @@
+import portals from "../../../../content/club/portals.json";
+import {postUrl} from "@coding-club/scrapbook-ui/portals";
+
 export type VerticalIconKey =
   | "brain"
   | "gamepad"
@@ -12,26 +15,33 @@ export type VerticalIconKey =
 export interface VerticalOption {
   slug: string;
   name: string;
-  /** Portal domain, kept in sync with content/club/portals.json (see verticals.test.ts) */
+  /** Portal domain, read directly from content/club/portals.json */
   domain: string;
   icon: VerticalIconKey;
 }
 
-export const ALL_VERTICALS: VerticalOption[] = [
-  { slug: "ai-ml", name: "AI / ML", domain: "cc-ai-ml-portal.vercel.app", icon: "brain" },
-  { slug: "ar-vr-game-dev", name: "AR, VR & Game Dev", domain: "cc-ar-vr-portal.vercel.app", icon: "gamepad" },
-  { slug: "competitive-programming", name: "Competitive Programming", domain: "cc-cp-portal.vercel.app", icon: "trophy" },
-  { slug: "cybersecurity", name: "Cyber Security", domain: "cc-cybersecurity-portal.vercel.app", icon: "shield" },
-  { slug: "ssnhacks", name: "SSN Hacks", domain: "cc-ssnhacks-portal.vercel.app", icon: "zap" },
-  { slug: "design-ui-ux", name: "Design & UI/UX", domain: "cc-design-portal.vercel.app", icon: "palette" },
-  { slug: "full-stack", name: "Full Stack", domain: "cc-full-stack-portal.vercel.app", icon: "globe" },
-  { slug: "open-source", name: "Open Source (OSS)", domain: "cc-oss-portal.vercel.app", icon: "git-branch" },
+const VERTICAL_DETAILS = [
+  { slug: "ai-ml", name: "AI / ML", icon: "brain" },
+  { slug: "ar-vr-game-dev", name: "AR, VR & Game Dev", icon: "gamepad" },
+  { slug: "competitive-programming", name: "Competitive Programming", icon: "trophy" },
+  { slug: "cybersecurity", name: "Cyber Security", icon: "shield" },
+  { slug: "ssnhacks", name: "SSN Hacks", icon: "zap" },
+  { slug: "design-ui-ux", name: "Design & UI/UX", icon: "palette" },
+  { slug: "full-stack", name: "Full Stack", icon: "globe" },
+  { slug: "open-source", name: "Open Source (OSS)", icon: "git-branch" },
 ];
+
+function registeredDomain(vertical: string): string {
+  const portal = portals.find(p => vertical === "club" ? p.isDefault : p.vertical === vertical);
+  if (!portal?.domain) throw new Error(`No registered portal for ${vertical}`);
+  return portal.domain;
+}
+export const ALL_VERTICALS: VerticalOption[] = VERTICAL_DETAILS.map(v => ({...v, icon:v.icon as VerticalIconKey, domain:registeredDomain(v.slug)}));
 
 export const CLUB_VERTICAL: VerticalOption = {
   slug: "club",
   name: "Club Announcements",
-  domain: "cc-main-portal.vercel.app",
+  domain: registeredDomain("club"),
   icon: "megaphone",
 };
 
@@ -55,6 +65,5 @@ export function verticalLabel(slug: string): string {
  * https://<portal domain>/posts/<slug>; a club post lives on the main site at <main>/blog/club/<slug>.
  */
 export function publicPostUrl(vertical: string, slug: string): string {
-  const v = vertical === CLUB_VERTICAL.slug ? undefined : getVertical(vertical);
-  return v ? `https://${v.domain}/posts/${slug}` : `${MAIN_PORTAL_URL}/blog/club/${slug}`;
+  return new URL(postUrl(vertical, slug), MAIN_PORTAL_URL + "/").toString();
 }

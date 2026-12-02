@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import site from "../../content/club/site.json";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@coding-club/content-render"],
+  transpilePackages: ["@coding-club/content-render", "@coding-club/scrapbook-ui"],
   turbopack: {
     rules: {
       "*.css": {

@@ -59,4 +59,3 @@ test("a_portals_declared_blocks_and_its_code_match_exactly", () => {
     assert.match(layout, /customTypes=\{loadPortalCustomTypes\(\)\}/, `${app}: the nav knows which blocks exist`);
   }
 });
-

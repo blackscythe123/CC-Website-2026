@@ -4,5 +4,6 @@ import portals from "../../../../content/club/portals.json";
 
 export function siteUrl(): string {
   const main = (portals as { id: string; domain: string }[]).find((p) => p.id === "main-portal");
-  return `https://${main?.domain ?? "cc-main-portal.vercel.app"}`;
+  if (!main?.domain) throw new Error("Main portal missing from content/club/portals.json");
+  return `https://${main.domain}`;
 }

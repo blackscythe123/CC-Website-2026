@@ -514,3 +514,21 @@ describe("dedicated Q&A section publishing",()=>{
   expect((await submit("sa1",board,"club")).status).toBe(200);
  });
 });
+
+describe("OSS single Contributor of the Month",()=>{
+ const entry={people:[{name:"Contributor"}],featured:true,result:"Contributor of the Month",event:"Open source",year:"2026",summary:"Meaningful contributions"};
+ const add=(slug:string,fm:Record<string,unknown>=entry)=>save("sa1",{scope:"open-source",type:"hall-of-fame",slug,fm});
+ it("rejects a multi-person feature when saving",async()=>{
+  const response=await add("team",{...entry,people:[{name:"One"},{name:"Two"}]});
+  expect(response.status).toBe(400);expect(response.json.error).toMatch(/at most 1 person.*2/);
+ });
+ it("rechecks the whole OSS collection when separately valid requests publish",async()=>{
+  const a=await add("first"),b=await add("second");
+  expect(a.status).toBe(200);expect(b.status).toBe(200);
+  expect((await publish("sa1",a.json.pullNumber)).status).toBe(200);
+  const blocked=await publish("sa1",b.json.pullNumber);
+  expect(blocked.status).toBe(409);expect(blocked.json.error).toMatch(/at most 1 person.*2/);
+  expect((await add("third")).status).toBe(400);
+  expect((await add("archive",{...entry,featured:false})).status).toBe(200);
+ });
+});

@@ -8,7 +8,7 @@ export type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadm
 
 /** What a vertical portal home receives from the server (see content-render/sections loadPortalSections). */
 export type PortalSectionsData={
- sections:{type:ConfigSectionType;title?:string}[];
+ sections:{type:ConfigSectionType;title?:string;heading?:string}[];
  events:EventItem[];
  projects:ProjectItem[];
  hallOfFame:HallOfFameItem[];
@@ -29,10 +29,10 @@ export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[
  * customTypes: the portal's own blocks that exist in its code (apps/<portal>/src/custom-sections.tsx). A "custom-…"
  * entry in sections.json shows only when the app really has that block, so a stale entry never leaves a dead link.
  */
-export function portalTabs(slug:string,sections:{type:string}[],customTypes:readonly string[]=[]):string[]{
+export function portalTabs(slug:string,sections:{type:string}[],customTypes:readonly string[]=[],includeTracks=false):string[]{
  const configured=sections.map(s=>s.type).filter(type=>!type.startsWith('custom-')||customTypes.includes(type));
  const ordered=configured.includes('blogs')?configured:['blogs',...configured];
- return ordered.flatMap(type=>type==='blogs'&&(slug==='ai-ml'||slug==='cybersecurity')?['blogs','dispatches']:[type]);
+ return [...ordered.flatMap(type=>type==='blogs'&&(slug==='ai-ml'||slug==='cybersecurity')?['blogs','dispatches']:[type]),...(includeTracks?['tracks']:[])];
 }
 
 const palette=[['#f6bfc8','#b86d7d'],['#c9ddbd','#5f8a4f'],['#d3c8e5','#7a68a3'],['#f0d992','#a08530'],['#c7ddef','#4f7ea6'],['#f8c19b','#b4693a'],['#b4e5da','#3f8a7a'],['#f4b5cc','#a85878']];

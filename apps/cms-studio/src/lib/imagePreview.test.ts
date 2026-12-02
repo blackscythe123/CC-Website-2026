@@ -36,7 +36,7 @@ describe("image previews", () => {
     const main = list.find((p: { id?: string; slug?: string }) => p.id === "main-portal" || p.slug === "main");
     const src = readFileSync(join(__dirname, "verticals.ts"), "utf8");
     expect(src).toContain("`https://${CLUB_VERTICAL.domain}`");
-    expect(src).toContain(`domain: "${main.domain}"`);
+    expect(src).toContain('domain: registeredDomain("club")');
     expect(src).not.toMatch(/NEXT_PUBLIC_MAIN_PORTAL_URL \|\| "https?:/);
   });
 

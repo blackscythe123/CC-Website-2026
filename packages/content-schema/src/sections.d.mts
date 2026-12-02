@@ -96,7 +96,7 @@ export interface Roadmap {
 }
 export interface SectionsConfig {
   version: 1;
-  sections: { type: ConfigSectionType; title?: string }[];
+  sections: { type: ConfigSectionType; title?: string; heading?: string }[];
 }
 export interface SectionTypeDef {
   kind: "items" | "json";
@@ -145,7 +145,7 @@ export declare function sectionPath(scope: string, type: SectionType, team?: str
 export declare function parseSectionPath(path: string): { scope: string; type: SectionType; team?: string; slug?: string } | null;
 
 export const MAX_FEATURED_PEOPLE: number;
-export function validateHallOfFameCollection(items: readonly Pick<HallOfFameItem,"featured"|"people">[]): {ok:boolean;errors:string[];featuredPeople:number};
+export function validateHallOfFameCollection(items: readonly Pick<HallOfFameItem,"featured"|"people">[], scope?: string): {ok:boolean;errors:string[];featuredPeople:number};
 
 export interface QuestionsConfig {version:1;introduction:string;guidance?:string}
 /** content/verticals/<v>/about.json (club: content/club/about.json). */

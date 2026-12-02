@@ -7,7 +7,7 @@ import type {ClubEvent,Project} from '../types';
 import '../../styles/section-preview.css';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'),{ssr:false});
 /** Explicitly empty design objects, rendered by the actual production components. */
-export default function PlannedSectionPreview({type,title,label,upcomingLimit,roadmapMode,showSubmission=true}:{type:string;title?:string;label:string;upcomingLimit?:number;roadmapMode?:'rail'|'road'|'sea';showSubmission?:boolean}){
+export default function PlannedSectionPreview({type,title,label,upcomingLimit,roadmapMode,showSubmission=true,portraitLimit=3}:{type:string;title?:string;label:string;upcomingLimit?:number;roadmapMode?:'rail'|'road'|'sea';showSubmission?:boolean;portraitLimit?:number}){
  const explanation='Content coming soon. This is an empty design preview, not a published entry.';
  let content:React.ReactNode;
  if(type==='projects'){
@@ -17,7 +17,7 @@ export default function PlannedSectionPreview({type,title,label,upcomingLimit,ro
   const events:ClubEvent[]=Array.from({length:3},(_,i)=>({id:'empty-event-'+i,title:'Coming soon',date:`2000-01-${String(1+i*3).padStart(2,'0')}`,time:'To be announced',venue:'To be announced',type:'Community',vertical:label,description:explanation,story:'The next event will take its place here once published.',image:'',accent:['#e6abc2','#9bc5af','#c7b6db'][i]}));
   content=<section id="section-events" className="ssn-scroll-panel" aria-label={label+' events coming soon'}><EventsBooks events={events} heading={title?.toUpperCase()} upcomingLimit={upcomingLimit} designPreview/></section>;
  }else if(type==='hall-of-fame'){
-  content=<HallOfFame showSubmission={showSubmission} title={title} label={label} entries={Array.from({length:3},(_,i)=>({id:'empty-award-'+i,team:'Coming soon',title:'Awaiting an achievement',event:'To be announced',year:'Coming soon',members:'',portraits:Array.from({length:1},()=>({name:'Your place here',image:''})),story:explanation,detail:'Published achievements and their photos will replace these empty frames.'}))}/>;
+  content=<HallOfFame portraitLimit={portraitLimit} showSubmission={showSubmission} title={title} label={label} entries={Array.from({length:portraitLimit},(_,i)=>({id:'empty-award-'+i,team:'Coming soon',title:'Awaiting an achievement',event:'To be announced',year:'Coming soon',members:'',portraits:Array.from({length:1},()=>({name:'Your place here',image:''})),story:explanation,detail:'Published achievements and their photos will replace these empty frames.'}))}/>;
  }else if(type==='leaderboard'){
   content=<CodingLeaderboard title={title} label={label} designPreview boards={[{id:'empty-board',title:'Standings coming soon',period:'Awaiting publication',unit:'points',status:'active',entries:Array.from({length:3},(_,i)=>({id:'empty-place-'+i,name:'To be announced',score:0}))}]}/>;
  }else if(type==='resources')content=<ResourceRoom title={title} vertical={label} blogs={[]} links={[]}/>;

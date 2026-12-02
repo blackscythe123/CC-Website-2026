@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useState,useRef} from 'react';
 import {consumeInitialReload,replaceNavigationUrl,rememberVisibleSection,reloadSection,finishSectionRestore} from './navigation-lifecycle';
 import dynamic from 'next/dynamic';
 import {localSectionPlan} from '../local-section-plan';
+import SectionHeadingText from './SectionHeadingText';
 import PlannedSectionPreview from './PlannedSectionPreview';
 import HackathonCalendar from './HackathonCalendar';
 import FindYourPeople from './FindYourPeople';
@@ -30,10 +31,10 @@ import type {Blog} from '../blog';
  * where the Head placed its "custom-…" entry in the CMS and only while it is switched on; CMS sections always render
  * exactly as configured. Anything an app renders after this component instead stays below every section, outside the nav.
  */
-export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false,custom}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean;custom?:Record<string,React.ReactNode>}){
+export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false,custom,tracks=[]}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean;custom?:Record<string,React.ReactNode>;tracks?:{slug:string;title:string;summary?:string;topicCount:number}[]}){
  const category=verticalCategories[slug];
  const displayedSections=localSectionPlan(slug,data.sections);
- const tabs=portalTabs(slug,displayedSections,Object.keys(custom||{}));
+ const tabs=portalTabs(slug,displayedSections,Object.keys(custom||{}),tracks.length>0);
  const first='section-'+tabs[0];
  const reload=useRef<boolean|null>(null);
  // isStickyArrival reads window/sessionStorage, so it is only read after mount (a lazy initialiser would differ between server and client).
@@ -50,11 +51,12 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   const stop=()=>{stopped=true};window.addEventListener('keydown',stop,{once:true});window.addEventListener('wheel',stop,{passive:true,once:true});window.addEventListener('pointerdown',stop,{once:true});window.addEventListener('touchstart',stop,{passive:true,once:true});
   return()=>{clearTimeout(finish);clearTimeout(settle);window.removeEventListener('keydown',stop);observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(replayFrame);window.removeEventListener('wheel',stop);window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop)};
  },[preview,slug,tabs.join()]);
- const title=(type:string)=>displayedSections.find(s=>s.type===type)?.title;
+ const title=(type:string)=>data.sections.find(s=>s.type===type)?.heading || displayedSections.find(s=>s.type===type)?.title;
  const projects=toProjects(data.projects,category,slug);
  const empty=(id:string,_label:string,_text:string)=><PlannedSectionPreview type={id} title={title(id)} label={category} upcomingLimit={slug==='ssnhacks'&&id==='events'?3:undefined}/>;
  if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;
  const blocks:Record<string,()=>React.ReactNode>={
+  tracks:()=><section key="tracks" id="section-tracks" className="learning-tracks community-extra" aria-label={`${category} learning tracks`}><div className="terminal-command extra-terminal">ssn@codingclub:~$ <b>tracks_</b></div><header className="extra-heading"><h2><em>//</em> <SectionHeadingText text="LEARNING TRACKS"/></h2><p>Step-by-step paths through topics, articles, videos and practice.</p></header><div className="learning-track-grid">{tracks.map(track=><a className="learning-track-card" key={track.slug} href={`/tracks/${track.slug}`}><span>{track.topicCount} {track.topicCount===1?'topic':'topics'}</span><h3>{track.title}</h3>{track.summary&&<p>{track.summary}</p>}<strong>Explore track <span aria-hidden="true">↗</span></strong></a>)}</div></section>,
   blogs:()=><section key="blogs" id="section-blogs" className="ssn-scroll-panel" aria-label={`${category} blogs`}><BlogsIsolated items={blogs} title={title("blogs")?.toUpperCase()}/></section>,
   dispatches:()=><ClubBroadcast key="dispatches" items={broadcastItems}/>,
   about:()=><AboutSection key="about" title={title('about')} about={data.about}/>,
@@ -65,7 +67,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   projects:()=>projects.length?<section key="projects" id="section-projects" className="ssn-scroll-panel" aria-label={`${category} projects`}><div className="vertical-project-surface"><ProjectsIsolated projects={projects} heading={title('projects')?.toUpperCase()} settled={arrived}/></div></section>:<div key="projects">{empty('projects','projects','Projects from this vertical will appear here soon.')}</div>,
   events:()=>data.events.length?<section key="events" id="section-events" className="ssn-scroll-panel" aria-label={`${category} events`}><EventsBooks events={toEvents(data.events,category,slug)} heading={title('events')?.toUpperCase()} upcomingLimit={slug==='ssnhacks'?3:undefined}/></section>:<div key="events">{empty('events','events','No events scheduled yet. Check back soon.')}</div>,
   leaderboard:()=>liveLeaderboardUrl?<LiveLeaderboard key="leaderboard" url={liveLeaderboardUrl} initial={data.leaderboard} title={title('leaderboard')} label={category}/>:!(data.leaderboard?.boards||[]).some(b=>b.entries.length)?<PlannedSectionPreview key="leaderboard" type="leaderboard" title={title('leaderboard')} label={category}/>:<CodingLeaderboard key="leaderboard" title={title('leaderboard')} label={category} boards={data.leaderboard?.boards||[]}/>,
-  'hall-of-fame':()=>!data.hallOfFame.length?<PlannedSectionPreview key="hall-of-fame" type="hall-of-fame" showSubmission={slug!=='open-source'} title={title('hall-of-fame')} label={category}/>:<HallOfFame showSubmission={slug!=='open-source'} key="hall-of-fame" title={title('hall-of-fame')} label={category} entries={toAchievements(data.hallOfFame)}/>,
+  'hall-of-fame':()=>!data.hallOfFame.length?<PlannedSectionPreview key="hall-of-fame" type="hall-of-fame" portraitLimit={slug==='open-source'?1:3} showSubmission={slug!=='open-source'} title={title('hall-of-fame')} label={category}/>:<HallOfFame portraitLimit={slug==='open-source'?1:3} showSubmission={slug!=='open-source'} key="hall-of-fame" title={title('hall-of-fame')} label={category} entries={toAchievements(data.hallOfFame)}/>,
   resources:()=><ResourceRoom key="resources" title={title('resources')} vertical={category} blogs={blogs} links={data.resources}/>,
   roadmap:()=>data.roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label={`${category} learning roadmap`}><RoadmapJourney vertical={category} roadmap={data.roadmap} command={slug+'-roadmap_'}/></section>:<div key="roadmap">{empty('roadmap','roadmap','The learning roadmap is being written.')}</div>,
  };

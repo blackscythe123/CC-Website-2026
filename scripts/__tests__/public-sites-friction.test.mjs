@@ -40,7 +40,14 @@ test("every portal has sitemap, robots, metadataBase from the registry and a ski
   for (const p of portals) {
     // the starter template has its own noindex robots and empty sitemap (guarded in scrapbook-ui tests/review-fixes.test.ts)
     const files = p === "vertical-portal-template" ? ["layout.tsx", "posts/[slug]/page.tsx"] : ["layout.tsx", "sitemap.ts", "robots.ts", "posts/[slug]/page.tsx"];
-    for (const f of files) assert.equal(read(`apps/${p}/src/app/${f}`), ref(f), `${p}/${f}`);
+    for (const f of files) {
+      const actual=read(`apps/${p}/src/app/${f}`);
+      // CP deliberately embeds its published track index after the roadmap; all SEO and landmarks stay shared.
+      if(p==='cp-portal'&&f==='layout.tsx'){
+        assert.match(actual,/<VerticalNavbar inlineTracks name=/);
+        assert.equal(actual.replace('<VerticalNavbar inlineTracks name=','<VerticalNavbar name='),ref(f),`${p}/${f}`);
+      }else assert.equal(actual,ref(f),`${p}/${f}`);
+    }
   }
   assert.match(ref("sitemap.ts"), /export default function sitemap/);
   assert.match(ref("sitemap.ts"), /getTracks\(\)/);

@@ -63,6 +63,7 @@ export default function useSectionEntrances(enabled=true){
     });
     move(v.querySelector('.scribble'),progress(v,'verticals',.12),120,-30);
    }
+   const tracks=section('tracks');if(tracks)tracks.querySelectorAll<HTMLElement>('.learning-track-card').forEach((card,i)=>move(card,progress(tracks,'tracks',Math.min(i*.04,.2)),i%2?100:-100,20));
    const p=section('projects'),pr=p?.querySelector('div')?.shadowRoot;
    if(p&&pr){
     observe(pr);

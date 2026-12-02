@@ -67,3 +67,7 @@
 /* Lift the valance clear of the crests as the side drapes open. */
 .royal-valance{transform:translateY(calc(var(--curtain-open,1)*-105%));will-change:transform}
 .royal-window:focus-within~.royal-curtains .royal-valance{transform:translateY(-105%)}
+
+/* A single OSS contributor retains the same framed reveal, centered on every screen. */
+.royal-hall-single .royal-awards{justify-content:center;transform:none}
+@media(min-width:701px){.royal-hall-single .royal-gallery{max-width:680px;margin-inline:auto;width:100%}}

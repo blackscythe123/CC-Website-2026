@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { SECTION_TYPES, VERTICAL_SECTION_TYPES, CLUB_SECTION_TYPES, rankEntries, validateSectionsConfig, parseSectionPath, validateJsonSection } from "../../packages/content-schema/src/sections.mjs";
+import { SECTION_TYPES, VERTICAL_SECTION_TYPES, CLUB_SECTION_TYPES, rankEntries, validateHallOfFameCollection, validateSectionsConfig, parseSectionPath, validateJsonSection } from "../../packages/content-schema/src/sections.mjs";
 import { shouldDeployApp } from "../lib/affected-apps.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -271,4 +271,43 @@ test("enabled empty designs retain their configuration and consume the first pub
     const disabled=loadPortalSections(root,"full-stack");
     assert.deepEqual([disabled.projects.length,disabled.events.length],[0,0]);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("OSS enables Events and an independent contributor heading without renaming navigation", () => {
+ const config=JSON.parse(fs.readFileSync(path.join(repoRoot,"content/verticals/open-source/sections.json"),"utf8"));
+ assert.equal(validateSectionsConfig(config,"open-source").errors.length,0);
+ assert.ok(config.sections.some(s=>s.type==="events"));
+ const hall=config.sections.find(s=>s.type==="hall-of-fame");
+ assert.equal(hall.heading,"Contributor of the Month");
+ assert.equal(hall.title,undefined);
+ assert.ok(validateSectionsConfig({version:1,sections:[{type:"events",heading:"x".repeat(81)}]},"open-source").errors.length);
+ const renderer=fs.readFileSync(path.join(repoRoot,"packages/scrapbook-ui/src/components/VerticalPortalHome.tsx"),"utf8");
+ assert.match(renderer,/data\.sections\.find.*\?\.heading/);
+ const navbar=fs.readFileSync(path.join(repoRoot,"packages/scrapbook-ui/src/components/VerticalNavbar.tsx"),"utf8");
+ assert.doesNotMatch(navbar,/\.heading/);
+});
+
+test("OSS features one person across entries while other portals retain three", () => {
+ const person={featured:true,people:[{name:"Winner"}]};
+ assert.equal(validateHallOfFameCollection([person],"open-source").ok,true);
+ assert.equal(validateHallOfFameCollection([person,person],"open-source").ok,false);
+ assert.equal(validateHallOfFameCollection([{featured:true,people:[{},{}]}],"open-source").ok,false);
+ assert.equal(validateHallOfFameCollection([person,{featured:false,people:[{},{}]}],"open-source").ok,true);
+ assert.equal(validateHallOfFameCollection([person,person,person],"ssnhacks").ok,true);
+ const view=fs.readFileSync(path.join(repoRoot,"packages/scrapbook-ui/src/components/VerticalPortalHome.tsx"),"utf8");
+ assert.equal((view.match(/portraitLimit=\{slug==='open-source'\?1:3\}/g)||[]).length,2);
+ const preview=fs.readFileSync(path.join(repoRoot,"packages/scrapbook-ui/src/components/PlannedSectionPreview.tsx"),"utf8");
+ assert.match(preview,/length:portraitLimit/);
+});
+
+test("CI rejects two OSS featured people even in separate files",()=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"cc-oss-single-"));
+ try{
+  fs.cpSync(path.join(repoRoot,"content"),path.join(tmp,"content"),{recursive:true});
+  fs.copyFileSync(path.join(repoRoot,"giscus.json"),path.join(tmp,"giscus.json"));
+  const base=path.join(tmp,"content/verticals/open-source/hall-of-fame");
+  fs.rmSync(base,{force:true,recursive:true});fs.mkdirSync(base,{recursive:true});
+  for(const slug of ["first","second"])fs.writeFileSync(path.join(base,slug+".md"),'---\npeople: [{name: "Contributor"}]\nfeatured: true\nresult: "Contributor of the Month"\nevent: "Open source"\nyear: "2026"\nsummary: "Meaningful contributions"\n---\n');
+  const result=runValidator(tmp);assert.notEqual(result.status,0);assert.match(result.out,/at most 1 person.*2/);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

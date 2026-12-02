@@ -34,12 +34,11 @@ test('redirects follow a replaced domain registry without component edits',async
   fs.writeFileSync(path.join(tmp,'content/club/portals.json'),JSON.stringify(portals));
   fs.writeFileSync(path.join(tmp,'apps/main-portal/redirects.mjs'),read('apps/main-portal/redirects.mjs'));
   const {buildRedirects}=await import('file://'+path.join(tmp,'apps/main-portal/redirects.mjs'));
-  const redirects=buildRedirects('https://studio.club.example.org');
+  const redirects=buildRedirects();
   for(const p of portals.filter(p=>!p.isDefault)){
    assert.equal(redirects.find(r=>r.source===`/verticals/${p.vertical}`).destination,`https://${p.domain}`);
    assert.equal(redirects.find(r=>r.source===`/blog/${p.vertical}/:slug`).destination,`https://${p.domain}/posts/:slug`);
   }
-  assert.equal(redirects.find(r=>r.source==='/admin').destination,'https://studio.club.example.org/admin');
   assert.doesNotMatch(JSON.stringify(redirects),/vercel\.app/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

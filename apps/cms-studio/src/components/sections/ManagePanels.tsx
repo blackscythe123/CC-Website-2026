@@ -267,7 +267,7 @@ export function AccessPanel({
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<"list" | "grid">("list");
+  const [view, setView] = useState<"list" | "grid">("grid"); // owner, 2026-12-03: the grid of people is the default
   // What the last save returned; shown until the (possibly lagging) re-read from GitHub catches up.
   const fromServer = managed.editors || {};
   const [saved, setConfirmed] = useConfirmed(fromServer, managed.vertical, (a, b) => !accessChanged(a, b));

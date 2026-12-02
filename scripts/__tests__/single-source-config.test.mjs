@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const SKIP_DIRS = new Set(["node_modules", ".next", ".turbo", "dist", "coverage", ".vercel", "__snapshots__"]);
 const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|json|css|md|mdx|ya?ml|py|ps1|sh)$/;
 // Not the GitHub user "blackscythe123" (a legitimate superadmin fallback): only the repo name and the CMS host.
-const BANNED = ["CC-Website-2026", "cc-cms-studio.vercel.app"];
+const BANNED = ["CC-Website-2026", "cc-cms-studio.vercel.app", "cms.ssncc.in"];
 // This file names the literals it bans.
 const SELF = "scripts/__tests__/single-source-config.test.mjs";
 

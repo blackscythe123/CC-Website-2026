@@ -139,7 +139,7 @@ export function getSessionToken(request: NextRequest): string | null {
     return authHeader.replace("Bearer ", "").trim();
   }
 
-  // The cookie IS sent automatically, including from sibling *.codingclub.tech sites (same-site,
+  // The cookie IS sent automatically, including from sibling *.ssncc.in sites (same-site,
   // SameSite=Lax). So a cookie-authenticated state change must prove it came from the Studio itself.
   if (!isSafeMethod(request.method) && !isSameOriginJsonRequest(request)) {
     return null;

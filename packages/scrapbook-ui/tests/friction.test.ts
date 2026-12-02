@@ -87,27 +87,27 @@ test('the 3D roadmap is only chosen for capable devices that allow motion',()=>{
 });
 
 test('every portal gets its origin from the registry and unknown ids fail loudly',()=>{
- assert.equal(portalOrigin('cp-portal'),'https://cc-cp-portal.vercel.app');
+ assert.equal(portalOrigin('cp-portal'),'https://cp.ssncc.in');
  assert.throws(()=>portalOrigin('nope-portal'));
  assert.equal(absoluteUrl('https://a.b','/uploads/x.png'),'https://a.b/uploads/x.png');
  assert.equal(absoluteUrl('https://a.b','https://c.d/x.png'),'https://c.d/x.png');
  const m=portalMetadata({portalId:'cp-portal',name:'CP Wing',description:'d'});
- assert.equal(m.metadataBase?.href,'https://cc-cp-portal.vercel.app/');
+ assert.equal(m.metadataBase?.href,'https://cp.ssncc.in/');
  assert.deepEqual(m.title,{default:'CP Wing | SSN Coding Club',template:'%s | CP Wing'});
 });
 test('a post carries article OpenGraph with date, author and an absolute cover image',()=>{
  const m=postMetadata('cp-portal',{slug:'s',title:'T',summary:'S',date:'2026-10-01',author:'Asha',coverImage:'/uploads/c.png',tags:['a']});
  const og=m.openGraph as Record<string,unknown>;
  assert.equal(og.type,'article');assert.equal(og.publishedTime,'2026-10-01');assert.deepEqual(og.authors,['Asha']);
- assert.deepEqual(og.images,['https://cc-cp-portal.vercel.app/uploads/c.png']);
- assert.equal(m.alternates?.canonical,'https://cc-cp-portal.vercel.app/posts/s');
+ assert.deepEqual(og.images,['https://cp.ssncc.in/uploads/c.png']);
+ assert.equal(m.alternates?.canonical,'https://cp.ssncc.in/posts/s');
  assert.equal(m.title,'T');   // the layout template appends the portal name
 });
 test('the sitemap lists home, tracks and posts with absolute URLs; robots points at it',()=>{
  const s=portalSitemap('cp-portal',[{slug:'p1',date:'2026-01-01'},{slug:'p2'}],['dsa']).map(x=>x.url);
- assert.deepEqual(s,['https://cc-cp-portal.vercel.app/','https://cc-cp-portal.vercel.app/tracks','https://cc-cp-portal.vercel.app/tracks/dsa','https://cc-cp-portal.vercel.app/posts/p1','https://cc-cp-portal.vercel.app/posts/p2']);
+ assert.deepEqual(s,['https://cp.ssncc.in/','https://cp.ssncc.in/tracks','https://cp.ssncc.in/tracks/dsa','https://cp.ssncc.in/posts/p1','https://cp.ssncc.in/posts/p2']);
  assert.equal(portalSitemap('cp-portal',[],[]).length,1);
- assert.equal(portalRobots('cp-portal').sitemap,'https://cc-cp-portal.vercel.app/sitemap.xml');
+ assert.equal(portalRobots('cp-portal').sitemap,'https://cp.ssncc.in/sitemap.xml');
 });
 
 test('every portal back arrow returns to the main sticky-note section, without replaying arrival',()=>{

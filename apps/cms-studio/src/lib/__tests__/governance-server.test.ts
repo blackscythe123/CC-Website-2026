@@ -225,7 +225,7 @@ describe("CSRF guard for cookie sessions", () => {
     expect(getSessionToken(req("GET", {}))).toBe("gho_test");
   });
   it("rejects writes from sibling sites, text/plain bodies and missing origin", () => {
-    expect(getSessionToken(req("POST", { origin: "https://ai.codingclub.tech", "content-type": "application/json" }))).toBeNull();
+    expect(getSessionToken(req("POST", { origin: "https://ai.ssncc.in", "content-type": "application/json" }))).toBeNull();
     expect(getSessionToken(req("POST", { origin: "https://studio.example", "content-type": "text/plain" }))).toBeNull();
     expect(getSessionToken(req("PATCH", { "content-type": "application/json" }))).toBeNull();
     expect(getSessionToken(req("DELETE", { "content-type": "application/json", "sec-fetch-site": "same-site" }))).toBeNull();

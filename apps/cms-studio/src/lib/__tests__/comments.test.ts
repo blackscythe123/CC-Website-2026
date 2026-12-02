@@ -37,25 +37,25 @@ describe("reader comments", () => {
   });
 
   it("widget URL: specific term, strict match, session passed through, ?giscus= and #hash stripped from the origin", () => {
-    const url = new URL(giscusWidgetUrl(config, "post:ai-ml/x", "https://cc-ai-ml-portal.vercel.app/posts/x?giscus=abc#c", "sess"));
+    const url = new URL(giscusWidgetUrl(config, "post:ai-ml/x", "https://ai.ssncc.in/posts/x?giscus=abc#c", "sess"));
     expect(url.origin + url.pathname).toBe("https://giscus.app/en/widget");
     const p = url.searchParams;
     expect(p.get("term")).toBe("post:ai-ml/x");
     expect(p.get("strict")).toBe("1");
     expect(p.get("session")).toBe("sess");
-    expect(p.get("origin")).toBe("https://cc-ai-ml-portal.vercel.app/posts/x");
+    expect(p.get("origin")).toBe("https://ai.ssncc.in/posts/x");
     expect(p.get("repoId")).toBe("R_kgDOVDzCDw");
     expect(p.get("categoryId")).toBe("DIC_kwDOVDzCD84Cx");
-    expect(p.get("theme")).toBe("https://cc-ai-ml-portal.vercel.app/api/comments-theme?v=margin-notes-1");
+    expect(p.get("theme")).toBe("https://ai.ssncc.in/api/comments-theme?v=margin-notes-1");
   });
 });
 
 it("Q&A sign-in returns to its section without changing older article URLs",()=>{
- const url=new URL(giscusWidgetUrl(config,"section:ssnhacks/q-and-a","https://cc-ssnhacks-portal.vercel.app/?giscus=old#section-events","session","section-q-and-a"));
- expect(url.searchParams.get("origin")).toBe("https://cc-ssnhacks-portal.vercel.app/#section-q-and-a");
- expect(url.searchParams.get("backLink")).toBe("https://cc-ssnhacks-portal.vercel.app/#section-q-and-a");
+ const url=new URL(giscusWidgetUrl(config,"section:ssnhacks/q-and-a","https://hacks.ssncc.in/?giscus=old#section-events","session","section-q-and-a"));
+ expect(url.searchParams.get("origin")).toBe("https://hacks.ssncc.in/#section-q-and-a");
+ expect(url.searchParams.get("backLink")).toBe("https://hacks.ssncc.in/#section-q-and-a");
  expect(url.searchParams.get("term")).toBe("section:ssnhacks/q-and-a");
- expect(new URL(giscusWidgetUrl(config,"post:ssnhacks/blog","https://cc-ssnhacks-portal.vercel.app/posts/blog#heading","session")).searchParams.get("origin")).toBe("https://cc-ssnhacks-portal.vercel.app/posts/blog");
+ expect(new URL(giscusWidgetUrl(config,"post:ssnhacks/blog","https://hacks.ssncc.in/posts/blog#heading","session")).searchParams.get("origin")).toBe("https://hacks.ssncc.in/posts/blog");
 });
 
 it("the GitHub fallback is scoped to the exact board instead of unrelated blog threads",()=>{

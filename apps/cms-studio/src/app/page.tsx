@@ -38,7 +38,7 @@ export default function CmsStudioHome() {
             <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">Write for the club. Get reviewed. Go live.</h1>
             <p className="mt-4 max-w-lg text-base leading-relaxed text-muted">
               Studio is where members of the {ALL_VERTICALS.length} verticals write articles, and where deputies and heads review them before they reach
-              codingclub.tech.
+              the club&apos;s sites.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/admin" className={buttonClasses({ variant: "primary", size: "lg" })}>

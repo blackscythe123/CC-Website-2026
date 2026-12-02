@@ -13,7 +13,8 @@
     "@tailwindcss/postcss": "^4.2.1",
     "@types/react": "^19",
     "@types/node": "^20",
-    "tailwindcss": "^4.2.1"
+    "tailwindcss": "^4.2.1",
+    "@types/three": "^0.187.0"
   },
   "dependencies": {
     "@coding-club/content-render": "workspace:*",
@@ -25,7 +26,8 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "remark": "^15.0.1",
-    "remark-html": "^16.0.1"
+    "remark-html": "^16.0.1",
+    "three": "^0.187.0"
   },
   "private": true
 }

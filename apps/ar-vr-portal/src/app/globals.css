@@ -7,3 +7,4 @@
     font-family: ui-sans-serif, system-ui, sans-serif;
   }
 }
+.viewer-links { display: flex; justify-content: center; gap: 1.5rem; padding: 1rem; background: #f6e8d7; color: #282425; text-decoration: underline; }

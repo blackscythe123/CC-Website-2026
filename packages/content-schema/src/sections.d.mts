@@ -23,6 +23,8 @@ export interface ProjectItem {
   note?: string;
   url?: string;
   status: "active" | "completed";
+  /** Also show this vertical's project on the main site (absent = yes). */
+  mainSite?: boolean;
   body: string;
 }
 export interface HallOfFameItem {
@@ -129,6 +131,8 @@ export declare function validateSectionsConfig(json: unknown, scope?: "club" | s
 /** Section types the Club can switch on (every type usable at club scope, including people). */
 export declare const CLUB_SECTION_TYPES: SectionType[];
 export declare const CLUB_CONFIG_PATH: "content/club/sections.json";
+/** Whether a project appears on the main site's Projects (the club's always do; a vertical's unless mainSite is false). */
+export declare function showsOnMainSite(p: { scope: string; mainSite?: boolean }): boolean;
 export declare function validateItem(
   type: SectionType,
   slug: string,

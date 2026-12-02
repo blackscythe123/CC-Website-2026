@@ -11,6 +11,7 @@ import {
   ITEM_SLUG_RE,
   SECTION_TYPES,
   validateItem,
+  showsOnMainSite,
   validateJsonSection,
   validateSectionsConfig,
   type QuestionsConfig, type AboutConfig,
@@ -175,7 +176,7 @@ export function loadAllProjects(contentRoot: string): (ProjectItem & { scope: st
   const out: (ProjectItem & { scope: string })[] = clubHas(contentRoot, "projects") ? loadItems<ProjectItem>(contentRoot, "club", "projects").map((p) => ({ ...p, scope: "club" })) : [];
   for (const v of ALL_VERTICALS) {
     if (!loadSectionsConfig(contentRoot, v).some((s) => s.type === "projects")) continue;
-    out.push(...loadItems<ProjectItem>(contentRoot, v, "projects").map((p) => ({ ...p, scope: v })));
+    out.push(...loadItems<ProjectItem>(contentRoot, v, "projects").map((p) => ({ ...p, scope: v })).filter(showsOnMainSite));
   }
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }

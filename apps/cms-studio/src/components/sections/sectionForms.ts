@@ -16,6 +16,8 @@ export interface FieldDef {
   upload?: "poster" | "photo";
   /** Kept in the form data (so an existing value survives editing) but not shown as an input. */
   hidden?: boolean;
+  /** Value a new (or older, unset) item starts with. */
+  defaultValue?: string;
 }
 
 export interface TypeForm {
@@ -61,6 +63,7 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
       { key: "note", label: "Small note", kind: "text", max: 60 },
       { key: "url", label: "Project link", kind: "url", placeholder: "https://" },
       { key: "status", label: "Status", kind: "select", required: true, options: opts("active", "completed") },
+      { key: "mainSite", label: "Also show on the main site (ssncc.in)", kind: "boolean", defaultValue: "true", hint: "Untick to show this project only on your own site. The Club’s own projects always show on the main site." },
     ],
   },
   "hall-of-fame": {
@@ -165,7 +168,7 @@ export interface FormState {
 export function emptyForm(type: SectionType): FormState {
   const form = TYPE_FORMS[type];
   const values: Record<string, string> = {};
-  for (const f of form?.fields ?? []) values[f.key] = f.kind === "select" && f.required ? f.options![0].value : "";
+  for (const f of form?.fields ?? []) values[f.key] = f.defaultValue ?? (f.kind === "select" && f.required ? f.options![0].value : "");
   return { values, people: form?.people ? [{ name: "", photo: "" }] : [], body: "" };
 }
 

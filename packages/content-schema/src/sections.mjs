@@ -69,8 +69,15 @@ const ProjectSchema = z
     note: optText(60),
     url: https.optional(),
     status: z.enum(["active", "completed"]).default("active"),
+    /** Also show this vertical's project on the main site (absent = yes). The club's own projects always show there. */
+    mainSite: z.boolean().optional(),
   })
   .strict();
+
+/** Whether a project appears on the main site's Projects (owner decision 2026-12-03: each vertical project chooses). */
+export function showsOnMainSite(p) {
+  return p.scope === "club" || p.mainSite !== false;
+}
 
 const HallOfFameSchema = z
   .object({

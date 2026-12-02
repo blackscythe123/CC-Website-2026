@@ -91,6 +91,16 @@ const QuestionsSchema = z.object({
   guidance: optText(240),
 }).strict();
 
+const plain = (schema) => schema.refine((s) => !/[<>]/.test(s), "must be plain text (no < or >)");
+/** A vertical's (or the Club's) About (owner requests 2026-12-02): the short tagline shown on its sticky note, the
+ * card that opens its site and the People page, plus an optional heading and plain-text intro for the About section. */
+const AboutSchema = z.object({
+  version: z.literal(1),
+  tagline: plain(text(120, "Tagline ")).refine((s) => s.split(/\n/).length <= 4, "has more than 4 lines").optional(),
+  heading: optText(80),
+  intro: plain(text(1500, "Introduction ")).optional(),
+}).strict().refine((a) => a.tagline || a.intro, "needs a tagline or an introduction");
+
 const ResourceSchema = z
   .object({
     title: text(100),
@@ -193,6 +203,7 @@ export const SECTION_TYPES = Object.freeze(Object.assign(Object.create(null), {
   resources: { kind: "items", dir: "resources", label: "Resources", scopes: ["vertical", "club"], schema: ResourceSchema, body: null },
   leaderboard: { kind: "json", file: "leaderboard.json", label: "Leaderboard", scopes: ["vertical", "club"], schema: LeaderboardSchema, live: true },
   roadmap: { kind: "json", file: "roadmap.json", label: "Roadmap", scopes: ["vertical", "club"], schema: RoadmapSchema },
+  about: { kind: "json", file: "about.json", label: "About", scopes: ["vertical", "club"], schema: AboutSchema },
   people: { kind: "items", dir: "people", label: "People", scopes: ["club"], schema: PersonSchema, body: null, teamDirs: true },
 }));
 /** Section types a vertical can switch on in sections.json (people is a club section). */
@@ -203,7 +214,17 @@ export const CONFIG_SECTION_TYPES = ["blogs",...VERTICAL_SECTION_TYPES];
 export const CLUB_SECTION_TYPES = Object.keys(SECTION_TYPES).filter((t) => SECTION_TYPES[t].scopes.includes("club"));
 /** Where the Club's own sections config lives (owner decision 2026-12-01). */
 export const CLUB_CONFIG_PATH = "content/club/sections.json";
-const configSchema = (types) =>
+/**
+ * A vertical's own custom blocks (owner decision 2026-12-02). A portal app may build features of its own (the AR/VR
+ * viewers) and declare them in apps/<portal>/custom-sections.json with the same {type, title} entries as
+ * sections.json, each type named "custom-<id>". Once declared, the vertical's Head can switch them on/off and move
+ * them in CMS Studio → Sections like any other section; their content stays in the app's code. Club scope has none.
+ */
+export const CUSTOM_SECTION_RE = /^custom-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const MAX_CUSTOM_SECTIONS = 8;
+export const isCustomSectionType = (type) => typeof type === "string" && CUSTOM_SECTION_RE.test(type) && type.length <= 40;
+const customType = z.string().max(40, "is longer than 40 characters").regex(CUSTOM_SECTION_RE, 'must look like "custom-my-feature"');
+const configSchema = (types, allowCustom) =>
   z
     .object({
       version: z.literal(1),
@@ -211,18 +232,18 @@ const configSchema = (types) =>
         .array(
           z
             .object({
-              type: z.enum(types),
+              type: allowCustom ? z.union([z.enum(types), customType]) : z.enum(types),
               title: optText(40),
             })
             .strict()
         )
-        .max(types.length),
+        .max(types.length + (allowCustom ? MAX_CUSTOM_SECTIONS : 0)),
     })
     .strict()
     .refine((c) => new Set(c.sections.map((s) => s.type)).size === c.sections.length, "a section type can only be listed once");
-const SectionsConfigSchema = configSchema(CONFIG_SECTION_TYPES);
+const SectionsConfigSchema = configSchema(CONFIG_SECTION_TYPES, true);
 // The Club never lists "blogs": the main site has its own blog.
-const ClubSectionsConfigSchema = configSchema(CLUB_SECTION_TYPES);
+const ClubSectionsConfigSchema = configSchema(CLUB_SECTION_TYPES, false);
 
 function issues(err) {
   return err.issues.map((i) => `${i.path.length ? i.path.join(".") + " " : ""}${i.message}`);
@@ -233,6 +254,22 @@ function issues(err) {
 export function validateSectionsConfig(json, scope) {
   const r = (scope === "club" ? ClubSectionsConfigSchema : SectionsConfigSchema).safeParse(json);
   return r.success ? { ok: true, errors: [], config: r.data } : { ok: false, errors: issues(r.error), config: null };
+}
+
+/** Where a portal app declares its custom blocks (appDir from content/club/portals.json, e.g. "apps/ar-vr-portal"). */
+export const customSectionsPath = (appDir) => `${appDir.replace(/\/$/, "")}/custom-sections.json`;
+const CustomSectionsSchema = z
+  .object({
+    $comment: z.union([z.string(), z.array(z.string())]).optional(),
+    version: z.literal(1),
+    sections: z.array(z.object({ type: customType, title: text(40, "Title ") }).strict()).max(MAX_CUSTOM_SECTIONS),
+  })
+  .strict()
+  .refine((c) => new Set(c.sections.map((s) => s.type)).size === c.sections.length, "a custom section can only be listed once");
+/** Validate apps/<portal>/custom-sections.json. */
+export function validateCustomSections(json) {
+  const r = CustomSectionsSchema.safeParse(json);
+  return r.success ? { ok: true, errors: [], sections: r.data.sections } : { ok: false, errors: issues(r.error), sections: [] };
 }
 
 /**
@@ -301,6 +338,12 @@ export function validateJsonSection(type, json, ctx = {}) {
     const errors = ctx.bytes > MAX_ITEM_FILE_BYTES ? ["Q&A configuration is larger than 40 KB."] : [];
     if (!result.success) errors.push(...issues(result.error));
     return {ok: errors.length === 0, errors, data: errors.length ? null : result.data};
+  }
+  if (type === "about") {
+    const result = AboutSchema.safeParse(json);
+    const errors = ctx.bytes > MAX_ITEM_FILE_BYTES ? ["About is larger than 40 KB."] : [];
+    if (!result.success) errors.push(...issues(result.error));
+    return { ok: errors.length === 0, errors, data: errors.length ? null : result.data };
   }
   if (type === "roadmap") {
     const r = validateRoadmap(json);

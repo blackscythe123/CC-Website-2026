@@ -5,6 +5,7 @@ import { remark } from "remark";
 import html from "remark-html";
 import { extractEmbeds, injectEmbeds } from "@coding-club/content-render";
 import { parsePlacement, type Placement } from "@coding-club/content-schema/tracks";
+import { authorPicture } from "@coding-club/content-schema/author";
 import portalConfig from "../../portal.config.json";
 
 export interface PortalPostSummary {
@@ -13,6 +14,9 @@ export interface PortalPostSummary {
   title: string;
   date: string;
   author: string;
+  /** GitHub login and picture for the byline (none: the byline shows initials). */
+  authorUsername?: string;
+  authorAvatar?: string;
   summary: string;
   coverImage?: string;
   tags: string[];
@@ -102,6 +106,7 @@ export function getPortalPosts(): PortalPostSummary[] {
           title: data.title || slug,
           date: normalizeDate(data.date),
           author: data.author || "Contributor",
+          ...authorPicture(data),
           summary: data.summary || "",
           coverImage: data.coverImage || "",
           tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
@@ -151,6 +156,7 @@ export async function getPortalPost(slug: string): Promise<PortalPostDetail | nu
     title: data.title || slug,
     date: normalizeDate(data.date),
     author: data.author || "Contributor",
+    ...authorPicture(data),
     summary: data.summary || "",
     coverImage: data.coverImage || "",
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],

@@ -29,6 +29,10 @@
     "./frontmatter": {
       "types": "./src/frontmatter.d.mts",
       "default": "./src/frontmatter.mjs"
+    },
+    "./author": {
+      "types": "./src/author.d.mts",
+      "default": "./src/author.mjs"
     }
   }
 }

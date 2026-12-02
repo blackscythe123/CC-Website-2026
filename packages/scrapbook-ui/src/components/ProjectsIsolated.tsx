@@ -1,7 +1,7 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { standaloneCSS } from "./projectsStandaloneCSS";
+import { standaloneCSS, projectContentCSS } from "./projectsStandaloneCSS";
 import Projects from "./Projects";
 import type { Project } from "../types";
 export default function ProjectsIsolated({projects,heading,settled=false}:{projects:Project[];heading?:string;settled?:boolean}) {
@@ -13,6 +13,6 @@ export default function ProjectsIsolated({projects,heading,settled=false}:{proje
     setRoot(shadow);
   }, []);
   return <div ref={host} style={{ display: "block", width: "100%", minHeight: "calc(100dvh - var(--site-nav-height, 66px))" }}>
-    {root && createPortal(<><style>{standaloneCSS + `.paper-stage{position:relative}`}</style><Projects projects={projects} heading={heading} settled={settled} /></>, root)}
+    {root && createPortal(<><style>{standaloneCSS + projectContentCSS + `.paper-stage{position:relative}`}</style><Projects projects={projects} heading={heading} settled={settled} /></>, root)}
   </div>;
 }

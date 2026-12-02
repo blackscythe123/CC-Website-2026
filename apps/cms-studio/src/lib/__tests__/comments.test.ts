@@ -63,3 +63,14 @@ it("the GitHub fallback is scoped to the exact board instead of unrelated blog t
  expect(url.pathname).toBe("/example-org/example-repo/discussions");
  expect(url.searchParams.get("discussions_q")).toBe('"section:ssnhacks/q-and-a" in:title');
 });
+
+// Bug (2026-12-03): GitHub search lagged, so a discussion created by a reader's first reaction stayed
+// "0 reactions" and the next click made a duplicate (#90/#91). A known discussion now opens by number.
+it("a_known_discussion_opens_by_number_not_by_search",()=>{
+ const byNumber=new URL(giscusWidgetUrl(config,"post:cybersecurity/ctf","https://cybersecurity.ssncc.in/posts/ctf","s",undefined,90)).searchParams;
+ expect(byNumber.get("number")).toBe("90");
+ expect(byNumber.get("term")).toBe("post:cybersecurity/ctf");
+ for(const unknown of [null,undefined,0,-3,1.5]){
+  expect(new URL(giscusWidgetUrl(config,"post:cybersecurity/ctf","https://cybersecurity.ssncc.in/posts/ctf","s",undefined,unknown as number|null)).searchParams.has("number")).toBe(false);
+ }
+});

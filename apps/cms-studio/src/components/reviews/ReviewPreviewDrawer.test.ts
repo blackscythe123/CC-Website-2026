@@ -42,3 +42,29 @@ describe("the review drawer", () => {
     expect(render({ stale: false })).not.toContain("Load the latest version");
   });
 });
+
+// Bug 2026-12-03 (request #96): uploads live only on the request's branch until it is published, so the
+// preview loaded /uploads/... from the CMS's own host and every picture was broken.
+describe("the review preview's images", () => {
+  const sha = "c".repeat(40);
+  const withImages: PreviewArticle = {
+    ...article, headSha: sha, coverImage: "/uploads/1-cover.webp",
+    markdownBody: "Text\n\n![A meme](/uploads/2-meme.webp)\n\n![Elsewhere](https://example.com/x.png)",
+  };
+  const raw = (file: string) => `https://raw.githubusercontent.com/blackscythe123/CC-Website-2026/${sha}/apps/main-portal/public/uploads/${file}`;
+
+  it("a_request_preview_shows_images_that_only_exist_on_its_branch", () => {
+    const html = render({ article: withImages });
+    expect(html).toContain(`src="${raw("1-cover.webp")}"`);
+    expect(html).toContain(`src="${raw("2-meme.webp")}"`);
+    expect(html).not.toMatch(/src="\/uploads\//);
+    expect(html).toContain('src="https://example.com/x.png"');
+  });
+
+  it("a_preview_without_a_known_version_loads_uploads_from_the_main_site_not_the_cms", () => {
+    const html = render({ article: { ...withImages, headSha: undefined } });
+    expect(html).not.toMatch(/src="\/uploads\//);
+    expect(html).not.toContain("raw.githubusercontent.com");
+    expect(html).toMatch(/src="https:\/\/[^"]+\/uploads\/2-meme\.webp"/);
+  });
+});

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { ExternalLink, GitPullRequestArrow, ShieldCheck, Undo2 } from "lucide-react";
 import { renderArticlePreview } from "@/lib/renderPreview";
+import { requestImageSrc, withRequestImages } from "@/lib/imagePreview";
 import type { ReviewPr } from "@/lib/hooks/useReviewQueue";
 import { Button, Drawer, buttonClasses } from "@/components/ui";
 import ArticlePreview from "@/components/editor/ArticlePreview";
@@ -75,7 +76,7 @@ export default function ReviewPreviewDrawer({
   onLoadLatest?: () => void;
 }) {
   const html = useMemo(
-    () => (article && article.kind !== "track" ? renderArticlePreview(article.markdownBody || "") : ""),
+    () => (article && article.kind !== "track" ? withRequestImages(renderArticlePreview(article.markdownBody || ""), article.headSha) : ""),
     [article]
   );
 
@@ -190,7 +191,7 @@ export default function ReviewPreviewDrawer({
             authorAvatar={pr?.authorAvatar}
             selectedVertical={article.vertical}
             title={article.title}
-            coverImage={article.coverImage || ""}
+            coverImage={article.coverImage ? requestImageSrc(article.coverImage, article.headSha) : ""}
             html={html}
             summary={article.summary}
             tags={article.tags}

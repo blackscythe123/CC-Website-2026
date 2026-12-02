@@ -14,6 +14,7 @@ import { NoArticles } from "@/components/illustrations";
 import ItemEditor, { type ItemSubmit } from "@/components/sections/ItemEditor";
 import LeaderboardEditor from "@/components/sections/LeaderboardEditor";
 import QuestionsEditor from "@/components/sections/QuestionsEditor";
+import AboutEditor from "@/components/sections/AboutEditor";
 import RoadmapEditor from "@/components/sections/RoadmapEditor";
 import { isOrdered, nextOrder, planMove, sortForPortal, stageOrders, type OrderEntry } from "@/components/sections/reorder";
 import PendingChanges from "@/components/sections/PendingChanges";
@@ -663,6 +664,10 @@ export default function SectionsPage() {
                       onCancel={() => guarded("cancel", closeEditor)}
                       onDirtyChange={setEditorDirty}
                     />
+                  ) : type === "about" ? (
+                    <AboutEditor initial={content as never} submitting={submitting}
+                      onSubmit={data=>void send({target:tgt(),mode:"json",data})}
+                      onCancel={()=>guarded("cancel",closeEditor)} onDirtyChange={setEditorDirty}/>
                   ) : type === "q-and-a" ? (
                     <QuestionsEditor initial={content as never} submitting={submitting}
                       onSubmit={data=>void send({target:tgt(),mode:"json",data})}

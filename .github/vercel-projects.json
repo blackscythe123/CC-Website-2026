@@ -1,0 +1,13 @@
+{
+  "$comment": "Vercel project each app deploys to (team ssncc1). Read by the deploy job in content-ci.yml; scripts/__tests__/vercel-projects.test.mjs checks it covers every deployable app.",
+  "main-portal": "ssncc-main",
+  "cms-studio": "ssncc-cms",
+  "ai-ml-portal": "ssncc-ai-ml",
+  "ar-vr-portal": "ssncc-ar-vr",
+  "cp-portal": "ssncc-cp",
+  "cybersecurity-portal": "ssncc-cybersecurity",
+  "ssnhacks-portal": "ssncc-hacks",
+  "design-portal": "ssncc-design",
+  "full-stack-portal": "ssncc-full-stack",
+  "oss-portal": "ssncc-oss"
+}

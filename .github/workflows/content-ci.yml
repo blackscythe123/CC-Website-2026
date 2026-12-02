@@ -153,7 +153,7 @@ jobs:
     # VERCEL_TOKEN is deliberately NOT a job-level env: only the steps that call the Vercel API receive it,
     # so `vercel build` (which runs the apps' own build scripts and dependencies) never sees it.
     env:
-      VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE || 'team_GL82yxgeC9KMT665pOBeoAhx' }}
+      VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE || 'team_2iQhvGpNl00DbloR479uOj3b' }}
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -168,10 +168,15 @@ jobs:
         # Pinned: a floating tag would run whatever was published last with the deploy token in scope.
         run: npm install --global vercel@68.0.0
 
-      - name: "Link Vercel project cc-${{ matrix.app }}"
+      - name: "Link the Vercel project for ${{ matrix.app }}"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: vercel link --yes --project "cc-${{ matrix.app }}" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
+          APP: ${{ matrix.app }}
+        # Project names live in .github/vercel-projects.json (team ssncc1, sites on ssncc.in).
+        run: |
+          PROJECT=$(jq -r --arg app "$APP" '.[$app] // empty' .github/vercel-projects.json)
+          if [ -z "$PROJECT" ]; then echo "No Vercel project for $APP in .github/vercel-projects.json"; exit 1; fi
+          vercel link --yes --project "$PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
 
       - name: "Pull production settings and env"
         env:

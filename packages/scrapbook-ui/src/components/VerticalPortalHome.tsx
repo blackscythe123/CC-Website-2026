@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useState,useRef} from 'react';
 import {consumeInitialReload,replaceNavigationUrl,rememberVisibleSection,reloadSection,finishSectionRestore} from './navigation-lifecycle';
 import dynamic from 'next/dynamic';
 import {localSectionPlan} from '../local-section-plan';
+import SectionHeadingText from './SectionHeadingText';
 import PlannedSectionPreview from './PlannedSectionPreview';
 import HackathonCalendar from './HackathonCalendar';
 import FindYourPeople from './FindYourPeople';
@@ -26,10 +27,10 @@ import type {Blog} from '../blog';
  * on in the CMS (content/verticals/<v>/sections.json), with the real items from its files.
  * liveLeaderboardUrl: same-origin route that serves the latest leaderboard.json (refreshes without a redeploy).
  */
-export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean}){
+export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false,tracks=[]}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean;tracks?:{slug:string;title:string;summary?:string;topicCount:number}[]}){
  const category=verticalCategories[slug];
  const displayedSections=localSectionPlan(slug,data.sections);
- const tabs=portalTabs(slug,displayedSections);
+ const tabs=portalTabs(slug,displayedSections,tracks.length>0);
  const first='section-'+tabs[0];
  const reload=useRef<boolean|null>(null);
  // isStickyArrival reads window/sessionStorage, so it is only read after mount (a lazy initialiser would differ between server and client).
@@ -51,6 +52,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  const empty=(id:string,_label:string,_text:string)=><PlannedSectionPreview type={id} title={title(id)} label={category} upcomingLimit={slug==='ssnhacks'&&id==='events'?3:undefined}/>;
  if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;
  const blocks:Record<string,()=>React.ReactNode>={
+  tracks:()=><section key="tracks" id="section-tracks" className="learning-tracks community-extra" aria-label={`${category} learning tracks`}><div className="terminal-command extra-terminal">ssn@codingclub:~$ <b>tracks_</b></div><header className="extra-heading"><h2><em>//</em> <SectionHeadingText text="LEARNING TRACKS"/></h2><p>Step-by-step paths through topics, articles, videos and practice.</p></header><div className="learning-track-grid">{tracks.map(track=><a className="learning-track-card" key={track.slug} href={`/tracks/${track.slug}`}><span>{track.topicCount} {track.topicCount===1?'topic':'topics'}</span><h3>{track.title}</h3>{track.summary&&<p>{track.summary}</p>}<strong>Explore track <span aria-hidden="true">↗</span></strong></a>)}</div></section>,
   blogs:()=><section key="blogs" id="section-blogs" className="ssn-scroll-panel" aria-label={`${category} blogs`}><BlogsIsolated items={blogs} title={title("blogs")?.toUpperCase()}/></section>,
   dispatches:()=><ClubBroadcast key="dispatches" items={broadcastItems}/>,
   'q-and-a':()=><QuestionsBoard key="q-and-a" vertical={slug} title={title('q-and-a')} settings={data.questions} commentsConfig={data.questionsComments}/>,

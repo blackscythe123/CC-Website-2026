@@ -24,10 +24,10 @@ export type PortalSectionsData={
 export const EMPTY_SECTIONS:PortalSectionsData={sections:[],events:[],projects:[],hallOfFame:[],resources:[],hackathons:[],seniorTapes:[],findPeople:[],leaderboard:null,roadmap:null,questions:null,questionsComments:null};
 
 /** Configured anchor order; legacy configurations keep Blogs first. AI/ML and Cyber updates follow Blogs. */
-export function portalTabs(slug:string,sections:{type:string}[]):string[]{
+export function portalTabs(slug:string,sections:{type:string}[],includeTracks=false):string[]{
  const configured=sections.map(s=>s.type);
  const ordered=configured.includes('blogs')?configured:['blogs',...configured];
- return ordered.flatMap(type=>type==='blogs'&&(slug==='ai-ml'||slug==='cybersecurity')?['blogs','dispatches']:[type]);
+ return [...ordered.flatMap(type=>type==='blogs'&&(slug==='ai-ml'||slug==='cybersecurity')?['blogs','dispatches']:[type]),...(includeTracks?['tracks']:[])];
 }
 
 const palette=[['#f6bfc8','#b86d7d'],['#c9ddbd','#5f8a4f'],['#d3c8e5','#7a68a3'],['#f0d992','#a08530'],['#c7ddef','#4f7ea6'],['#f8c19b','#b4693a'],['#b4e5da','#3f8a7a'],['#f4b5cc','#a85878']];

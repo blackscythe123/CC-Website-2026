@@ -55,3 +55,10 @@ test('every portal shows exactly the sections its sections.json lists, in that o
  assert.deepEqual(portalTabs('ar-vr-game-dev',[{type:'projects'},{type:'blogs'}]),['projects','blogs']);
  assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
 });
+
+test('inline published tracks follow the roadmap without forcing tracks onto other portals',()=>{
+ const sections=[{type:'blogs'},{type:'roadmap'}];
+ assert.deepEqual(portalTabs('competitive-programming',sections,true),['blogs','roadmap','tracks']);
+ assert.deepEqual(portalTabs('competitive-programming',sections,false),['blogs','roadmap']);
+ assert.deepEqual(portalTabs('open-source',sections),['blogs','roadmap']);
+});

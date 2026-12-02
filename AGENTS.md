@@ -59,14 +59,14 @@ All AI assistants (Antigravity, Claude, Copilot, Cursor, etc.) and human contrib
 
 ## 4. 8 Official Technical Verticals & Subdomain Mapping
 The club is organized into exactly **8 official technical engineering verticals**:
-1. `ai-ml`: **AI / ML** (`ai.codingclub.tech`)
-2. `ar-vr-game-dev`: **AR, VR & Game Dev** (`arvr.codingclub.tech`)
-3. `competitive-programming`: **Competitive Programming** (`cp.codingclub.tech`)
-4. `cybersecurity`: **Cyber Security** (`cybersecurity.codingclub.tech`)
-5. `ssnhacks`: **SSN Hacks** (`hacks.codingclub.tech`)
-6. `design-ui-ux`: **Design & UI/UX** (`design.codingclub.tech`)
-7. `full-stack`: **Full Stack** (`web.codingclub.tech`)
-8. `open-source`: **Open Source (OSS)** (`oss.codingclub.tech`)
+1. `ai-ml`: **AI / ML** (`ai.ssncc.in`)
+2. `ar-vr-game-dev`: **AR, VR & Game Dev** (`arvr.ssncc.in`)
+3. `competitive-programming`: **Competitive Programming** (`cp.ssncc.in`)
+4. `cybersecurity`: **Cyber Security** (`cybersecurity.ssncc.in`)
+5. `ssnhacks`: **SSN Hacks** (`hacks.ssncc.in`)
+6. `design-ui-ux`: **Design & UI/UX** (`design.ssncc.in`)
+7. `full-stack`: **Full Stack** (`web.ssncc.in`)
+8. `open-source`: **Open Source (OSS)** (`oss.ssncc.in`)
 
 - **Strict Vertical Guardrails**:
   - Do NOT invent or restore fake/placeholder verticals (`blockchain`, `cloud-devops`, `iot-embedded`, `mobile-dev`).
@@ -84,7 +84,7 @@ All vertical web applications in `apps/` (`apps/ai-ml-portal`, `apps/full-stack-
     "slug": "ai-ml",
     "name": "AI / ML",
     "tagline": "Exploring intelligence, neural architectures, and autonomous agents.",
-    "subdomain": "ai.codingclub.tech",
+    "subdomain": "ai.ssncc.in",
     "theme": { "accent": "#7C3AED", "darkAccent": "#A78BFA" }
   }
   ```

@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import BlogFeed, { BlogFeedView } from "@/components/BlogFeed";
 import { getAllPosts } from "@/lib/posts";
 import { getAllVerticals } from "@/lib/verticals";
-import { CMS_ADMIN_URL } from "@/lib/cms-url";
 import { portalUrl } from "@coding-club/scrapbook-ui/portals";
 
 export const metadata = {
@@ -38,15 +37,6 @@ export default function BlogIndexPage() {
           </div>
 
           <div className="text-left md:text-right font-mono text-xs space-y-2">
-            <a
-              href={CMS_ADMIN_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 font-bold text-white shadow-sm hover:bg-stone-800 transition"
-            >
-              <span>Write a Post</span>
-              <span className="opacity-70 text-stone-300">(/admin) ↗</span>
-            </a>
             <div className="text-stone-500">{posts.length} published {posts.length === 1 ? "article" : "articles"}</div>
           </div>
         </div>

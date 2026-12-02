@@ -4,15 +4,15 @@ import {markBehindInert,releaseInert,focusTargetAfterArrival} from './arrival-in
 import {replaceNavigationUrl} from './navigation-lifecycle';
 import gsap from 'gsap';
 import './VerticalArrival.css';
-const notes:Record<string,{name:string;color:string;lines:string;mark:string}>={
- 'full-stack':{name:'Full Stack',color:'#b9e5fa',lines:'Build end-to-end experiences.',mark:'</>'},
- 'ai-ml':{name:'AI / ML',color:'#f3c8ec',lines:'Explore intelligence in everything.',mark:'∿'},
- cybersecurity:{name:'Cybersecurity',color:'#cceabf',lines:'Think like an attacker. Build like a defender.',mark:'⌘'},
- 'ar-vr-game-dev':{name:'AR / VR',color:'#ffd0a7',lines:'Create immersive realities.',mark:'◇'},
- 'design-ui-ux':{name:'Design',color:'#ffc0d6',lines:'Design for people. Design for impact.',mark:'✦'},
- 'open-source':{name:'Open Source',color:'#c4eee3',lines:'Build together. Give back.',mark:'⑂'},
- 'competitive-programming':{name:'CP',color:'#d6cdf5',lines:'Think sharper. Solve smarter.',mark:'{ }'},
- ssnhacks:{name:'SSN Hacks',color:'#f7bcb0',lines:'Find your team. Build an idea. Make it happen.',mark:'↗'},
+const notes:Record<string,{name:string;color:string;mark:string}>={
+ 'full-stack':{name:'Full Stack',color:'#b9e5fa',mark:'</>'},
+ 'ai-ml':{name:'AI / ML',color:'#f3c8ec',mark:'∿'},
+ cybersecurity:{name:'Cybersecurity',color:'#cceabf',mark:'⌘'},
+ 'ar-vr-game-dev':{name:'AR / VR',color:'#ffd0a7',mark:'◇'},
+ 'design-ui-ux':{name:'Design',color:'#ffc0d6',mark:'✦'},
+ 'open-source':{name:'Open Source',color:'#c4eee3',mark:'⑂'},
+ 'competitive-programming':{name:'CP',color:'#d6cdf5',mark:'{ }'},
+ ssnhacks:{name:'SSN Hacks',color:'#f7bcb0',mark:'↗'},
 };
 let intent='';
 export function rememberVerticalArrival(slug:string){intent=slug;try{sessionStorage.setItem('ssn:vertical-arrival',JSON.stringify({slug,at:Date.now()}))}catch{}}
@@ -22,14 +22,15 @@ export function isStickyArrival(slug:string){
  let recent=false;try{const saved=JSON.parse(sessionStorage.getItem('ssn:vertical-arrival')||'null');recent=saved?.slug===slug&&Date.now()-saved.at<10000}catch{}
  return !reload||intent===slug||recent;
 }
-export function VerticalArrivalCard({slug}:{slug:string}){
+/** tagline: the vertical's About tagline (content/verticals/<v>/about.json); line breaks become spaces here. */
+export function VerticalArrivalCard({slug,tagline}:{slug:string;tagline?:string}){
  const note=notes[slug]??notes['full-stack'];
- const copy=<div className="arrival-note-copy"><span className="arrival-note-club">SSN CODING CLUB / YOUR NEXT CHAPTER</span><strong>{note.name}</strong><span className="arrival-note-rule"/><p>{note.lines}</p><span className="arrival-note-mark" aria-hidden="true">{note.mark}</span></div>;
+ const copy=<div className="arrival-note-copy"><span className="arrival-note-club">SSN CODING CLUB / YOUR NEXT CHAPTER</span><strong>{note.name}</strong><span className="arrival-note-rule"/>{tagline?<p>{tagline.split(/\n/).map(l=>l.trim()).filter(Boolean).join(' ')}</p>:null}<span className="arrival-note-mark" aria-hidden="true">{note.mark}</span></div>;
  return <div className="arrival-note" aria-hidden="true" style={{'--arrival-paper':note.color} as CSSProperties}><div className="arrival-piece arrival-left">{copy}</div><div className="arrival-piece arrival-right">{copy}</div></div>;
 }
 export type DepartureOrigin={left:number;top:number;width:number;height:number;rotation:number};
 /** Lift the chosen note over the faded board, then hand off at the same centred pose. */
-export function VerticalDeparture({slug,origin,onNavigate}:{slug:string;origin:DepartureOrigin;onNavigate:()=>void}){
+export function VerticalDeparture({slug,tagline,origin,onNavigate}:{slug:string;tagline?:string;origin:DepartureOrigin;onNavigate:()=>void}){
  const ref=useRef<HTMLDivElement>(null),navigate=useRef(onNavigate),sent=useRef(false);navigate.current=onNavigate;
  useLayoutEffect(()=>{
   const node=ref.current;if(!node)return;
@@ -42,10 +43,10 @@ export function VerticalDeparture({slug,origin,onNavigate}:{slug:string;origin:D
    .to(node.querySelector('.arrival-veil'),{opacity:1,duration:.18,ease:'sine.in'},.72);
   return()=>{timeline.kill()};
  },[slug,origin]);
- return <div className="vertical-departure" ref={ref} role="status" aria-label={`Opening ${notes[slug]?.name??'vertical'}`}><div className="arrival-veil"/><VerticalArrivalCard slug={slug}/><span className="arrival-status">Opening your next chapter…</span></div>;
+ return <div className="vertical-departure" ref={ref} role="status" aria-label={`Opening ${notes[slug]?.name??'vertical'}`}><div className="arrival-veil"/><VerticalArrivalCard slug={slug} tagline={tagline}/><span className="arrival-status">Opening your next chapter…</span></div>;
 }
 /** Reveal the real destination once. No preview route and no navigation on completion. */
-export default function VerticalArrival({slug}:{slug:string}){
+export default function VerticalArrival({slug,tagline}:{slug:string;tagline?:string}){
  const ref=useRef<HTMLDivElement>(null),skipNow=useRef<()=>void>(()=>{});
  useLayoutEffect(()=>{
   const node=ref.current;if(!node||!isStickyArrival(slug))return;
@@ -74,5 +75,5 @@ export default function VerticalArrival({slug}:{slug:string}){
   timeout=setTimeout(finish,4000);
   return()=>{stopped=true;releaseInert(marked);cancelAnimationFrame(frame);cancelAnimationFrame(historyFrame);clearTimeout(timeout);timeline?.kill();window.removeEventListener('keydown',skip);html.removeAttribute('data-vertical-arrival')};
  },[slug]);
- return <div className="vertical-arrival" ref={ref} role="dialog" aria-modal="true" aria-label="Opening this vertical"><div className="arrival-veil"/><VerticalArrivalCard slug={slug}/><span className="arrival-status">Opening your next chapter…</span><button type="button" className="arrival-skip" onClick={()=>skipNow.current()}>Skip</button></div>;
+ return <div className="vertical-arrival" ref={ref} role="dialog" aria-modal="true" aria-label="Opening this vertical"><div className="arrival-veil"/><VerticalArrivalCard slug={slug} tagline={tagline}/><span className="arrival-status">Opening your next chapter…</span><button type="button" className="arrival-skip" onClick={()=>skipNow.current()}>Skip</button></div>;
 }

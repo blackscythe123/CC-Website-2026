@@ -1,0 +1,12 @@
+/* About section (CMS-managed introduction). Matches the scrapbook sections: cream paper, ink, pink accents. */
+.about-section{min-height:auto;padding:56px clamp(24px,4.4vw,92px);background-color:#f8e8d4;background-image:linear-gradient(rgba(139,95,55,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(139,95,55,.055) 1px,transparent 1px);background-size:20px 20px;scroll-margin-top:64px}
+.about-section__command{margin:0 0 12px;font-size:13px}
+.about-section__command b{color:var(--pink,#f22d89);font-weight:500}
+.about-section__heading h2{margin:0 0 26px;font-family:Oswald,sans-serif;font-size:clamp(29px,3vw,49px);font-weight:700;letter-spacing:-.035em;color:var(--ink,#13212a)}
+.about-section__heading h2 em{font-style:normal;color:var(--pink,#f22d89);margin-right:10px}
+.about-section__paper{max-width:860px;padding:clamp(22px,3vw,40px);background:#fffaf3;border:1px solid rgba(19,33,42,.14);border-radius:10px;box-shadow:6px 6px 0 rgba(19,33,42,.08)}
+.about-section__lead{margin:0 0 16px;font-family:Oswald,sans-serif;font-size:clamp(22px,2.2vw,30px);font-weight:700;line-height:1.15;letter-spacing:-.02em;color:var(--ink,#13212a)}
+.about-section__text{margin:0 0 14px;font-size:15px;line-height:1.75;color:#34434c;white-space:pre-line;overflow-wrap:anywhere}
+.about-section__text:last-child{margin-bottom:0}
+.about-section__empty{margin:0;font-size:14px;font-style:italic;color:#5d6a72}
+@media (max-width:640px){.about-section{padding:40px 18px}.about-section__text{font-size:14px}}

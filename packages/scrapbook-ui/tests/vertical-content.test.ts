@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {portalTabs,toEvents,toProjects,toAchievements,clockText} from '../src/sections-view';
+import {portalTabs,toEvents,toProjects,toAchievements,clockText,tabLabel} from '../src/sections-view';
 
 test('a vertical with no sections shows blogs only (dispatches for AI/ML and Cyber)',()=>{
  assert.deepEqual(portalTabs('full-stack',[]),['blogs']);
@@ -49,9 +49,20 @@ test('every portal shows exactly the sections its sections.json lists, in that o
   const config=JSON.parse(fs.readFileSync(new URL(`${slug}/sections.json`,root),'utf8'));
   const types=config.sections.map((s:{type:string})=>s.type);
   const expected=types.includes('blogs')?types:['blogs',...types];
-  assert.deepEqual(portalTabs(slug,config.sections).filter(t=>t!=='dispatches'),expected,slug);
+  assert.deepEqual(portalTabs(slug,config.sections,types.filter((t:string)=>t.startsWith('custom-'))).filter(t=>t!=='dispatches'),expected,slug);
  }
  // A Head can turn sections off: the renderer never forces a design plan back in.
  assert.deepEqual(portalTabs('ar-vr-game-dev',[{type:'projects'},{type:'blogs'}]),['projects','blogs']);
  assert.deepEqual(portalTabs('ssnhacks',[{type:'blogs'}]),['blogs']);
+});
+
+test('a_portal_custom_block_shows_where_the_head_put_it_and_only_when_its_code_exists',()=>{
+ const sections=[{type:'projects'},{type:'custom-ar-viewer',title:'AR Viewer'},{type:'blogs'},{type:'custom-gone'}];
+ // custom-gone is in the CMS list but the app has no code for it: no tab, no dead link.
+ assert.deepEqual(portalTabs('ar-vr-game-dev',sections,['custom-ar-viewer','custom-vr-viewer']),['projects','custom-ar-viewer','blogs']);
+ // A portal without custom code never shows custom tabs; CMS sections are unaffected.
+ assert.deepEqual(portalTabs('ar-vr-game-dev',sections),['projects','blogs']);
+ assert.equal(tabLabel('custom-ar-viewer',sections),'ar viewer');
+ assert.equal(tabLabel('custom-vr-viewer',[]),'vr viewer');
+ assert.equal(tabLabel('dispatches',[]),'updates');
 });

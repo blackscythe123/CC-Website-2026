@@ -678,7 +678,7 @@ export default function SectionsPage() {
                       onDirtyChange={setEditorDirty}
                     />
                   ) : type === "about" ? (
-                    <AboutEditor initial={content as never} submitting={submitting}
+                    <AboutEditor initial={content as never} submitting={submitting} scope={scope} sections={configFailed ? undefined : configSections(config)}
                       onSubmit={data=>void send({target:tgt(),mode:"json",data})}
                       onCancel={()=>guarded("cancel",closeEditor)} onDirtyChange={setEditorDirty}/>
                   ) : type === "q-and-a" ? (

@@ -97,7 +97,7 @@ test("/blogs permanently redirects to /blog and nothing links to it", () => {
   assert.ok(!fs.existsSync(path.join(root, "apps/main-portal/src/app/blogs/page.tsx")));
   assert.doesNotMatch(read("apps/main-portal/src/lib/sitemap-entries.ts"), /"blogs"/);
   assert.match(read("apps/main-portal/src/lib/sitemap-entries.ts"), /"join"/);
-  assert.match(read("apps/main-portal/src/lib/home-pages.ts"), /"\/blog"/);
+  assert.match(read("packages/scrapbook-ui/src/home-pages.ts"), /"\/blog"/);
   assert.match(read("apps/main-portal/src/components/SiteNavbar.tsx"), /id==='blogs'\?'\/blog'/);
 });
 

@@ -28,9 +28,11 @@
     "./useSectionEntrances": "./src/components/useSectionEntrances.ts",
     "./RoadmapLab": "./src/components/RoadmapLab.tsx",
     "./VerticalArrival": "./src/components/VerticalArrival.tsx",
+    "./AboutSection": "./src/components/AboutSection.tsx",
     "./VerticalArrivalBootstrap": "./src/components/VerticalArrivalBootstrap.tsx",
     "./navigation-lifecycle": "./src/components/navigation-lifecycle.ts",
     "./sections-view": "./src/sections-view.ts",
+    "./home-pages": "./src/home-pages.ts",
     "./types": "./src/types.ts",
     "./PlannedSectionPreview": "./src/components/PlannedSectionPreview.tsx",
     "./ClubSection": "./src/components/ClubSection.tsx"

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { homePages, landingCommands, fallbackRoute } from "../../apps/main-portal/src/lib/home-pages.ts";
+import { homePages, landingCommands, fallbackRoute } from "../../packages/scrapbook-ui/src/home-pages.ts";
 
 const src = path.resolve(import.meta.dirname, "../../apps/main-portal/src");
 const read = (f) => fs.readFileSync(path.join(src, f), "utf8");

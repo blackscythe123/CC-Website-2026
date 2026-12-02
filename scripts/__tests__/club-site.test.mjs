@@ -8,7 +8,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { CLUB_SECTION_TYPES, SECTION_TYPES } from "../../packages/content-schema/src/sections.mjs";
 import { loadClubSections, loadAllEvents, loadAllProjects } from "../../packages/content-render/src/sections.ts";
-import { homePages, landingCommands, fallbackRoute } from "../../apps/main-portal/src/lib/home-pages.ts";
+import { homePages, landingCommands, fallbackRoute } from "../../packages/scrapbook-ui/src/home-pages.ts";
 import { shouldDeployApp, LIVE_CONTENT_PATTERNS } from "../lib/affected-apps.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");

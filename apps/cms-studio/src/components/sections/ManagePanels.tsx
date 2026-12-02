@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { switchLabel } from "./sectionStatus";
 import PinnedPostsEditor from "./PinnedPostsEditor";
+import SectionPreview from "./SectionPreview";
+import { menuPreview } from "./previewModel";
 import { pinsChanged } from "./pinnedPosts";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { SECTION_TYPES, CONFIG_SECTION_TYPES, CLUB_SECTION_TYPES, validateSectionsConfig, VERTICAL_SECTION_TYPES, type SectionType, type ConfigSectionType } from "@coding-club/content-schema/sections";
@@ -156,6 +158,8 @@ export function ConfigPanel({
           </div>
         )}
       />
+
+      <SectionPreview model={menuPreview(scope, payload.sections, custom.map((c) => c.type))} label={scope === "club" ? "the main site's menu" : "your site's menu"} height={150} />
 
       {scope === "club" ? <PinnedPostsEditor pins={pins} onChange={setPins} /> : null}
 

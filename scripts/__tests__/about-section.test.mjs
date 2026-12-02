@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { SECTION_TYPES, sectionPath, parseSectionPath, validateJsonSection } from "../../packages/content-schema/src/sections.mjs";
-import { homePages } from "../../apps/main-portal/src/lib/home-pages.ts";
+import { homePages } from "../../packages/scrapbook-ui/src/home-pages.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");

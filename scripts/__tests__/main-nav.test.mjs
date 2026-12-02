@@ -2,7 +2,7 @@
 // render. The nav and the home page must come from the same list (now driven by content/club/sections.json).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { homePages } from "../../apps/main-portal/src/lib/home-pages.ts";
+import { homePages } from "../../packages/scrapbook-ui/src/home-pages.ts";
 
 test("the nav follows the club's switched-on sections (a missing club config shows blogs, projects and the fixed pages)", () => {
   const all = ["home", "about", "verticals", "projects", "events", "blogs", "people", "roadmap", "join"];

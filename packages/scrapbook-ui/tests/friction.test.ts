@@ -77,8 +77,9 @@ test('the 3D roadmap is only chosen for capable devices that allow motion',()=>{
  assert.equal(decideRoadmapView(ok).view,'3d');
  assert.deepEqual(decideRoadmapView({...ok,reducedMotion:true}),{view:'list',reason:'reduced-motion'});
  assert.deepEqual(decideRoadmapView({...ok,webgl:false}),{view:'list',reason:'no-webgl'});
- assert.equal(decideRoadmapView({...ok,deviceMemory:4}).reason,'low-end-device');
- assert.equal(decideRoadmapView({...ok,hardwareConcurrency:4}).reason,'low-end-device');
+ assert.deepEqual(decideRoadmapView({...ok,deviceMemory:4,hardwareConcurrency:4}),{view:'list',reason:'low-end-device'});
+ assert.equal(decideRoadmapView({...ok,deviceMemory:undefined,hardwareConcurrency:4}).reason,'low-end-device');   // Firefox: cores only
+ assert.equal(decideRoadmapView({...ok,deviceMemory:2,hardwareConcurrency:undefined}).reason,'low-end-device');
  assert.equal(decideRoadmapView({...ok,deviceMemory:undefined,hardwareConcurrency:undefined}).view,'3d');   // Safari/Firefox expose neither
  assert.equal(roadmapPixelRatio(3),1.5);assert.equal(roadmapPixelRatio(1),1);
  assert.equal(roadmapShadows(390),false);assert.equal(roadmapShadows(1280),true);
@@ -130,4 +131,10 @@ test('events show an upcoming/past toggle, the registration link and add-to-cale
  const s=read('../src/components/EventsBooks.tsx');
  assert.match(s,/splitEventsAt\(allEvents,today\)/);assert.match(s,/aria-pressed=\{showPast\}/);
  assert.match(s,/googleCalendarUrl\(detail\)/);assert.match(s,/icsDataUrl\(detail\)/);assert.match(s,/detail\.link&&/);
+});
+
+// Bug (2026-12-03): Brave reported 4 GB on a 22-core PC, so the owner saw the plain list instead of the 3D roadmap.
+test('a_fast_pc_that_reports_little_memory_still_gets_the_3d_roadmap',()=>{
+ assert.equal(decideRoadmapView({reducedMotion:false,deviceMemory:4,hardwareConcurrency:22,webgl:true}).view,'3d');
+ assert.equal(decideRoadmapView({reducedMotion:false,deviceMemory:8,hardwareConcurrency:4,webgl:true}).view,'3d');
 });

@@ -74,7 +74,7 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
       { key: "event", label: "Hackathon / event", kind: "text", required: true, max: 80 },
       { key: "year", label: "Year", kind: "text", required: true, placeholder: "2026" },
       { key: "summary", label: "Short achievement summary", kind: "textarea", required: true, max: 300 },
-      { key: "featured", label: "Feature in the hall", kind: "boolean", hint: "At most three people can be featured across this vertical’s collection. A team uses one place per person. Unfeatured entries remain in the archive." },
+      { key: "featured", label: "Feature in the hall", kind: "boolean", hint: "OSS features one person; other portals feature at most three people across the collection. A team uses one place per person. Unfeatured entries remain in the archive." },
       { key: "order", label: "Order on the page", kind: "number", hidden: true },
     ],
   },

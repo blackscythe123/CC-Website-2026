@@ -258,10 +258,11 @@ export function validateItem(type, slug, frontmatter, body = "", ctx = {}) {
 
 export const MAX_FEATURED_PEOPLE = 3;
 /** Count portraits, not entries. Callers validate every item before checking the whole collection. */
-export function validateHallOfFameCollection(items) {
+export function validateHallOfFameCollection(items, scope) {
+  const limit = scope === "open-source" ? 1 : MAX_FEATURED_PEOPLE;
   const featuredPeople = items.reduce((n, item) => n + (item.featured ? item.people.length : 0), 0);
-  const errors = featuredPeople > MAX_FEATURED_PEOPLE
-    ? [`Hall of Fame can feature at most ${MAX_FEATURED_PEOPLE} people across the collection; these entries feature ${featuredPeople}. Unfeature people or entries in the same request.`]
+  const errors = featuredPeople > limit
+    ? [`Hall of Fame can feature at most ${limit} ${limit === 1 ? "person" : "people"} across the collection; these entries feature ${featuredPeople}. Unfeature people or entries in the same request.`]
     : [];
   return { ok: errors.length === 0, errors, featuredPeople };
 }

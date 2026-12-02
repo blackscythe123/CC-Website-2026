@@ -83,11 +83,11 @@ function RoyalPortrait({person}:{person:AchievementPortrait}){
  const [failed,setFailed]=useState(false);useEffect(()=>setFailed(false),[person.image]);
  return <div className="royal-photo">{person.image&&!failed?<img src={person.image} alt={person.name} style={{objectPosition:person.position||'center 30%'}} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>:<div className="royal-photo-empty"><span aria-hidden="true">✧</span><span>Your place here</span></div>}</div>
 }
-export function HallOfFame({title,label,entries,showSubmission=true}:{title?:string;label:string;entries:Achievement[];showSubmission?:boolean}){
+export function HallOfFame({title,label,entries,showSubmission=true,portraitLimit=3}:{title?:string;label:string;entries:Achievement[];showSubmission?:boolean;portraitLimit?:number}){
  const wheelTime=useRef(0),suppressClick=useRef(false);const ref=useReveal();const [current,setCurrent]=useState(0),[selected,setSelected]=useState<Achievement|null>(null);const start=useRef<{x:number;y:number}|null>(null);
- const honours=entries.flatMap(item=>item.portraits.map(person=>({item,person}))).slice(0,3);const index=Math.min(current,Math.max(0,honours.length-1));
+ const honours=entries.flatMap(item=>item.portraits.map(person=>({item,person}))).slice(0,portraitLimit);const index=Math.min(current,Math.max(0,honours.length-1));
  const move=(direction:number)=>setCurrent(n=>Math.max(0,Math.min(honours.length-1,n+direction)));
- return <section id="section-hall-of-fame" className="community-extra royal-hall" ref={ref} aria-label={`${label} hall of fame`}>
+ return <section id="section-hall-of-fame" className={"community-extra royal-hall"+(portraitLimit===1?" royal-hall-single":"")} ref={ref} aria-label={`${label} hall of fame`}>
  <Heading command="achievements" title={(title||'HALL OF FAME').toUpperCase()}>Celebrating exceptional minds.</Heading>
  <div className="royal-gallery" data-honour-scene>
  <div className="royal-backwall" aria-hidden="true"/><div className="royal-cornice" aria-hidden="true"><i/><i/><i/><div className="royal-cornice-emblem"><RoyalLaurel/></div></div>

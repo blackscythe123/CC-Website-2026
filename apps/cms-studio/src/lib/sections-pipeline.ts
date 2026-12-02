@@ -240,7 +240,7 @@ async function hallCollectionProblems(octokit: Octokit, scope: string, mainSha: 
     return null;
   });
   const invalid = errors.filter((e):e is string=>e!==null);
-  return invalid.length ? invalid : validateHallOfFameCollection(items).errors;
+  return invalid.length ? invalid : validateHallOfFameCollection(items,scope).errors;
 }
 
 /** HMAC over the branch and the exact commit the Studio created. */

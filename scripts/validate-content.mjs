@@ -485,7 +485,7 @@ const itemDirs = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" &
 const SECTION_ITEM_TEAM_DIRS = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && d.teamDirs).map((d) => d.dir);
 for (const vertical of TECH_VERTICALS) {
   const base = path.join(VERTICALS_DIR, vertical);
-  for(const issue of validateHallOfFameCollection(hallCollections.get(vertical) || []).errors) {
+  for(const issue of validateHallOfFameCollection(hallCollections.get(vertical) || [],vertical).errors) {
     hasErrors = true;
     errors.push({file:`content/verticals/${vertical}/hall-of-fame/`,issue});
   }

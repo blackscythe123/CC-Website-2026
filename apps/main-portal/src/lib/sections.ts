@@ -1,7 +1,7 @@
 // Main-site data from CMS-managed files. The Club's own switches (content/club/sections.json) decide which club
 // sections exist: people (content/club/people/<team>/*.md), events (club + every vertical that switched events on),
 // projects (every vertical's, plus the Club's while it has projects on), the club roadmap and every other club section.
-import { loadAllEvents, loadAllProjects, loadClubSections, loadPeople } from "@coding-club/content-render/sections";
+import { loadAllEvents, loadAllProjects, loadClubSections, loadPeople, loadVerticalTaglines } from "@coding-club/content-render/sections";
 import { toEvents, toProjects } from "@coding-club/scrapbook-ui/sections-view";
 import { verticalCategories, type VerticalSlug } from "@coding-club/scrapbook-ui";
 import type { ClubEvent, Project } from "@coding-club/scrapbook-ui/types";
@@ -14,17 +14,18 @@ export type Member = { id: string; name: string; role: string; photo?: string; g
 export type Team = { id: string; name: string; tagline: string; color: string; icon: string; members: Member[] };
 
 /** Team labels and colours (presentation only). The people in them come from the CMS. */
-const TEAMS: Omit<Team, "members">[] = [
+// Vertical teams take their tagline from content/verticals/<v>/about.json (CMS → Sections → About); the two club teams keep theirs here.
+const TEAMS: (Omit<Team, "members" | "tagline"> & { tagline?: string })[] = [
   { id: "office-bearers", name: "Office Bearers", tagline: "The people keeping the ideas moving.", color: "#f7df9f", icon: "crown" },
-  { id: "full-stack", name: "Full Stack", tagline: "Build\nend-to-end\nexperiences.", color: "#addbf2", icon: "code" },
-  { id: "ai-ml", name: "AI / ML", tagline: "Explore\nintelligence\nin everything.", color: "#edb7db", icon: "brain" },
-  { id: "cybersecurity", name: "Cybersecurity", tagline: "Think like\nan attacker.\nBuild like\na defender.", color: "#bfe3bc", icon: "shield" },
-  { id: "ar-vr-game-dev", name: "AR / VR", tagline: "Create\nimmersive\nrealities.", color: "#f8c19b", icon: "vr" },
-  { id: "design-ui-ux", name: "Design", tagline: "Design for people.\nDesign for impact.", color: "#f4b5cc", icon: "palette" },
+  { id: "full-stack", name: "Full Stack", color: "#addbf2", icon: "code" },
+  { id: "ai-ml", name: "AI / ML", color: "#edb7db", icon: "brain" },
+  { id: "cybersecurity", name: "Cybersecurity", color: "#bfe3bc", icon: "shield" },
+  { id: "ar-vr-game-dev", name: "AR / VR", color: "#f8c19b", icon: "vr" },
+  { id: "design-ui-ux", name: "Design", color: "#f4b5cc", icon: "palette" },
   { id: "pr", name: "PR", tagline: "Tell our stories.\nBuild our brand.", color: "#f8d98b", icon: "megaphone" },
-  { id: "open-source", name: "Open Source", tagline: "Build together.\nGive back.", color: "#b4e5da", icon: "git" },
-  { id: "competitive-programming", name: "CP", tagline: "Think sharper.\nSolve smarter.\nCode against the clock.", color: "#d6cdf5", icon: "trophy" },
-  { id: "ssnhacks", name: "SSN Hacks", tagline: "Find your team.\nBuild an idea.\nMake it happen.", color: "#f7bcb0", icon: "rocket" },
+  { id: "open-source", name: "Open Source", color: "#b4e5da", icon: "git" },
+  { id: "competitive-programming", name: "CP", color: "#d6cdf5", icon: "trophy" },
+  { id: "ssnhacks", name: "SSN Hacks", color: "#f7bcb0", icon: "rocket" },
 ];
 
 /** The Club's own sections, as switched on in content/club/sections.json (cached per build/request tree). */
@@ -46,8 +47,10 @@ export function isClubSectionOn(type: string): boolean {
 export function getPeopleTeams(): Team[] {
   if (!isClubSectionOn("people")) return [];
   const root = resolveContentDir();
+  const taglines = loadVerticalTaglines(root);
   return TEAMS.map((t) => ({
     ...t,
+    tagline: t.tagline ?? taglines[t.id] ?? "",
     members: loadPeople(root, t.id).map((p) => ({ id: `${t.id}-${p.slug}`, name: p.name, role: p.role, photo: p.photo, github: p.github })),
   })).filter((t) => t.members.length > 0);
 }
@@ -71,6 +74,11 @@ export function getHomeAvailability(): HomeAvailability {
 /** The club roadmap (content/club/roadmap.json), or null when it is off or there is none. */
 export function getClubRoadmap(): Roadmap | null {
   return getClubSections().roadmap;
+}
+
+/** Each vertical's tagline for the sticky notes and the card that opens its site. */
+export function getVerticalTaglines(): Record<string, string> {
+  return loadVerticalTaglines(resolveContentDir());
 }
 
 /** The Club's section data in the shape the shared home components take. */

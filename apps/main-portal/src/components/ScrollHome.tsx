@@ -21,7 +21,7 @@ import type {PortalSectionsData} from '@coding-club/scrapbook-ui/sections-view';
 import type {Team} from '../lib/sections';
 import {homePages,fallbackRoute} from '../lib/home-pages';
 /** Every section shows real CMS content. The Club's own switches (content/club/sections.json) decide which club sections are on the page; the nav, the terminal and this page share one list (homePages). */
-export default function ScrollHome({blogs,events,projects,teams,roadmap,club,clubSections}:{blogs:Blog[];events:ClubEvent[];projects:Project[];teams:Team[];roadmap:Roadmap|null;club:PortalSectionsData;clubSections:string[]}){
+export default function ScrollHome({blogs,events,projects,teams,roadmap,club,clubSections,taglines}:{blogs:Blog[];events:ClubEvent[];projects:Project[];teams:Team[];roadmap:Roadmap|null;club:PortalSectionsData;clubSections:string[];taglines:Record<string,string>}){
 const available={clubSections};
  const ids=homePages(available).map(([id])=>id);
  const reload=useRef<boolean|null>(null);
@@ -42,8 +42,8 @@ const available={clubSections};
  const clubBlogs=blogs.filter(b=>b.id.startsWith('club/'));
  const blocks:Record<string,()=>React.ReactNode>={
   home:()=><section key="home" id="section-home" className="ssn-scroll-panel ssn-hero-panel"><Landing onNavigate={go} available={available}/></section>,
-  about:()=><section key="about" id="section-about" className="ssn-scroll-panel"><AboutLetter/></section>,
-  verticals:()=><section key="verticals" id="section-verticals" className="ssn-scroll-panel"><Verticals/></section>,
+  about:()=><section key="about" id="section-about" className="ssn-scroll-panel"><AboutLetter about={clubSections.includes('about')?club.about:null}/></section>,
+  verticals:()=><section key="verticals" id="section-verticals" className="ssn-scroll-panel"><Verticals taglines={taglines}/></section>,
   projects:()=>projects.length>0?<section key="projects" id="section-projects" className="ssn-scroll-panel"><ProjectsIsolated projects={projects}/></section>:<PlannedSectionPreview key="projects" type="projects" label="SSN Coding Club"/>,
   events:()=>events.length>0?<section key="events" id="section-events" className="ssn-scroll-panel"><EventsBooks events={events}/></section>:<PlannedSectionPreview key="events" type="events" label="SSN Coding Club"/>,
   blogs:()=><section key="blogs" id="section-blogs" className="ssn-scroll-panel"><BlogsIsolated items={blogs}/></section>,

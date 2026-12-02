@@ -5,11 +5,10 @@ import path from "node:path";
 
 const portals = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../content/club/portals.json"), "utf8"));
 
-export function buildRedirects(cmsUrl) {
+// No redirect ever points at the CMS: the public sites never mention or link to it (owner rule, 2026-12-03).
+export function buildRedirects() {
   const verticals = portals.filter((p) => !p.isDefault && p.vertical && p.vertical !== "all");
   return [
-    { source: "/admin", destination: `${cmsUrl}/admin`, permanent: false },
-    { source: "/admin/:path*", destination: `${cmsUrl}/admin/:path*`, permanent: false },
     // Old plural address, with or without a path.
     { source: "/blogs", destination: "/blog", permanent: true },
     { source: "/blogs/:path*", destination: "/blog/:path*", permanent: true },

@@ -1,6 +1,5 @@
 import type { NextConfig } from "next";
 import path from "path";
-import site from "../../content/club/site.json";
 import { buildRedirects } from "./redirects.mjs";
 
 const nextConfig: NextConfig = {
@@ -27,7 +26,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return buildRedirects(site.cmsUrl);
+    return buildRedirects();
   },
 };
 

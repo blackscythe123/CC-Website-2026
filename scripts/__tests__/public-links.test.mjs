@@ -45,7 +45,7 @@ test("no_source_builds_a_vertical_blog_link_by_hand", () => {
 });
 
 test("vertical_posts_on_the_main_site_redirect_to_their_portal", () => {
-  const r = buildRedirects("https://cms.example");
+  const r = buildRedirects();
   assert.equal(portals.length, 8);
   for (const p of portals) {
     const post = r.find((x) => x.source === `/blog/${p.vertical}/:slug`);
@@ -62,7 +62,7 @@ test("vertical_posts_on_the_main_site_redirect_to_their_portal", () => {
 });
 
 test("old_vertical_hub_pages_on_the_main_site_redirect_to_the_portal_home", () => {
-  const r = buildRedirects("https://cms.example");
+  const r = buildRedirects();
   for (const p of portals) {
     const hub = r.find((x) => x.source === `/verticals/${p.vertical}`);
     assert.deepEqual(hub && [hub.destination, hub.permanent], [`https://${p.domain}`, true], p.vertical);
@@ -72,7 +72,7 @@ test("old_vertical_hub_pages_on_the_main_site_redirect_to_the_portal_home", () =
 });
 
 test("the_plural_blogs_address_redirects_to_blog_with_its_path", () => {
-  const r = buildRedirects("https://cms.example");
+  const r = buildRedirects();
   assert.deepEqual(r.find((x) => x.source === "/blogs/:path*"), { source: "/blogs/:path*", destination: "/blog/:path*", permanent: true });
   assert.deepEqual(r.find((x) => x.source === "/blogs"), { source: "/blogs", destination: "/blog", permanent: true });
   assert.match(read("apps/main-portal/next.config.ts"), /buildRedirects\(/);

@@ -12,6 +12,9 @@ import {
   validateItem,
   validateJsonSection,
   validateSectionsConfig,
+  validateCustomSections,
+  customSectionsPath,
+  isCustomSectionType,
   validateHallOfFameCollection,
 } from "../packages/content-schema/src/sections.mjs";
 
@@ -481,6 +484,24 @@ const sectionFile = (rel, type, abs) => {
     errors.push({ file: rel, issue });
   }
 };
+/** Custom block types a portal app declares (apps/<portal>/custom-sections.json); [] when it has none. */
+function customSectionsOf(appDir) {
+  const file = path.join(CODE_ROOT, customSectionsPath(appDir));
+  if (!fs.existsSync(file)) return [];
+  try { return validateCustomSections(JSON.parse(fs.readFileSync(file, "utf8"))).sections.map((s) => s.type); } catch { return []; }
+}
+// Every portal's custom-sections.json must itself be valid.
+for (const p of registeredPortals) {
+  if (!p || typeof p.appDir !== "string" || !/^apps\/[a-z0-9-]+$/.test(p.appDir)) continue;
+  const file = path.join(CODE_ROOT, customSectionsPath(p.appDir));
+  if (!fs.existsSync(file)) continue;
+  let result;
+  try { result = validateCustomSections(JSON.parse(fs.readFileSync(file, "utf8"))); } catch (e) { result = { errors: [`Not valid JSON: ${e.message}`] }; }
+  for (const issue of result.errors) {
+    hasErrors = true;
+    errors.push({ file: customSectionsPath(p.appDir), issue });
+  }
+}
 const itemDirs = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && !d.teamDirs).map((d) => d.dir);
 const SECTION_ITEM_TEAM_DIRS = Object.values(SECTION_TYPES).filter((d) => d.kind === "items" && d.teamDirs).map((d) => d.dir);
 for (const vertical of TECH_VERTICALS) {
@@ -490,7 +511,21 @@ for (const vertical of TECH_VERTICALS) {
     errors.push({file:`content/verticals/${vertical}/hall-of-fame/`,issue});
   }
   if (!fs.existsSync(base)) continue;
-  for (const [file, type] of [["sections.json", "sections"], ["leaderboard.json", "leaderboard"], ["roadmap.json", "roadmap"], ["q-and-a.json", "q-and-a"]]) {
+  // A "custom-…" entry must be a block this vertical's own portal declares in apps/<portal>/custom-sections.json.
+  const configFile = path.join(base, "sections.json");
+  if (fs.existsSync(configFile)) {
+    let listed = [];
+    try { listed = (JSON.parse(fs.readFileSync(configFile, "utf8")).sections || []).map((s) => s && s.type).filter(isCustomSectionType); } catch { listed = []; }
+    if (listed.length) {
+      const appDir = registeredPortals.find((p) => p && p.vertical === vertical)?.appDir;
+      const declared = appDir ? customSectionsOf(appDir) : [];
+      for (const type of listed.filter((t) => !declared.includes(t))) {
+        hasErrors = true;
+        errors.push({ file: `content/verticals/${vertical}/sections.json`, issue: `"${type}" is not declared in ${appDir ? customSectionsPath(appDir) : "this vertical's portal"}.` });
+      }
+    }
+  }
+  for (const [file, type] of [["sections.json", "sections"], ["leaderboard.json", "leaderboard"], ["roadmap.json", "roadmap"], ["q-and-a.json", "q-and-a"], ["about.json", "about"]]) {
     if (fs.existsSync(path.join(base, file))) sectionFile(`content/verticals/${vertical}/${file}`, type, path.join(base, file));
   }
   for (const dir of itemDirs) {

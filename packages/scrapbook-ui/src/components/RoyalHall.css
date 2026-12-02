@@ -71,3 +71,15 @@
 /* A single OSS contributor retains the same framed reveal, centered on every screen. */
 .royal-hall-single .royal-awards{justify-content:center;transform:none}
 @media(min-width:701px){.royal-hall-single .royal-gallery{max-width:680px;margin-inline:auto;width:100%}}
+
+/* Keep the typed heading and portrait alcove within narrow phone layouts. */
+@media(max-width:700px){
+ .royal-hall.community-extra{min-width:0;width:100%;box-sizing:border-box}
+ .royal-hall .extra-heading{min-width:0;max-width:100%}
+ .royal-hall .extra-heading h2{display:block;font-size:clamp(19px,5.5vw,32px);max-width:100%;overflow-wrap:anywhere}
+ .royal-hall [data-section-typewriter]{max-width:100%}
+ .royal-hall [data-section-typewriter]>span[aria-hidden="true"]{white-space:normal!important;overflow-wrap:anywhere}
+ .royal-hall .royal-gallery{min-width:0;max-width:440px;margin-inline:auto}
+ .royal-hall .royal-photo{width:100%;box-sizing:border-box}
+ .royal-hall .royal-photo-empty{position:absolute;inset:0;width:100%;box-sizing:border-box}
+}

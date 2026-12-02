@@ -31,9 +31,9 @@ test("a_permanent_error_is_not_retried_and_a_lasting_outage_still_fails_safe", a
 
 test("each_app_is_diffed_against_its_own_last_successful_deploy", async () => {
   const runs = { workflow_runs: [
-    { id: 3, event: "push", head_sha: "ccc" },
-    { id: 2, event: "pull_request", head_sha: "pr" },
-    { id: 1, event: "push", head_sha: "aaa" },
+    { id: 3, event: "push", head_branch: "main", head_sha: "ccc" },
+    { id: 2, event: "pull_request", head_branch: "main", head_sha: "pr" },
+    { id: 1, event: "push", head_branch: "main", head_sha: "aaa" },
   ] };
   const jobs = {
     3: { jobs: [{ name: "Deploy cms-studio", conclusion: "success" }, { name: "Deploy cp-portal", conclusion: "failure" }] },
@@ -42,4 +42,21 @@ test("each_app_is_diffed_against_its_own_last_successful_deploy", async () => {
   const gh = async (p) => (p.startsWith("actions/workflows/") ? runs : jobs[Number(/runs\/(\d+)\/jobs/.exec(p)[1])]);
   const bases = await findDeployBases({ gh, apps: ["cms-studio", "cp-portal", "oss-portal"], currentRunId: "9" });
   assert.deepEqual(bases, { "cms-studio": "ccc", "cp-portal": "aaa" });
+});
+
+// Bug (2026-12-02, roles commit ac4d89e): GitHub's branch-filtered run list lagged for minutes, so a deploy that had
+// just finished was not found and a roles-only commit redeployed all 10 sites. Runs are now listed unfiltered and
+// filtered to main in code; runs from other branches never count.
+test("a_deploy_finished_moments_ago_is_still_found_as_the_base", async () => {
+  const fresh = { workflow_runs: [
+    { id: 5, event: "push", head_branch: "main", head_sha: "now" },
+    { id: 4, event: "push", head_branch: "main", head_sha: "new" },
+    { id: 3, event: "workflow_dispatch", head_branch: "feat/x", head_sha: "branch" },
+    { id: 1, event: "push", head_branch: "main", head_sha: "old" },
+  ] };
+  const staleFiltered = { workflow_runs: [{ id: 1, event: "push", head_branch: "main", head_sha: "old" }] };
+  const ok = { jobs: [{ name: "Deploy cp-portal", conclusion: "success" }] };
+  const gh = async (p) => (p.startsWith("actions/workflows/") ? (/[?&]branch=/.test(p) ? staleFiltered : fresh) : ok);
+  const bases = await findDeployBases({ gh, apps: ["cp-portal"], currentRunId: "5" });
+  assert.deepEqual(bases, { "cp-portal": "new" });
 });

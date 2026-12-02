@@ -8,7 +8,7 @@ export type {EventItem,ProjectItem,HallOfFameItem,ResourceItem,Leaderboard,Roadm
 
 /** What a vertical portal home receives from the server (see content-render/sections loadPortalSections). */
 export type PortalSectionsData={
- sections:{type:ConfigSectionType;title?:string}[];
+ sections:{type:ConfigSectionType;title?:string;heading?:string}[];
  events:EventItem[];
  projects:ProjectItem[];
  hallOfFame:HallOfFameItem[];

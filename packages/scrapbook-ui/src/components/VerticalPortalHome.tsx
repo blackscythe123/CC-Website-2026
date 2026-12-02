@@ -47,7 +47,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   const stop=()=>{stopped=true};window.addEventListener('keydown',stop,{once:true});window.addEventListener('wheel',stop,{passive:true,once:true});window.addEventListener('pointerdown',stop,{once:true});window.addEventListener('touchstart',stop,{passive:true,once:true});
   return()=>{clearTimeout(finish);clearTimeout(settle);window.removeEventListener('keydown',stop);observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(replayFrame);window.removeEventListener('wheel',stop);window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop)};
  },[preview,slug,tabs.join()]);
- const title=(type:string)=>displayedSections.find(s=>s.type===type)?.title;
+ const title=(type:string)=>data.sections.find(s=>s.type===type)?.heading || displayedSections.find(s=>s.type===type)?.title;
  const projects=toProjects(data.projects,category,slug);
  const empty=(id:string,_label:string,_text:string)=><PlannedSectionPreview type={id} title={title(id)} label={category} upcomingLimit={slug==='ssnhacks'&&id==='events'?3:undefined}/>;
  if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;

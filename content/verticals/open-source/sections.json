@@ -11,7 +11,11 @@
       "type": "resources"
     },
     {
-      "type": "hall-of-fame"
+      "type": "hall-of-fame",
+      "heading": "Contributor of the Month"
+    },
+    {
+      "type": "events"
     }
   ]
 }

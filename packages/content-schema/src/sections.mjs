@@ -213,6 +213,7 @@ const configSchema = (types) =>
             .object({
               type: z.enum(types),
               title: optText(40),
+              heading: optText(80),
             })
             .strict()
         )

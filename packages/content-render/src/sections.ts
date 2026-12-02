@@ -101,7 +101,7 @@ const byDate = <T extends { date: string }>(a: T, b: T) => a.date.localeCompare(
 
 export interface PortalSections {
   /** Enabled sections in order (type + optional custom title). */
-  sections: { type: ConfigSectionType; title?: string }[];
+  sections: { type: ConfigSectionType; title?: string; heading?: string }[];
   events: EventItem[];
   projects: ProjectItem[];
   hallOfFame: HallOfFameItem[];

@@ -18,7 +18,7 @@ const LABEL='Coding Club';
  * liveLeaderboardUrl: same-origin route that serves the latest content/club/leaderboard.json.
  */
 export default function ClubSection({type,data,blogs=[],liveLeaderboardUrl}:{type:string;data:PortalSectionsData;blogs?:Blog[];liveLeaderboardUrl?:string}){
- const title=(t:string)=>data.sections.find(s=>s.type===t)?.title;
+ const title=(t:string)=>{const section=data.sections.find(s=>s.type===t);return section?.heading || section?.title;};
  const blocks:Record<string,()=>React.ReactNode>={
   'q-and-a':()=><QuestionsBoard key="q-and-a" vertical="club" title={title('q-and-a')} settings={data.questions} commentsConfig={data.questionsComments}/>,
   'find-people':()=><FindYourPeople key="find-people" links={data.findPeople||[]} title={title('find-people')}/>,

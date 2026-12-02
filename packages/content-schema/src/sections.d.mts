@@ -94,7 +94,7 @@ export interface Roadmap {
 }
 export interface SectionsConfig {
   version: 1;
-  sections: { type: ConfigSectionType; title?: string }[];
+  sections: { type: ConfigSectionType; title?: string; heading?: string }[];
 }
 export interface SectionTypeDef {
   kind: "items" | "json";

@@ -272,3 +272,17 @@ test("enabled empty designs retain their configuration and consume the first pub
     assert.deepEqual([disabled.projects.length,disabled.events.length],[0,0]);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test("OSS enables Events and an independent contributor heading without renaming navigation", () => {
+ const config=JSON.parse(fs.readFileSync(path.join(repoRoot,"content/verticals/open-source/sections.json"),"utf8"));
+ assert.equal(validateSectionsConfig(config,"open-source").errors.length,0);
+ assert.ok(config.sections.some(s=>s.type==="events"));
+ const hall=config.sections.find(s=>s.type==="hall-of-fame");
+ assert.equal(hall.heading,"Contributor of the Month");
+ assert.equal(hall.title,undefined);
+ assert.ok(validateSectionsConfig({version:1,sections:[{type:"events",heading:"x".repeat(81)}]},"open-source").errors.length);
+ const renderer=fs.readFileSync(path.join(repoRoot,"packages/scrapbook-ui/src/components/VerticalPortalHome.tsx"),"utf8");
+ assert.match(renderer,/data\.sections\.find.*\?\.heading/);
+ const navbar=fs.readFileSync(path.join(repoRoot,"packages/scrapbook-ui/src/components/VerticalNavbar.tsx"),"utf8");
+ assert.doesNotMatch(navbar,/\.heading/);
+});

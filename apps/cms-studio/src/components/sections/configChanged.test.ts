@@ -21,3 +21,9 @@ describe("configChanged", () => {
     expect(configChanged(saved, { version: 1, sections: [{ type: "events", title: "Meetups" }, { type: "projects" }] })).toBe(true);
   });
 });
+
+it("detects independent heading edits and preserves whitespace normalization", () => {
+ const saved={sections:[{type:"hall-of-fame" as const,heading:"Contributor of the Month"}]};
+ expect(configChanged(saved,{sections:[{type:"hall-of-fame",heading:"Hall of Fame"}]})).toBe(true);
+ expect(configChanged(saved,{sections:[{type:"hall-of-fame",heading:" Contributor of the Month "}]})).toBe(false);
+});

@@ -24,7 +24,7 @@ test("no_vertical_tagline_is_hardcoded_in_the_apps", () => {
   assert.doesNotMatch(read("packages/scrapbook-ui/src/components/VerticalArrival.tsx"), /lines:'/, "arrival card copy");
   const notes = read("apps/main-portal/src/lib/scrapbook-verticals.ts");
   assert.deepEqual([...notes.matchAll(/\{id:'([^']+)'[^}]*lines:\[/g)].map((m) => m[1]), ["pr"], "only the PR note (a club team) keeps its own words");
-  const teams = read("apps/main-portal/src/lib/sections.ts");
+  const teams = read("packages/scrapbook-ui/src/people-teams.ts");
   assert.deepEqual([...teams.matchAll(/\{ id: "([^"]+)"[^}]*tagline: "/g)].map((m) => m[1]).sort(), ["office-bearers", "pr"], "only club teams keep a tagline in code");
 });
 
@@ -34,7 +34,8 @@ test("the_note_the_card_and_people_all_read_the_about_tagline", () => {
   const board = read("apps/main-portal/src/components/Verticals.tsx");
   assert.match(board, /taglines\[verticalSlug\(v\.id\)\]/);
   assert.match(board, /<VerticalDeparture slug=\{canonical\(active\)\} tagline=\{taglines\[canonical\(active\)\]\}/);
-  assert.match(read("apps/main-portal/src/lib/sections.ts"), /tagline: t\.tagline \?\? taglines\[t\.id\]/);
+  assert.match(read("packages/scrapbook-ui/src/people-teams.ts"), /tagline: t\.tagline \?\? taglines\[t\.id\]/);
+  assert.match(read("apps/main-portal/src/lib/sections.ts"), /peopleTeams\(taglines,/);
   // The portal always reads about.json, so the card has its words even while the About section is off.
   assert.match(read("packages/content-render/src/sections.ts"), /about: loadJsonSection<AboutConfig>\(contentRoot, vertical, "about"\),/);
 });

@@ -33,9 +33,13 @@
     "./navigation-lifecycle": "./src/components/navigation-lifecycle.ts",
     "./sections-view": "./src/sections-view.ts",
     "./home-pages": "./src/home-pages.ts",
+    "./people-teams": "./src/people-teams.ts",
     "./types": "./src/types.ts",
     "./PlannedSectionPreview": "./src/components/PlannedSectionPreview.tsx",
-    "./ClubSection": "./src/components/ClubSection.tsx"
+    "./ClubSection": "./src/components/ClubSection.tsx",
+    "./AboutLetter": "./src/components/AboutLetter.tsx",
+    "./People": "./src/components/People.tsx",
+    "./VerticalPortalHome": "./src/components/VerticalPortalHome.tsx"
   },
   "peerDependencies": {
     "next": "^16.4.4",

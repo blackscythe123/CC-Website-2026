@@ -16,7 +16,9 @@ test('aria-current is only set on the portal home route, not on /posts/*',()=>{
 test('the sticky-note arrival is read after mount, never during the first render',()=>{
  const home=read('../src/components/VerticalPortalHome.tsx');
  assert.doesNotMatch(home,/useState\(\(\)=>[^)]*isStickyArrival/);
- assert.match(home,/useLayoutEffect\(\(\)=>\{const a=!preview&&isStickyArrival\(slug\)/);
+ // quiet = a preview or a single-section preview (CMS Studio): neither plays the arrival.
+ assert.match(home,/const quiet=preview\|\|!!only;/);
+ assert.match(home,/useLayoutEffect\(\(\)=>\{const a=!quiet&&isStickyArrival\(slug\)/);
 });
 
 test('resizing only resets the resource page when phone/capacity change',()=>{

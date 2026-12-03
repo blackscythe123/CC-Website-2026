@@ -30,7 +30,11 @@
     ]
   },
   "deputies": {
-    "ai-ml": [],
+    "ai-ml": [
+      "thiyaga1586",
+      "SwathiiBaskar",
+      "Harshil-Malisetty"
+    ],
     "ar-vr-game-dev": [
       "Thejaswini-VS",
       "rohit-sabapathi",

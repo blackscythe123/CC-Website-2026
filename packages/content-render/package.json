@@ -12,6 +12,7 @@
     "./styles/track-view.css": "./styles/track-view.css",
     "./comments": "./src/react/Comments.tsx",
     "./sections": "./src/sections.ts",
+    "./sections-data": "./src/sections-data.ts",
     "./repo": "./src/repo.ts",
     "./comments-theme": "./src/comments-theme.ts",
     "./comments-config": "./src/comments-config.ts"

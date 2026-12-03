@@ -11,14 +11,13 @@ import { ALL_VERTICALS } from "../../packages/content-render/src/sections.ts";
 const root = path.resolve(import.meta.dirname, "../..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 
-test("every_vertical_has_its_tagline_in_content", () => {
-  for (const v of ALL_VERTICALS) {
-    const file = `content/verticals/${v}/about.json`;
-    assert.ok(fs.existsSync(path.join(root, file)), `${file} exists`);
-    const r = validateJsonSection("about", JSON.parse(read(file)));
-    assert.ok(r.ok, `${file}: ${r.errors.join("; ")}`);
-    assert.ok(r.data.tagline, `${file} has a tagline`);
-  }
+// Whether a vertical has a tagline is the Head's choice in the CMS, so this never reads the live about.json files
+// (bug 2026-12-03, see tests-never-pin-live-content.test.mjs); validate-content checks them on every change.
+test("a_vertical_may_leave_its_tagline_empty_and_its_card_still_shows", () => {
+  assert.ok(validateJsonSection("about", { version: 1, tagline: "Build things" }).ok);
+  assert.ok(validateJsonSection("about", { version: 1, intro: "Who we are." }).ok, "an About with only an introduction is allowed");
+  assert.match(read("packages/scrapbook-ui/src/components/VerticalArrival.tsx"), /\{tagline\?<p>/, "the card leaves the line out when there is no tagline");
+  assert.ok(ALL_VERTICALS.length >= 8);
 });
 
 test("no_vertical_tagline_is_hardcoded_in_the_apps", () => {

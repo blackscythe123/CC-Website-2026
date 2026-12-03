@@ -12,6 +12,7 @@ targetPortals:
   - main-portal
   - full-stack-portal
 vertical: full-stack
+coverImage: /uploads/1796271243023-cover-image-v3.png
 tags:
   - full-stack
 ---
@@ -162,7 +163,11 @@ The frontend reads this and decides what you see next, either a redirect to your
 
 ## The whole trip in one picture
 
-![Request flow diagram](paste-the-diagram-here)
+
+
+![request-flow-diagram](/uploads/1796271244445-request-flow-diagram.png)
+
+
 
 All of this normally takes a few milliseconds. A slow network, a busy server or a heavy query can stretch it out.
 

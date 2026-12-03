@@ -9,6 +9,15 @@
     },
     {
       "type": "blogs"
+    },
+    {
+      "type": "q-and-a"
+    },
+    {
+      "type": "resources"
+    },
+    {
+      "type": "roadmap"
     }
   ]
 }

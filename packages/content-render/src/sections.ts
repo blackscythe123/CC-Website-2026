@@ -99,48 +99,35 @@ export function loadJsonSection<T>(contentRoot: string, scope: string, type: Sec
   }
 }
 
+import { portalSectionsFrom, type PortalSections } from "@coding-club/content-render/sections-data";
+export type { PortalSections } from "@coding-club/content-render/sections-data";
 const byDate = <T extends { date: string }>(a: T, b: T) => a.date.localeCompare(b.date);
-
-export interface PortalSections {
-  /** Enabled sections in order (type + optional custom title). */
-  sections: { type: ConfigSectionType; title?: string; heading?: string }[];
-  events: EventItem[];
-  projects: ProjectItem[];
-  hallOfFame: HallOfFameItem[];
-  resources: ResourceItem[];
-  hackathons: HackathonItem[];
-  seniorTapes: SeniorTapeItem[];
-  findPeople: FindPeopleItem[];
-  leaderboard: Leaderboard | null;
-  roadmap: Roadmap | null;
-  questions: QuestionsConfig | null;
-  about: AboutConfig | null;
-  questionsComments: CommentsConfig | null;
-}
 
 /** Published collections are independent and loaded only when their section is enabled. */
 export function loadPortalSections(contentRoot: string, vertical: string): PortalSections {
   const sections = loadSectionsConfig(contentRoot, vertical);
   const on = new Set(sections.map((s) => s.type));
   const comments = on.has("q-and-a") ? loadCommentsConfig(contentRoot) : null;
-  return {
+  const items = <T,>(type: SectionType): T[] => (on.has(type) ? loadItems<T>(contentRoot, vertical, type) : []);
+  return portalSectionsFrom(
     sections,
-    questions: on.has("q-and-a") ? loadJsonSection<QuestionsConfig>(contentRoot,vertical,"q-and-a") : null,
-    // Always read: the tagline is used on the arrival card even while the About section itself is off.
-    about: loadJsonSection<AboutConfig>(contentRoot, vertical, "about"),
-    questionsComments: commentsOn(comments,vertical) ? comments : null,
-    events: on.has("events") ? loadItems<EventItem>(contentRoot, vertical, "events").sort(byDate) : [],
-    projects: on.has("projects") ? loadItems<ProjectItem>(contentRoot, vertical, "projects").sort((a, b) => a.title.localeCompare(b.title)) : [],
-    hallOfFame: on.has("hall-of-fame")
-      ? loadItems<HallOfFameItem>(contentRoot, vertical, "hall-of-fame").filter(a => a.featured).sort((a, b) => a.order - b.order || b.year.localeCompare(a.year) || (a.team || a.people[0].name).localeCompare(b.team || b.people[0].name) || a.slug.localeCompare(b.slug))
-      : [],
-    resources: on.has("resources") ? loadItems<ResourceItem>(contentRoot, vertical, "resources").sort((a, b) => a.title.localeCompare(b.title)) : [],
-    hackathons:on.has("hackathon-calendar")?loadItems<HackathonItem>(contentRoot,vertical,"hackathon-calendar").sort(byDate):[],
-    seniorTapes:on.has("senior-tapes")?loadItems<SeniorTapeItem>(contentRoot,vertical,"senior-tapes").sort((a,b)=>a.order-b.order||a.title.localeCompare(b.title)):[],
-    findPeople:on.has("find-people")?loadItems<FindPeopleItem>(contentRoot,vertical,"find-people").sort((a,b)=>a.order-b.order||a.title.localeCompare(b.title)):[],
-    leaderboard: on.has("leaderboard") ? loadJsonSection<Leaderboard>(contentRoot, vertical, "leaderboard") : null,
-    roadmap: on.has("roadmap") ? loadJsonSection<Roadmap>(contentRoot, vertical, "roadmap") : null,
-  };
+    {
+      events: items<EventItem>("events"),
+      projects: items<ProjectItem>("projects"),
+      "hall-of-fame": items<HallOfFameItem>("hall-of-fame"),
+      resources: items<ResourceItem>("resources"),
+      "hackathon-calendar": items<HackathonItem>("hackathon-calendar"),
+      "senior-tapes": items<SeniorTapeItem>("senior-tapes"),
+      "find-people": items<FindPeopleItem>("find-people"),
+    },
+    {
+      questions: on.has("q-and-a") ? loadJsonSection<QuestionsConfig>(contentRoot, vertical, "q-and-a") : null,
+      about: loadJsonSection<AboutConfig>(contentRoot, vertical, "about"),
+      questionsComments: commentsOn(comments, vertical) ? comments : null,
+      leaderboard: on.has("leaderboard") ? loadJsonSection<Leaderboard>(contentRoot, vertical, "leaderboard") : null,
+      roadmap: on.has("roadmap") ? loadJsonSection<Roadmap>(contentRoot, vertical, "roadmap") : null,
+    },
+  );
 }
 
 export const ALL_VERTICALS = [

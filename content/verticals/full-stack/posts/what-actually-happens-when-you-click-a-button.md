@@ -1,10 +1,13 @@
 ---
 title: What actually happens when you click a button
-date: '2026-12-02'
+date: '2026-12-03'
 author: Barath j
 authorUsername: Barath-j593
 authorAvatar: 'https://github.com/Barath-j593.png'
-summary: ''
+summary: >-
+  Follow one Login click through a full-stack app: from the React frontend to
+  the API, backend and database, then back again, plus what can go wrong along
+  the way.
 targetPortals:
   - main-portal
   - full-stack-portal
@@ -25,12 +28,13 @@ You click Login. A second later a dashboard shows up. It feels like nothing happ
 - [The whole trip in one picture](#the-whole-trip-in-one-picture)
 - [When things go wrong](#when-things-go-wrong)
 - [Wrapping up](#wrapping-up)
+- [Sources](#sources)
 
 ## The frontend
 
 The frontend is the part you actually see and touch: the buttons, forms and layout. It shows content, collects what you type, and tries not to feel clunky. HTML, CSS, JavaScript, React and Next.js are the usual tools.
 
-Say someone types their email and password into a login form and hits Login. In React, that could look like this:
+Say someone types their email and password into a login form and hits Login. In React, that could look like this. The form values are kept in state with [`useState`](https://react.dev/reference/react/useState), and the request is sent with the browser's [`fetch`](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch) function:
 
 ```jsx
 import { useState } from "react";
@@ -87,7 +91,7 @@ Here, the browser sends an HTTP `POST` request to `/api/login` with the data as 
 }
 ```
 
-These are the HTTP methods you'll see most:
+These are the [HTTP methods](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods) you'll see most:
 
 - `GET` reads data
 - `POST` creates or submits something
@@ -97,11 +101,11 @@ These are the HTTP methods you'll see most:
 
 Since both sides only need to follow the same API, a React frontend can talk to a backend written in Node.js, Java or Python without caring which.
 
-One note: in a real app this request goes over HTTPS, so the password is encrypted on the way.
+One note: in a real app this request goes over [HTTPS](https://developer.mozilla.org/en-US/docs/Glossary/HTTPS), so the password is encrypted on the way.
 
 ## The backend
 
-The backend makes the decisions. It runs the business logic, checks who you are, and talks to the database. A login route in Node.js with Express might look like this:
+The backend makes the decisions. It runs the business logic, checks who you are, and talks to the database. A login route in Node.js with [Express](https://expressjs.com/en/guide/routing.html) might look like this:
 
 ```js
 app.post("/api/login", async (req, res) => {
@@ -125,7 +129,9 @@ app.post("/api/login", async (req, res) => {
 });
 ```
 
-This is a simplified version. A real app also needs input validation, error handling, rate limiting and proper session or token handling.
+This is a simplified version. A real app also needs [input validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), error handling, protection against repeated login attempts, and proper [session or token handling](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+Notice that both failure cases return the same "Invalid credentials" message. That's on purpose. If the message said "no such user" for one case and "wrong password" for the other, an attacker could use it to find out which emails are registered. OWASP's [Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) recommends generic messages for this reason.
 
 The important habit is that the backend never trusts what the frontend sends. Anyone can edit a request, so the server checks everything itself.
 
@@ -140,11 +146,13 @@ SELECT * FROM users
 WHERE email = 'user@example.com';
 ```
 
-If the user exists, the backend gets back the stored password hash and compares it with what was submitted. Passwords should never be stored as plain text, which is why we compare hashes.
+In real code you'd pass the email as a query parameter instead of building the string yourself, so user input can't change the query.
+
+If the user exists, the backend gets back the stored password hash and compares it with what was submitted, for example with [bcrypt](https://www.npmjs.com/package/bcrypt). Passwords should never be stored as plain text. OWASP's [Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) explains why, and which hashing algorithms to use.
 
 ## The response
 
-When the work is done, the backend sends an HTTP response. For a successful login it can be as small as `{ "message": "Login successful" }`, along with a status code that tells the frontend how it went:
+When the work is done, the backend sends an HTTP response. For a successful login it can be as small as `{ "message": "Login successful" }`, along with a [status code](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) that tells the frontend how it went:
 
 | Status code | Meaning |
 |---|---|
@@ -161,6 +169,13 @@ The frontend reads this and decides what you see next, either a redirect to your
 ## The whole trip in one picture
 
 ![Request flow diagram](paste-the-diagram-here)
+
+
+
+
+---
+
+
 
 All of this normally takes a few milliseconds. A slow network, a busy server or a heavy query can stretch it out.
 
@@ -183,7 +198,16 @@ A button click looks tiny, but it sets off a chain of work. The frontend catches
 
 Once you can picture that loop, a lot of full-stack development gets easier to reason about. Next time you click Login, you'll know roughly what's happening behind it.
 
-- 
+## Sources
 
----
-
+- React documentation: [useState](https://react.dev/reference/react/useState)
+- MDN Web Docs: [Using the Fetch API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch)
+- MDN Web Docs: [HTTP request methods](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods)
+- MDN Web Docs: [HTTP response status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status)
+- MDN Web Docs: [HTTPS](https://developer.mozilla.org/en-US/docs/Glossary/HTTPS)
+- Express documentation: [Routing](https://expressjs.com/en/guide/routing.html)
+- OWASP Cheat Sheet Series: [Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- OWASP Cheat Sheet Series: [Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- OWASP Cheat Sheet Series: [Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+- OWASP Cheat Sheet Series: [Input Validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)
+- npm: [bcrypt](https://www.npmjs.com/package/bcrypt)

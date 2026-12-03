@@ -273,13 +273,14 @@ test("enabled empty designs retain their configuration and consume the first pub
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
 
-test("OSS enables Events and an independent contributor heading without renaming navigation", () => {
- const config=JSON.parse(fs.readFileSync(path.join(repoRoot,"content/verticals/open-source/sections.json"),"utf8"));
+// Which sections OSS shows is the Head's choice in the CMS (bug 2026-12-03, PRs #111/#112: this test used to read
+// the live OSS sections.json and failed CI when the Head switched Hall of Fame off). A sample config guards the rule.
+test("a_section_heading_never_renames_the_menu", () => {
+ const config={version:1,sections:[{type:"blogs"},{type:"events"},{type:"hall-of-fame",heading:"Contributor of the Month"}]};
  assert.equal(validateSectionsConfig(config,"open-source").errors.length,0);
- assert.ok(config.sections.some(s=>s.type==="events"));
  const hall=config.sections.find(s=>s.type==="hall-of-fame");
- assert.equal(hall.heading,"Contributor of the Month");
- assert.equal(hall.title,undefined);
+ assert.equal(hall.title,undefined,"a heading alone leaves the menu name alone");
+ assert.equal(validateSectionsConfig({version:1,sections:[{type:"blogs"}]},"open-source").errors.length,0,"the Head may switch Events and Hall of Fame off");
  assert.ok(validateSectionsConfig({version:1,sections:[{type:"events",heading:"x".repeat(81)}]},"open-source").errors.length);
  const renderer=fs.readFileSync(path.join(repoRoot,"packages/scrapbook-ui/src/components/VerticalPortalHome.tsx"),"utf8");
  assert.match(renderer,/data\.sections\.find.*\?\.heading/);

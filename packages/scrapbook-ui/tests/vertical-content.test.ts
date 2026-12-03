@@ -40,16 +40,20 @@ test('the standalone SSN Hacks board follows Senior Tapes only when configured',
 // Regression (PR #70, 2026-12-01): this test pinned each vertical's exact section list, so a Head turning a section
 // on or off in the CMS (their job, CLAUDE.md section 4) failed CI. It now checks the renderer follows whatever
 // sections.json says, for every vertical, without pinning content the CMS is meant to change.
-test('every portal shows exactly the sections its sections.json lists, in that order',async()=>{
- const fs=await import('node:fs');
- const root=new URL('../../../content/verticals/',import.meta.url);
- const slugs=fs.readdirSync(root).filter((v:string)=>fs.existsSync(new URL(`${v}/sections.json`,root)));
- assert.ok(slugs.length>=8,'every vertical has a sections.json');
- for(const slug of slugs){
-  const config=JSON.parse(fs.readFileSync(new URL(`${slug}/sections.json`,root),'utf8'));
-  const types=config.sections.map((s:{type:string})=>s.type);
+// Sample lists, never the live sections.json files: what each portal shows is the Head's choice in the CMS
+// (bug 2026-12-03, see scripts/__tests__/tests-never-pin-live-content.test.mjs).
+test('every portal shows exactly the sections its sections.json lists, in that order',()=>{
+ const samples:[string,{type:string;title?:string}[]][]=[
+  ['open-source',[{type:'about'},{type:'blogs'},{type:'resources'}]],
+  ['full-stack',[{type:'projects'},{type:'events'},{type:'blogs'}]],
+  ['competitive-programming',[{type:'leaderboard'},{type:'events'}]],
+  ['ar-vr-game-dev',[{type:'projects'},{type:'custom-ar-viewer'},{type:'blogs'}]],
+  ['ssnhacks',[]],
+ ];
+ for(const [slug,sections] of samples){
+  const types=sections.map(s=>s.type);
   const expected=types.includes('blogs')?types:['blogs',...types];
-  assert.deepEqual(portalTabs(slug,config.sections,types.filter((t:string)=>t.startsWith('custom-'))).filter(t=>t!=='dispatches'),expected,slug);
+  assert.deepEqual(portalTabs(slug,sections,types.filter(t=>t.startsWith('custom-'))).filter(t=>t!=='dispatches'),expected,slug);
  }
  // A Head can turn sections off: the renderer never forces a design plan back in.
  assert.deepEqual(portalTabs('ar-vr-game-dev',[{type:'projects'},{type:'blogs'}]),['projects','blogs']);

@@ -8,6 +8,8 @@ import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { readApiJson } from "@/lib/hooks/apiClient";
 import { scopeName } from "./sectionForms";
 import { parseStopLines, roadmapToCopy, stopLinesSummary } from "./roadmapTools";
+import SectionPreview from "./SectionPreview";
+import type { PreviewModel } from "./previewModel";
 import { useReportDirty } from "./useReportDirty";
 
 const MODES = [
@@ -25,6 +27,7 @@ export default function RoadmapEditor({
   onCancel,
   onDirtyChange,
   scope,
+  preview,
 }: {
   /** The vertical being edited; "Copy from another vertical" offers the others. */
   scope?: string;
@@ -33,6 +36,8 @@ export default function RoadmapEditor({
   onSubmit: (data: unknown) => void;
   onCancel: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Builds the live preview of the section from what is on screen now (owner rule 2026-12-03). */
+  preview?: (json: unknown) => PreviewModel;
 }) {
   const [mode, setMode] = useState<Roadmap["mode"]>(initial?.mode ?? "road");
   const [name, setName] = useState(initial?.name ?? "");
@@ -215,6 +220,7 @@ export default function RoadmapEditor({
           ))}
         </ul>
       ) : null}
+      {preview ? <SectionPreview model={preview(data)} label="the roadmap on the site" height={620} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onCancel} disabled={submitting}>
           Cancel

@@ -157,7 +157,7 @@ SSN Hacks enables them now. No external database, feed or new publishing bypass 
 
 | CMS section | Repository path | Frontmatter |
 |---|---|---|
-| Hackathon Calendar | `content/verticals/<v>/hackathon-calendar/<slug>.md` | `title`, `date` (YYYY-MM-DD), optional `endDate`, `organiser`, `url`, optional `description` |
+| Hackathon Calendar | `content/verticals/<v>/hackathon-calendar/<slug>.md` | `title`, `date` (actual hackathon start, YYYY-MM-DD), optional `endDate` (actual end), optional `registrationStartDate` and `registrationDeadline`, `organiser`, `url`, optional `description` |
 | Senior Tapes | `content/verticals/<v>/senior-tapes/<slug>.md` | `title`, `description`, `url`, `source`, optional `thumbnail`, `type` (`video` or `article`, default video), optional `order` (0–999, default 100) |
 | Find Your People | `content/verticals/<v>/find-people/<slug>.md` | `title`, `description`, `url`, `buttonLabel`, optional `order` (0–999, default 100) |
 

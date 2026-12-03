@@ -83,8 +83,10 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
   },
   "hackathon-calendar": {noun:"hackathon",titleKey:"title",bodyLabel:null,fields:[
    {key:"title",label:"Hackathon name",kind:"text",required:true,max:120},
-   {key:"date",label:"Start date",kind:"date",required:true},
-   {key:"endDate",label:"End date (optional)",kind:"date",hint:"The hackathon appears on every day in this range."},
+   {key:"date",label:"Hackathon start date",kind:"date",required:true,hint:"The day the hackathon takes place, not its registration deadline."},
+   {key:"endDate",label:"Hackathon end date (optional)",kind:"date",hint:"Leave blank for a one-day event. Multi-day hackathons appear on every day from start to end."},
+   {key:"registrationStartDate",label:"Registration opens (optional)",kind:"date"},
+   {key:"registrationDeadline",label:"Registration deadline (optional)",kind:"date",hint:"Shown separately from the actual hackathon dates."},
    {key:"organiser",label:"Organiser / platform",kind:"text",required:true,max:100},
    {key:"url",label:"Registration / organiser link",kind:"url",required:true},
    {key:"description",label:"Short description (optional)",kind:"textarea",max:300},

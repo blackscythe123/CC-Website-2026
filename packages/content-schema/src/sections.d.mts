@@ -50,7 +50,7 @@ export interface ResourceItem {
   source: string;
   body: string;
 }
-export interface HackathonItem {slug:string;title:string;date:string;endDate?:string;organiser:string;url:string;description?:string;body:string}
+export interface HackathonItem {slug:string;title:string;date:string;endDate?:string;registrationStartDate?:string;registrationDeadline?:string;organiser:string;url:string;description?:string;body:string}
 export interface SeniorTapeItem {slug:string;title:string;url:string;thumbnail?:string;description:string;source:string;type:"article"|"video";order:number;body:string}
 export interface FindPeopleItem {slug:string;title:string;description:string;url:string;buttonLabel:string;order:number;body:string}
 /** A portal app's own block, declared in apps/<portal>/custom-sections.json (see CUSTOM_SECTION_RE). */

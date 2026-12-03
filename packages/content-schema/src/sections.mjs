@@ -121,8 +121,8 @@ const ResourceSchema = z
   .strict();
 
 const HackathonSchema = z.object({
- title:text(120),date:isoDate,endDate:isoDate.optional(),organiser:text(100),url:https,description:optText(300),
-}).strict().refine(e=>!e.endDate||e.endDate>=e.date,{message:"endDate must be on or after date",path:["endDate"]});
+ title:text(120),date:isoDate,endDate:isoDate.optional(),registrationStartDate:isoDate.optional(),registrationDeadline:isoDate.optional(),organiser:text(100),url:https,description:optText(300),
+}).strict().refine(e=>!e.endDate||e.endDate>=e.date,{message:"endDate must be on or after date",path:["endDate"]}).refine(e=>!e.registrationStartDate||!e.registrationDeadline||e.registrationDeadline>=e.registrationStartDate,{message:"Registration deadline must be on or after registration opening date",path:["registrationDeadline"]});
 const SeniorTapeSchema = z.object({
  title:text(100),url:https,thumbnail:image.optional(),description:text(240),source:text(60),
  type:z.enum(["article","video"]).default("video"),order:z.number().int().min(0).max(999).default(100),

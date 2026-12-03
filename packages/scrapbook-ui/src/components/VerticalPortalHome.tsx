@@ -31,8 +31,10 @@ import type {Blog} from '../blog';
  * where the Head placed its "custom-…" entry in the CMS and only while it is switched on; CMS sections always render
  * exactly as configured. Anything an app renders after this component instead stays below every section, outside the nav.
  */
-export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false,custom,tracks=[]}:{slug:VerticalSlug;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean;custom?:Record<string,React.ReactNode>;tracks?:{slug:string;title:string;summary?:string;topicCount:number}[]}){
+export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sections:data=EMPTY_SECTIONS,liveLeaderboardUrl,preview=false,only,custom,tracks=[]}:{slug:VerticalSlug;only?:string;blogs?:Blog[];broadcastItems?:BroadcastItem[];sections?:PortalSectionsData;liveLeaderboardUrl?:string;preview?:boolean;custom?:Record<string,React.ReactNode>;tracks?:{slug:string;title:string;summary?:string;topicCount:number}[]}){
  const category=verticalCategories[slug];
+ // only: draw just this one section, with no arrival, scrolling or entrance motion (the CMS Studio's live preview).
+ const quiet=preview||!!only;
  const displayedSections=localSectionPlan(slug,data.sections);
  const tabs=portalTabs(slug,displayedSections,Object.keys(custom||{}),tracks.length>0);
  const first='section-'+tabs[0];
@@ -40,12 +42,12 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
  // isStickyArrival reads window/sessionStorage, so it is only read after mount (a lazy initialiser would differ between server and client).
  const [arrived,setArrived]=useState(false);
  const [motionReady,setMotionReady]=useState(false);
- useLayoutEffect(()=>{const a=!preview&&isStickyArrival(slug);setArrived(a);setMotionReady(!a)},[preview,slug]);
- useSectionEntrances(!preview&&motionReady);
+ useLayoutEffect(()=>{const a=!quiet&&isStickyArrival(slug);setArrived(a);setMotionReady(!a)},[preview,slug]);
+ useSectionEntrances(!quiet&&motionReady);
  useEffect(()=>{if(!arrived||motionReady)return;const enable=()=>{if((document.getElementById(first)?.getBoundingClientRect().bottom??Infinity)<innerHeight*.6)setMotionReady(true)};window.addEventListener('scroll',enable,{passive:true});window.addEventListener('ssn:section-change',enable);return()=>{window.removeEventListener('scroll',enable);window.removeEventListener('ssn:section-change',enable)}},[arrived,motionReady]);
 
- useEffect(()=>{if(preview)return;return rememberVisibleSection(tabs.map(tab=>'section-'+tab),'.vertical-nav')},[preview,tabs.join()]);
- useLayoutEffect(()=>{if(preview)return;const reloaded=reload.current??(reload.current=consumeInitialReload());const sectionIds=tabs.map(tab=>'section-'+tab);const requested=reloaded?reloadSection(sectionIds,first):location.hash.slice(1);const id=sectionIds.includes(requested)?requested:first;if(reloaded){history.scrollRestoration='manual';replaceNavigationUrl(location.pathname+location.search+'#'+id)}
+ useEffect(()=>{if(quiet)return;return rememberVisibleSection(tabs.map(tab=>'section-'+tab),'.vertical-nav')},[preview,tabs.join()]);
+ useLayoutEffect(()=>{if(quiet)return;const reloaded=reload.current??(reload.current=consumeInitialReload());const sectionIds=tabs.map(tab=>'section-'+tab);const requested=reloaded?reloadSection(sectionIds,first):location.hash.slice(1);const id=sectionIds.includes(requested)?requested:first;if(reloaded){history.scrollRestoration='manual';replaceNavigationUrl(location.pathname+location.search+'#'+id)}
   let stopped=false;const align=()=>{if(stopped)return;const section=document.getElementById(id);if(section)window.scrollTo({top:scrollY+section.getBoundingClientRect().top-(document.querySelector<HTMLElement>('.vertical-nav')?.offsetHeight||64),behavior:'instant'})};
   align();let replayFrame=0;const frame=requestAnimationFrame(()=>{align();if(reloaded)replayFrame=requestAnimationFrame(()=>{finishSectionRestore();window.dispatchEvent(new CustomEvent('ssn:section-change',{detail:{id:id.replace('section-','')}}))})});let settle=0;const settleSoon=()=>{clearTimeout(settle);settle=window.setTimeout(()=>{stopped=true;observer.disconnect()},600)};const observer=new ResizeObserver(()=>{align();settleSoon()});settleSoon();observer.observe(document.body);const nav=document.querySelector('.vertical-nav');if(nav)observer.observe(nav);const finish=window.setTimeout(()=>{stopped=true;observer.disconnect()},2500);
   const stop=()=>{stopped=true};window.addEventListener('keydown',stop,{once:true});window.addEventListener('wheel',stop,{passive:true,once:true});window.addEventListener('pointerdown',stop,{once:true});window.addEventListener('touchstart',stop,{passive:true,once:true});
@@ -71,6 +73,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   resources:()=><ResourceRoom key="resources" title={title('resources')} vertical={category} blogs={blogs} links={data.resources}/>,
   roadmap:()=>data.roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label={`${category} learning roadmap`}><RoadmapJourney vertical={category} roadmap={data.roadmap} command={slug+'-roadmap_'}/></section>:<div key="roadmap">{empty('roadmap','roadmap','The learning roadmap is being written.')}</div>,
  };
+ if(only)return <div className="ssn-scroll-site vertical-portal" data-vertical={slug}>{blocks[only]?.()}</div>;
  return <div className="ssn-scroll-site vertical-portal" data-vertical={slug}>
   <VerticalArrival slug={slug} tagline={data.about?.tagline}/>
   {tabs.map(type=>type.startsWith('custom-')?<div key={type} id={'section-'+type} className="portal-custom-section" aria-label={tabLabel(type,displayedSections)}>{custom?.[type]}</div>:blocks[type]?.())}

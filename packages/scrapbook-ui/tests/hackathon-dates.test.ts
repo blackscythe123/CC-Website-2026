@@ -14,3 +14,12 @@ test('details clearly distinguish actual dates from optional registration dates'
  assert.deepEqual(hackathonDateDetails({date:'2026-12-28'}),[{label:'Hackathon',value:'28 Dec 2026'}]);
  assert.equal(hackathonDateDetails({date:'2026-12-28',endDate:'2026-12-28'})[0].value,'28 Dec 2026');
 });
+
+test('optional duration displays hours or days without changing calendar markers',()=>{
+ for(const [duration,durationUnit,expected] of [[24,'hours','24 hours'],[1,'days','1 day'],[1.5,'days','1.5 days']] as const){
+  const entry={date:'2026-12-28',duration,durationUnit};
+  assert.deepEqual(hackathonDateDetails(entry).at(-1),{label:'Duration',value:expected});
+  assert.equal(hackathonRunsOn(entry,'2026-12-29'),false);
+ }
+ assert.equal(hackathonDateDetails({date:'2026-12-28'}).some(row=>row.label==='Duration'),false);
+});

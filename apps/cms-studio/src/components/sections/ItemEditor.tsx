@@ -214,7 +214,7 @@ export default function ItemEditor({
     } else {
       const inputType = f.kind === "url" ? "url" : f.kind === "date" ? "date" : f.kind === "time" ? "time" : f.kind === "number" ? "number" : "text";
       control = (
-        <Input id={id} type={inputType} placeholder={f.placeholder} value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)} />
+        <Input id={id} type={inputType} min={f.min} step={f.step} placeholder={f.placeholder} value={value} invalid={!!err} onChange={(e) => setValue(f.key, e.target.value)} />
       );
     }
     return (

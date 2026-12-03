@@ -534,7 +534,7 @@ describe("OSS single Contributor of the Month",()=>{
 });
 
 it('CMS saves and publishes separate registration dates for an SSN Hacks calendar listing',async()=>{
- const fm={title:'Winter hack',date:'2026-12-28',endDate:'2026-12-29',registrationStartDate:'2026-12-01',registrationDeadline:'2026-12-04',organiser:'Host',url:'https://example.org/hack'};
+ const fm={title:'Winter hack',date:'2026-12-28',endDate:'2026-12-29',registrationStartDate:'2026-12-01',registrationDeadline:'2026-12-04',duration:24,durationUnit:'hours',organiser:'Host',url:'https://example.org/hack'};
  const request=await save('sa1',{scope:'ssnhacks',type:'hackathon-calendar',slug:'winter',fm,body:''});
  expect(request.status).toBe(200);
  expect((await publish('sa1',request.json.pullNumber)).status).toBe(200);

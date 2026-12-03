@@ -2,10 +2,10 @@
   "version": 1,
   "sections": [
     {
-      "type": "blogs"
+      "type": "about"
     },
     {
-      "type": "leaderboard"
+      "type": "blogs"
     },
     {
       "type": "resources"
@@ -16,9 +16,6 @@
     },
     {
       "type": "events"
-    },
-    {
-      "type": "about"
     }
   ]
 }

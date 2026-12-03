@@ -8,6 +8,8 @@ import SortableList from "@/components/ui/SortableList";
 import { fingerprint } from "@/lib/hooks/useStudioState";
 import { slugify } from "./sectionForms";
 import { useReportDirty } from "./useReportDirty";
+import SectionPreview from "./SectionPreview";
+import type { PreviewModel } from "./previewModel";
 import {
   csvFileName,
   CSV_TEMPLATE,
@@ -297,12 +299,15 @@ export default function LeaderboardEditor({
   onSubmit,
   onCancel,
   onDirtyChange,
+  preview,
 }: {
   initial: Leaderboard | null;
   submitting: boolean;
   onSubmit: (data: unknown) => void;
   onCancel: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Builds the live preview of the section from what is on screen now (owner rule 2026-12-03). */
+  preview?: (json: unknown) => PreviewModel;
 }) {
   const [boards, setBoards] = useState<BoardDraft[]>(() => fromData(initial));
   const [showErrors, setShowErrors] = useState(false);
@@ -478,6 +483,7 @@ export default function LeaderboardEditor({
           ))}
         </ul>
       ) : null}
+      {preview ? <SectionPreview model={preview(result.data)} label="the leaderboard on the site" height={560} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onCancel} disabled={submitting}>
           Cancel

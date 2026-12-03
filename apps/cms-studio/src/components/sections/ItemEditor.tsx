@@ -9,6 +9,8 @@ import { fingerprint } from "@/lib/hooks/useStudioState";
 import { imageProblem, sentence } from "./sectionsState";
 import { useReportDirty } from "./useReportDirty";
 import ImagePreview from "./ImagePreview";
+import SectionPreview from "./SectionPreview";
+import { draftForPreview, type PreviewItem, type PreviewModel } from "./previewModel";
 import { losslessWebpIfSmaller } from "@/lib/losslessPng";
 import { buildFrontmatter, formFromItem, removePersonPortrait, slugify, TYPE_FORMS, type FieldDef, type FormState } from "./sectionForms";
 
@@ -40,6 +42,7 @@ export default function ItemEditor({
   onSubmit,
   onCancel,
   onDirtyChange,
+  preview,
 }: {
   type: SectionType;
   scope: string;
@@ -53,6 +56,8 @@ export default function ItemEditor({
   onCancel: () => void;
   /** Tells the screen whether there is unsaved work (so it can ask before throwing it away). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Builds the live preview of the section with this item as it is now (owner rule 2026-12-03). */
+  preview?: (draft: { item: PreviewItem; missing: string[]; pictures: Record<string, string> }) => PreviewModel;
 }) {
   const def = TYPE_FORMS[type]!;
   const [form, setForm] = useState<FormState>(() => (initial ? formFromItem(type, initial.frontmatter, initial.body) : formFromItem(type, {}, "")));
@@ -97,6 +102,14 @@ export default function ItemEditor({
     if (!r.ok) errs.push(...r.errors.filter((e) => !e.startsWith("File name")));
     return { errors: errs, frontmatter: fm };
   }, [type, form, slug, pending, scope, mode]);
+
+  // The section as the site will show it, with this item as typed so far (pictures picked from the computer included).
+  const previewModel = useMemo(() => {
+    if (!preview) return null;
+    const today = new Date().toISOString().slice(0, 10);
+    const pictures = Object.fromEntries(Object.entries(pending).map(([k, v]) => [k, `data:${pictureType(v.filename)};base64,${v.base64}`]));
+    return preview({ ...draftForPreview(type, form, mode === "create" ? slug : initial?.slug ?? slug, today), pictures });
+  }, [preview, type, form, slug, mode, initial?.slug, pending]);
 
   const fieldError = (key: string) => (showErrors ? errors.find((e) => e.startsWith(`${key} `)) ?? null : null);
   const knownKeys = def.fields.map((f) => f.key);
@@ -296,6 +309,8 @@ export default function ItemEditor({
       ) : null}
       {showErrors && errors.length ? <p className="text-sm font-medium text-danger">Please fix the highlighted parts, then save again.</p> : null}
 
+      {previewModel ? <SectionPreview model={previewModel} label={`this ${def.noun} on the site`} height={560} /> : null}
+
       <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onCancel} disabled={submitting}>
           Cancel
@@ -307,4 +322,10 @@ export default function ItemEditor({
       </div>
     </div>
   );
+}
+
+/** The picture's type from its file name, for showing a picked file in the preview. */
+function pictureType(filename: string): string {
+  const ext = filename.split(".").pop()?.toLowerCase();
+  return ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "image/png";
 }

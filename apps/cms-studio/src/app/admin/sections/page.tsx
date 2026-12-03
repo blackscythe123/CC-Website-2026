@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reconcileRequests, type PendingRequestChanges } from "@/components/sections/reconcile";
+import { sectionPreview, type PreviewItem } from "@/components/sections/previewModel";
 import { ArrowDown, ArrowUp, LayoutGrid, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { CLUB_TEAMS, PEOPLE_TEAMS, SECTION_TYPES, type SectionType } from "@coding-club/content-schema/sections";
 import { useToast } from "@/components/toast/ToastProvider";
@@ -542,6 +543,21 @@ export default function SectionsPage() {
     return sortForPortal(type, keyed).map((x) => x.r);
   })();
   const movable = shown.filter((r) => r.row.badge !== "removed");
+  // Live preview (owner rule 2026-12-03): the section as the site will show it, with the published items, the changes
+  // waiting in Pending changes, and the edit on screen.
+  const previewSections = configFailed ? undefined : (configSections(config) as { type: string; title?: string; heading?: string }[] | undefined);
+  const previewItems = (): PreviewItem[] => {
+    const mine = tray.filter((c) => (c.team ?? "") === (itemTeam ?? ""));
+    const pubs = (list ?? [])
+      .filter((i) => !mine.some((c) => c.slug === i.slug && c.op === "remove"))
+      .map((i) => {
+        const e = mine.find((c) => c.slug === i.slug && c.op === "edit");
+        return e ? { slug: i.slug, frontmatter: e.frontmatter ?? {}, body: e.body ?? "" } : i;
+      });
+    const adds = mine.filter((c) => c.op === "add").map((c) => ({ slug: c.slug, frontmatter: c.frontmatter ?? {}, body: c.body ?? "" }));
+    return [...pubs, ...adds];
+  };
+  const jsonPreview = (json: unknown) => sectionPreview({ scope, type: type as SectionType, sections: previewSections, json });
   const form = type ? TYPE_FORMS[type] : undefined;
 
   return (
@@ -676,18 +692,20 @@ export default function SectionsPage() {
                       onSubmit={(data) => void send({ target: tgt(), mode: "json", data })}
                       onCancel={() => guarded("cancel", closeEditor)}
                       onDirtyChange={setEditorDirty}
+                      preview={jsonPreview}
                     />
                   ) : type === "about" ? (
                     <AboutEditor initial={content as never} submitting={submitting} scope={scope} sections={configFailed ? undefined : configSections(config)}
                       onSubmit={data=>void send({target:tgt(),mode:"json",data})}
                       onCancel={()=>guarded("cancel",closeEditor)} onDirtyChange={setEditorDirty}/>
                   ) : type === "q-and-a" ? (
-                    <QuestionsEditor initial={content as never} submitting={submitting}
+                    <QuestionsEditor initial={content as never} submitting={submitting} preview={jsonPreview}
                       onSubmit={data=>void send({target:tgt(),mode:"json",data})}
                       onCancel={()=>guarded("cancel",closeEditor)} onDirtyChange={setEditorDirty}/>
                   ) : (
                     <RoadmapEditor
                       scope={scope}
+                      preview={jsonPreview}
                       initial={content as never}
                       submitting={submitting}
                       onSubmit={(data) => void send({ target: tgt(), mode: "json", data })}
@@ -725,6 +743,7 @@ export default function SectionsPage() {
                   onSubmit={(s) => void submitItem(s)}
                   onCancel={() => guarded("cancel", closeEditor)}
                   onDirtyChange={setEditorDirty}
+                  preview={(draft) => sectionPreview({ scope, type, sections: previewSections, items: previewItems(), draft, team: itemTeam })}
                 />
               </Card>
             ) : (

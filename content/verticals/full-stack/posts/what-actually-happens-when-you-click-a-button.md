@@ -12,6 +12,7 @@ targetPortals:
   - main-portal
   - full-stack-portal
 vertical: full-stack
+coverImage: /uploads/1796270123860-cover-image-v3.png
 tags:
   - full-stack
 isWipDraft: true
@@ -168,8 +169,9 @@ The frontend reads this and decides what you see next, either a redirect to your
 
 ## The whole trip in one picture
 
-![Request flow diagram](paste-the-diagram-here)
 
+
+![request-flow-diagram](/uploads/1796270122791-request-flow-diagram.png)
 
 
 

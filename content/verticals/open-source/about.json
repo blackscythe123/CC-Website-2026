@@ -1,4 +1,6 @@
 {
   "version": 1,
-  "tagline": "Build together.\nGive back."
+  "tagline": "Learn openly.\nBuild together.\nContribute beyond boundaries.",
+  "heading": "Great code is built together.",
+  "intro": "We're the Open Source vertical of SSN Coding Club, a community of curious developers who believe that the best way to learn is by building, sharing and contributing together.\n\nFrom making your first pull request to contributing to real-world projects, we're here to make open source a little less intimidating and a lot more exciting. Through hands-on workshops, collaborative projects and community initiatives, we aim to help students explore the world of open-source development beyond the classroom.\n\nWhether you're just getting started with Git and GitHub or already contributing to projects, there's a place for you here.\n\nEvery contribution counts, no matter how small. So fork a repo, fix a bug, share an idea, and let's build something meaningful together."
 }

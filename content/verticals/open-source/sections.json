@@ -2,23 +2,16 @@
   "version": 1,
   "sections": [
     {
-      "type": "blogs"
+      "type": "about"
     },
     {
-      "type": "leaderboard"
+      "type": "blogs"
     },
     {
       "type": "resources"
     },
     {
-      "type": "hall-of-fame",
-      "heading": "Contributor of the Month"
-    },
-    {
       "type": "events"
-    },
-    {
-      "type": "about"
     }
   ]
 }

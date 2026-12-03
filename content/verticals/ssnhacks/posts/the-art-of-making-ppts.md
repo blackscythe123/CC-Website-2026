@@ -17,31 +17,31 @@ isWipDraft: true
 
 So, you've got an idea, your team is excited about it, and you're ready to take it to a hackathon. But before you get into building, there's one thing you've got to put together: the PPT.
 
-And somehow, this little presentation ends up deciding whether you enter the next round or not. You've got to explain a problem, convince people that your idea is worth solving, show how you plan to approach it and make your team stand out all within a handful of slides.
+And somehow, this little presentation can play a huge role in whether you make it to the next round. You've got to explain a problem, convince people that your idea is worth solving, show how you plan to approach it and make your team stand out all within a handful of slides.
 
 Sounds simple, right? Well, not quite. There's actually an art to putting together a good hackathon pitch deck, and that's what we're getting into.
 
 ## 1. First things first: Your PPT is not your project documentation!
 
-After spending hours building your project, it's tempting to put everything you've done into your presentation. Every feature, every technology, every small detail you want the judges to know it all.
+Once your team has settled on an idea, it's tempting to put absolutely everything into your presentation. Every feature you've planned, every technology you intend to use, every little detail you want the judges to know — all of it!
 
-But here's the thing: **your pitch deck is not supposed to document everything you've built. It's supposed to make people understand why what you've built matters.**
+But here's the thing: **your pitch deck is not supposed to document every little detail of your idea. It's supposed to make people understand why your idea matters and why it's worth building.**
 
-Think about it from a judge's perspective. They're probably going through multiple presentations, each introducing a different idea. You have a limited amount of time to grab their attention, explain your solution and convince them that your product is worth considering.
+Think about it from a judge's perspective. They're probably going through multiple presentations, each introducing a different idea. You have a limited amount of time to grab their attention, explain the problem you're addressing and convince them that your proposed solution is worth considering.
 
-So, instead of trying to fit your entire project into the slides, focus on communicating the essentials:
+So, instead of trying to fit your entire project plan into the slides, focus on communicating the essentials:
 
 - What problem are you trying to solve?
 - Why does this problem matter?
-- What exactly have you built?
-- How does your solution work?
+- What exactly are you proposing to build?
+- How do you plan to make your solution work?
 - What makes your approach different?
 - Is your solution technically and practically feasible?
 - What impact could it create?
 
 Everything on your slide should contribute to answering these questions. If it doesn't, you probably don't need it there.
 
-And one more thing: **don't just dump text into your PPT.** A presentation is a visual medium. Use illustrations to establish the problem, workflows to explain your solution, diagrams to communicate your architecture, screenshots to showcase your product and charts to present meaningful results.
+And one more thing: **don't just dump text into your PPT.** Use illustrations to establish the problem, workflows to explain your proposed solution, diagrams to communicate your architecture, mockups to demonstrate how your product could look and charts to present meaningful research or supporting data.
 
 The audience should be able to understand the central idea of a slide without having to read an entire paragraph.
 
@@ -67,7 +67,7 @@ Start by establishing the problem. Introduce your solution and explain how it wo
 One important thing: don't make the audience work too hard to connect the dots. Each slide should lead naturally to the next. By the time you reach the end, the judges should have a clear picture of what you're building, how it works and why it matters.
 
 
-![Problem, Solution, Impact Flow](/uploads/1796323718928-problem-solution-impact-flow.webp)
+![Problem, Solution, Impact Flow](/uploads/1796324386756-problem-solution-impact-flow.webp)
 
 
 ---

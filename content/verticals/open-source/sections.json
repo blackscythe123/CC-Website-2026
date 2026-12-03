@@ -16,6 +16,9 @@
     },
     {
       "type": "events"
+    },
+    {
+      "type": "about"
     }
   ]
 }

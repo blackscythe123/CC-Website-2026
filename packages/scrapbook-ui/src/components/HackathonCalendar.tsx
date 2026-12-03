@@ -5,7 +5,7 @@ import SectionHeadingText from './SectionHeadingText';
 import {hackathonDateDetails,hackathonRunsOn} from './hackathon-dates';
 import {ArrowUpRight,ChevronLeft,ChevronRight,X} from 'lucide-react';
 import '../../styles/hackathon-calendar.css';
-export type HackathonCalendarEntry={id:string;title:string;date:string;endDate?:string;registrationStartDate?:string;registrationDeadline?:string;url:string;source?:string;description?:string};
+export type HackathonCalendarEntry={id:string;title:string;date:string;endDate?:string;registrationStartDate?:string;registrationDeadline?:string;duration?:number;durationUnit?:"hours"|"days";url:string;source?:string;description?:string};
 const monthName=(date:Date)=>date.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
 const monthAt=(base:Date,offset:number)=>new Date(base.getFullYear(),base.getMonth()+offset,1);
 const keyOf=(year:number,month:number,day:number)=>`${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;

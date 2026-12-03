@@ -9,6 +9,8 @@ export interface FieldDef {
   kind: FieldKind;
   required?: boolean;
   max?: number;
+  min?: number;
+  step?: number | "any";
   options?: { value: string; label: string }[];
   hint?: string;
   placeholder?: string;
@@ -87,6 +89,8 @@ export const TYPE_FORMS: Partial<Record<SectionType, TypeForm>> = {
    {key:"endDate",label:"Hackathon end date (optional)",kind:"date",hint:"Leave blank for a one-day event. Multi-day hackathons appear on every day from start to end."},
    {key:"registrationStartDate",label:"Registration opens (optional)",kind:"date"},
    {key:"registrationDeadline",label:"Registration deadline (optional)",kind:"date",hint:"Shown separately from the actual hackathon dates."},
+   {key:"duration",label:"Hackathon duration (optional)",kind:"number",min:0,step:"any",placeholder:"24",hint:"Enter a positive number and choose hours or days. Leave both fields blank if unknown."},
+   {key:"durationUnit",label:"Duration unit (optional)",kind:"select",options:opts("hours","days")},
    {key:"organiser",label:"Organiser / platform",kind:"text",required:true,max:100},
    {key:"url",label:"Registration / organiser link",kind:"url",required:true},
    {key:"description",label:"Short description (optional)",kind:"textarea",max:300},

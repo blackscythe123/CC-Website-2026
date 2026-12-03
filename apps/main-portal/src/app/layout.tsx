@@ -1,4 +1,5 @@
 import VerticalArrivalBootstrap from '@coding-club/scrapbook-ui/VerticalArrivalBootstrap';
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from 'next';
 import SiteNavbar from '../components/SiteNavbar';
 import {getHomeAvailability} from '../lib/sections';
@@ -34,7 +35,7 @@ export default function RootLayout({
         <HeadingReveal />
         <SiteNavbar available={getHomeAvailability()} />
         {children}
-      </body>
+      <Analytics/></body>
     </html>
   );
 }

@@ -384,7 +384,12 @@
       ]
     }
   },
-  "pr_heads": [],
+  "pr_heads": [
+    "meghna2310243",
+    "GirishS08",
+    "Dharika-2006",
+    "nitheshbalaji"
+  ],
   "office_bearers": [],
   "club_section_editors": {}
 }

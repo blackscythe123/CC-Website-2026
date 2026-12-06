@@ -1,0 +1,16 @@
+
+.maker-footer{position:relative;display:grid;place-items:center;padding:36px 20px 28px;min-height:155px;box-sizing:border-box;overflow:hidden;background:#f7ead7;color:#193b32;border-top:1px solid #193b3240}
+.maker-stamp-scene{position:relative;width:245px;height:91px;perspective:700px}
+.maker-stamp-ink{position:absolute;inset:8px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid #234839;outline:1px solid #234839;outline-offset:-6px;transform:rotate(-3deg);font-family:Georgia,'Times New Roman',serif;letter-spacing:.13em;opacity:1}
+.maker-stamp-ink span{font-size:11px;font-weight:700}.maker-stamp-ink strong{font-size:16px}.maker-stamp-ink i{font-size:17px;color:#ed3989;font-style:normal;line-height:1}
+.maker-stamp-ink i:before,.maker-stamp-ink i:after{content:'';display:inline-block;vertical-align:middle;width:38px;height:1px;background:#234839;margin-inline:10px}
+.maker-stamp-tool{position:absolute;inset:0;z-index:2;opacity:0;pointer-events:none;transform-origin:50% 100%}
+.maker-stamp-grip{position:absolute;left:91px;top:-38px;width:63px;height:39px;border:2px solid #173329;border-radius:45% 45% 25% 25%;background:linear-gradient(110deg,#506c56,#193b32 65%);box-shadow:inset 4px 3px #ffffff20}
+.maker-stamp-neck{position:absolute;left:111px;top:-4px;width:24px;height:39px;background:linear-gradient(90deg,#9a6845,#dfb78b,#9a6845);border:2px solid #725238}
+.maker-stamp-base{position:absolute;inset:31px -3px 0;border:2px solid #725238;border-radius:8px;background:linear-gradient(#e7c8a3,#b08255 75%,#193b32 76%);box-shadow:0 16px 18px #193b3230,inset 0 3px #fff4}
+.maker-pressed .maker-stamp-tool{animation:maker-tool-press 1.5s cubic-bezier(.22,.7,.3,1) both}
+.maker-pressed .maker-stamp-ink{animation:maker-ink-print 1.5s ease both}
+@keyframes maker-tool-press{0%{opacity:0;transform:translate(70px,-90px) rotate(17deg) scale(1.18)}20%{opacity:1}44%{opacity:1;transform:translate(0,0) rotate(-3deg) scale(1)}52%{opacity:1;transform:translate(0,3px) rotate(-3deg) scale(1.025,.95)}64%{opacity:1;transform:translate(0,0) rotate(-3deg) scale(1)}100%{opacity:0;transform:translate(38px,-105px) rotate(9deg) scale(1.06)}}
+@keyframes maker-ink-print{0%,46%{opacity:0;transform:rotate(-3deg) scale(.99)}52%{opacity:.95;transform:rotate(-3deg) scale(1.025,.98)}70%,100%{opacity:1;transform:rotate(-3deg) scale(1)}}
+@media(max-width:480px){.maker-footer{padding-block:32px 24px;min-height:145px}.maker-stamp-scene{width:225px}.maker-stamp-grip{left:81px}.maker-stamp-neck{left:101px}.maker-stamp-ink strong{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.maker-footer .maker-stamp-tool{display:none}.maker-footer .maker-stamp-ink{opacity:1;animation:none}}

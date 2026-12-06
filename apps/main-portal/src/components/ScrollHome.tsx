@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef} from 'react';
 import {consumeInitialReload,replaceNavigationUrl,rememberVisibleSection,reloadSection,finishSectionRestore} from '@coding-club/scrapbook-ui/navigation-lifecycle';
+import MakerStamp from '@coding-club/scrapbook-ui/MakerStamp';
 import Landing from './Landing';
 import PlannedSectionPreview from '@coding-club/scrapbook-ui/PlannedSectionPreview';
 import dynamic from 'next/dynamic';
@@ -51,5 +52,5 @@ const available={clubSections};
   roadmap:()=>roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label="SSN Coding Club roadmap"><ClubRoadmap vertical="Coding Club" roadmap={roadmap} command="club-roadmap_"/></section>:<PlannedSectionPreview key="roadmap" type="roadmap" label="Coding Club" roadmapMode="rail"/>,
   join:()=><section key="join" id="section-join" className="ssn-scroll-panel"><JoinUs/></section>,
  };
- return <div className="ssn-scroll-site">{ids.map(id=>blocks[id]?blocks[id]():<ClubSection key={id} type={id} data={club} blogs={clubBlogs} liveLeaderboardUrl="/api/leaderboard"/>)}</div>;
+ return <div className="ssn-scroll-site">{ids.map(id=>blocks[id]?blocks[id]():<ClubSection key={id} type={id} data={club} blogs={clubBlogs} liveLeaderboardUrl="/api/leaderboard"/>)}<MakerStamp/></div>;
 }

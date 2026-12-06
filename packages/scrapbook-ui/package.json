@@ -39,7 +39,8 @@
     "./ClubSection": "./src/components/ClubSection.tsx",
     "./AboutLetter": "./src/components/AboutLetter.tsx",
     "./People": "./src/components/People.tsx",
-    "./VerticalPortalHome": "./src/components/VerticalPortalHome.tsx"
+    "./VerticalPortalHome": "./src/components/VerticalPortalHome.tsx",
+    "./MakerStamp": "./src/components/MakerStamp.tsx"
   },
   "peerDependencies": {
     "next": "^16.4.4",

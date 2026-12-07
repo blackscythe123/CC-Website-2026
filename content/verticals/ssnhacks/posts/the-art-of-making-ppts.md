@@ -11,6 +11,7 @@ targetPortals:
   - main-portal
   - ssnhacks-portal
 vertical: ssnhacks
+coverImage: /uploads/1796647424267-2.png
 tags:
   - ssnhacks
 ---

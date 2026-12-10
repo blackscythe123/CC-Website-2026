@@ -1,9 +1,20 @@
 {
   "version": 1,
   "sections": [
-    { "type": "events" },
-    { "type": "roadmap" },
-    { "type": "people" }
+    {
+      "type": "about"
+    },
+    {
+      "type": "events"
+    },
+    {
+      "type": "roadmap"
+    },
+    {
+      "type": "people"
+    }
   ],
-  "pinnedPosts": ["full-stack/system-design-is-just-it-depends-with-extra-steps"]
+  "pinnedPosts": [
+    "full-stack/system-design-is-just-it-depends-with-extra-steps"
+  ]
 }

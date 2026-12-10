@@ -3,6 +3,8 @@ import { Analytics } from "@vercel/analytics/next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "@coding-club/content-render/styles/track-view.css";
+import "katex/dist/katex.min.css";
+import "@coding-club/content-render/styles/math.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 import { NO_FLASH_SCRIPT } from "@/lib/theme/theme";

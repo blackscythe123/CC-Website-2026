@@ -3,12 +3,14 @@ import {useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
 import '../../styles/roadmap.css';
 import {decideRoadmapView,roadmapPixelRatio,roadmapShadows,ROADMAP_VIEW_BEFORE_MEASURE,type RoadmapRender} from '../roadmap-device';
+import JourneyLinks from './JourneyLinks';
+import type {JourneyConnections} from '../roadmap-links';
 type Mode='road'|'sea'|'rail';
 const concepts={road:{name:'Paper Highway',tag:'01 / THE ROAD TRIP',intro:'Take the scenic route.',description:'A little car. A winding road. A world of things to learn.',vehicle:'car',topics:['The starting line','Build your foundations','Think in patterns','Connect the dots','Make something yours'],accent:'#be6b82'},sea:{name:'Learning Archipelago',tag:'02 / THE ISLAND VOYAGE',intro:'Follow your curiosity.',description:'Catch the wind, cross the water, and discover your next island.',vehicle:'boat',topics:['Leave the harbour','The island of first principles','Explore new currents','Navigate complexity','Your own horizon'],accent:'#3f827c'},rail:{name:'Desk Railway',tag:'03 / THE STUDY EXPRESS',intro:'Ideas have places to go.',description:'An expedition through a world built from the things on your desk.',vehicle:'train',topics:['All aboard','The foundations station','A bridge between ideas','The problem-solving district','The makers terminal'],accent:'#8877a0'}};
 const notes=['Start with a question. Discover the concepts that make the rest possible.','Build a strong base through small exercises, clear explanations, and a little experimentation.','See familiar ideas from a different angle. Put what you know into practice.','Combine your skills. Explore the connections between different topics.','Bring the journey together in a project you can explain, share, and be proud of.'];
 /** Roadmap content comes from the CMS (content/verticals/<v>/roadmap.json or content/club/roadmap.json). */
 export type RoadmapData={mode:Mode;name:string;stops:{title:string;summary:string;practice:string;prerequisites:string}[]};
-function RoadmapWorld({vertical,roadmap,command='roadmap_'}:{vertical?:string;roadmap?:RoadmapData|null;command?:string}={}){
+function RoadmapWorld({vertical,roadmap,connections,command='roadmap_'}:{vertical?:string;roadmap?:RoadmapData|null;connections?:JourneyConnections;command?:string}={}){
  const path=vertical&&roadmap?{mode:roadmap.mode,name:roadmap.name,topics:roadmap.stops.map(s=>s.title),summaries:roadmap.stops.map(s=>s.summary),practice:roadmap.stops.map(s=>s.practice),prerequisites:roadmap.stops.map(s=>s.prerequisites)}:null;
  const [mode,setMode]=useState<Mode>(path?.mode||'road'),[chapter,setChapter]=useState(0),[progress,setProgress]=useState(0),[opened,setOpened]=useState(false),[error,setError]=useState(false);const canvas=useRef<HTMLCanvasElement>(null),scroll=useRef<HTMLDivElement>(null),target=useRef(0),resetJourney=useRef(0),reverseEntry=useRef(false),openedRef=useRef(false);openedRef.current=opened;const c=concepts[mode],topics=path?.topics||c.topics,descriptions=path?.summaries||notes;
  const travel=(index:number)=>{const el=scroll.current;if(!el||!topics.length)return;const destination=Math.max(0,Math.min(topics.length-1,index));setOpened(false);setChapter(destination);const nav=vertical?(document.querySelector<HTMLElement>(vertical==='Coding Club'?'.ssn-global-navbar':'.vertical-nav')?.offsetHeight||60):0;const distance=Math.max(0,el.offsetHeight-(innerHeight-nav));const top=scrollY+el.getBoundingClientRect().top;window.scrollTo({top:top-nav+distance*(vertical==='Coding Club'&&reverseEntry.current?1-(destination+.175)/topics.length:(destination+.175)/topics.length),behavior:'instant'})};
@@ -39,7 +41,7 @@ function RoadmapWorld({vertical,roadmap,command='roadmap_'}:{vertical?:string;ro
  <aside className="journey-side"><span>THE JOURNEY</span>{topics.map((t,i)=><button key={t} className={i===chapter?'active':''} onClick={()=>travel(i)} aria-label={`Travel to ${t}`}><b>{i<chapter?'✓':String(i+1).padStart(2,'0')}</b><span>{t}</span></button>)}</aside>
  <footer className="journey-footer"><span>SCROLL TO TRAVEL <b>↓</b></span><div><i style={{width:progress*100+'%'}}/></div><span>{Math.round(progress*100)}% EXPLORED</span></footer>
  {error&&<p className="journey-error">This preview needs WebGL enabled in your browser.</p>}
- {opened&&<div className="journey-modal" role="dialog" aria-modal="true" aria-label={topics[chapter]}><button className="journey-dismiss" onClick={()=>setOpened(false)} aria-label="Close topic">×</button><span>YOUR NEXT STOP / 0{chapter+1}</span><h2>{topics[chapter]}</h2><p>{descriptions[chapter]}</p><div className="journey-lessons">{(vertical==='Coding Club'?['The goal','Release stage','What this includes']:['What you will learn','Before you begin','Try it yourself']).map((t,i)=><article key={t}><small>0{i+1} / {(vertical==='Coding Club'?['VISION','STAGE','SCOPE']:['LEARN','PREPARE','PRACTISE'])[i]}</small><h3>{t}</h3><p>{i===0?descriptions[chapter]:i===1?(path?.prerequisites[chapter]||'Start wherever your curiosity takes you.'):(path?.practice[chapter]||'Build a small example using this topic.')}</p></article>)}</div><button className="journey-continue" onClick={()=>setOpened(false)}>Back to the journey →</button></div>}
+ {opened&&<div className="journey-modal" role="dialog" aria-modal="true" aria-label={topics[chapter]}><button className="journey-dismiss" onClick={()=>setOpened(false)} aria-label="Close topic">×</button><span>YOUR NEXT STOP / 0{chapter+1}</span><h2>{topics[chapter]}</h2><p>{descriptions[chapter]}</p><div className="journey-lessons">{(vertical==='Coding Club'?['The goal','Release stage','What this includes']:['What you will learn','Before you begin','Try it yourself']).map((t,i)=><article key={t}><small>0{i+1} / {(vertical==='Coding Club'?['VISION','STAGE','SCOPE']:['LEARN','PREPARE','PRACTISE'])[i]}</small><h3>{t}</h3><p>{i===0?descriptions[chapter]:i===1?(path?.prerequisites[chapter]||'Start wherever your curiosity takes you.'):(path?.practice[chapter]||'Build a small example using this topic.')}</p></article>)}</div><JourneyLinks connections={connections} index={chapter}/><button className="journey-continue" onClick={()=>setOpened(false)}>Back to the journey →</button></div>}
  </div><div className="journey-scroll-distance" aria-hidden="true"/>
  </div>;
 }
@@ -87,9 +89,9 @@ function buildWorld(canvas:HTMLCanvasElement,mode:Mode,target:React.MutableRefOb
 }
 
 /** The plain, accessible version of the roadmap: the same stops as a list. Used when 3D would be slow, unwanted or impossible. */
-function RoadmapList({vertical,roadmap}:{vertical?:string;roadmap?:RoadmapData|null}){
+function RoadmapList({vertical,roadmap,connections}:{vertical?:string;roadmap?:RoadmapData|null;connections?:JourneyConnections}){
  if(!roadmap||!roadmap.stops.length)return null;   // no roadmap.json means the section is off; never show sample stops
- return <section className="roadmap-plain" aria-label={(vertical?vertical+' ':'')+'roadmap'}><h2>{roadmap.name}</h2><ol>{roadmap.stops.map((s,i)=><li key={`${i}-${s.title}`}><h3><span aria-hidden="true">{String(i+1).padStart(2,'0')}</span> {s.title}</h3><p>{s.summary}</p>{s.prerequisites&&<p><strong>Before you begin:</strong> {s.prerequisites}</p>}{s.practice&&<p><strong>Try it yourself:</strong> {s.practice}</p>}</li>)}</ol></section>;
+ return <section className="roadmap-plain" aria-label={(vertical?vertical+' ':'')+'roadmap'}><h2>{roadmap.name}</h2><ol>{roadmap.stops.map((s,i)=><li key={`${i}-${s.title}`}><h3><span aria-hidden="true">{String(i+1).padStart(2,'0')}</span> {s.title}</h3><p>{s.summary}</p>{s.prerequisites&&<p><strong>Before you begin:</strong> {s.prerequisites}</p>}{s.practice&&<p><strong>Try it yourself:</strong> {s.practice}</p>}<JourneyLinks connections={connections} index={i}/></li>)}</ol></section>;
 }
 function measureDevice():RoadmapRender{
  let webgl=false;try{const c=document.createElement('canvas');webgl=!!(c.getContext('webgl2')||c.getContext('webgl'))}catch{}
@@ -97,13 +99,13 @@ function measureDevice():RoadmapRender{
  return decideRoadmapView({reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,deviceMemory:nav.deviceMemory,hardwareConcurrency:nav.hardwareConcurrency,webgl});
 }
 /** Mounts the 3D scene only once it is near the viewport, and only on devices that can run it; everyone else gets the list. */
-export default function RoadmapLab(props:{vertical?:string;roadmap?:RoadmapData|null;command?:string}={}){
+export default function RoadmapLab(props:{vertical?:string;roadmap?:RoadmapData|null;command?:string;connections?:JourneyConnections}={}){
  const [decision,setDecision]=useState<RoadmapRender|null>(null),[near,setNear]=useState(false),gate=useRef<HTMLDivElement>(null);
  const view=decision?decision.view:ROADMAP_VIEW_BEFORE_MEASURE;
  useEffect(()=>{setDecision(measureDevice())},[]);
  useEffect(()=>{const node=gate.current;if(!node||decision?.view!=='3d')return;if(typeof IntersectionObserver==='undefined'){setNear(true);return}const io=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setNear(true);io.disconnect()}},{rootMargin:'300px 0px'});io.observe(node);return()=>io.disconnect()},[decision]);
  if(!props.roadmap)return null;
- if(view==='list')return <RoadmapList vertical={props.vertical} roadmap={props.roadmap}/>;
+ if(view==='list')return <RoadmapList vertical={props.vertical} roadmap={props.roadmap} connections={props.connections}/>;
  if(decision?.view==='3d'&&near)return <RoadmapWorld {...props}/>;
  return <div ref={gate} className="roadmap-gate" style={{minHeight:'100vh'}} aria-busy="true"/>;
 }

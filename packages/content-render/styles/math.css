@@ -1,0 +1,5 @@
+/* Equations in posts (KaTeX, see src/math.ts). Long formulas scroll sideways instead of widening the page. */
+.cc-math-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; margin: 1.1em 0; padding: 0.15em 0; }
+.cc-math-display .katex-display { margin: 0; }
+.cc-math .katex { font-size: 1.08em; }
+.cc-math-error { color: #b42318; }

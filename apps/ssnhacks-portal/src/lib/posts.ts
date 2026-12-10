@@ -4,6 +4,7 @@ import { safeMatter } from "@coding-club/content-schema/frontmatter";
 import { remark } from "remark";
 import html from "remark-html";
 import { extractEmbeds, injectEmbeds } from "@coding-club/content-render";
+import { extractMath, injectMath } from "@coding-club/content-render/math";
 import { parsePlacement, type Placement } from "@coding-club/content-schema/tracks";
 import { authorPicture } from "@coding-club/content-schema/author";
 import portalConfig from "../../portal.config.json";
@@ -147,7 +148,9 @@ export async function getPortalPost(slug: string): Promise<PortalPostDetail | nu
   }
 
   // YouTube links alone on a line become players; the iframe is added only after remark-html sanitizes.
-  const { markdown: renderable, embeds } = extractEmbeds(content);
+  const { markdown: withoutEmbeds, embeds } = extractEmbeds(content);
+  // $...$ and $...$ become KaTeX equations, added after sanitizing like the players.
+  const { markdown: renderable, math } = extractMath(withoutEmbeds);
   const processed = await remark().use(html).process(renderable);
 
   return {
@@ -162,6 +165,6 @@ export async function getPortalPost(slug: string): Promise<PortalPostDetail | nu
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     readMinutes: estimateReadMinutes(content),
     placement: parsePlacement(data.placement),
-    contentHtml: injectEmbeds(processed.toString(), embeds),
+    contentHtml: injectMath(injectEmbeds(processed.toString(), embeds), math),
   };
 }

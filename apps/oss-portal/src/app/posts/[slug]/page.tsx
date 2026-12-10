@@ -1,3 +1,4 @@
+import ArticleBackLink from "@coding-club/scrapbook-ui/ArticleBackLink";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Article from "@coding-club/scrapbook-ui/Article";
@@ -57,13 +58,12 @@ export default async function PostDetailPage({
       related={relatedPosts(posts, post).map(href)}
       before={
         <>
-          <Link
-            href="/"
+          <ArticleBackLink
             className="font-mono text-xs uppercase tracking-wider inline-flex items-center gap-1.5 text-neutral-600 hover:text-black hover:underline transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to {portalConfig.name}</span>
-          </Link>
+            <span>Back to blogs</span>
+          </ArticleBackLink>
           {crumb && (
             <p className="font-mono text-xs text-neutral-700 border border-black px-3 py-2 mt-4">
               Part of{" "}

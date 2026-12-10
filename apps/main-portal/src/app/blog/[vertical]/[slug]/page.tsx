@@ -1,3 +1,4 @@
+import ArticleBackLink from "@coding-club/scrapbook-ui/ArticleBackLink";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getAllPosts, getPost, resolveContentDir } from "@/lib/posts";
@@ -73,13 +74,14 @@ export default async function BlogPostPage({
       next={next && link(next)}
       related={relatedPosts(posts, post).map(link)}
       before={
+        <><ArticleBackLink/>
         <nav className="flex items-center gap-2 font-mono text-xs" aria-label="Breadcrumb">
           <Link href="/">home</Link>
           <span aria-hidden="true">/</span>
           <Link href="/blog">blog</Link>
           <span aria-hidden="true">/</span>
           <span>Club Announcements</span>
-        </nav>
+        </nav></>
       }
     >
       {(() => {

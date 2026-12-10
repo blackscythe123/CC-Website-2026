@@ -105,3 +105,14 @@ test("main_site_post_links_all_use_the_shared_helper", () => {
     assert.match(read(f), /postUrl\(/, f);
   }
 });
+
+test('About links resolve to the homepage letter and the sitemap never advertises a missing About page',()=>{
+ const redirect=buildRedirects().find(r=>r.source==='/about');
+ assert.deepEqual(redirect,{source:'/about',destination:'/#section-about',permanent:true});
+ const urls=sitemapEntries('https://main.example',[],['about','events','roadmap','people','resources']).map(e=>e.url);
+ assert.ok(urls.includes('https://main.example/'));
+ assert.ok(!urls.includes('https://main.example/about'));
+ assert.ok(!urls.includes('https://main.example/roadmap'));
+ assert.ok(urls.includes('https://main.example/events'));
+ assert.ok(urls.includes('https://main.example/resources'));
+});

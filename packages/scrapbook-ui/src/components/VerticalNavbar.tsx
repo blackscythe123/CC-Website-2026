@@ -1,4 +1,5 @@
 'use client';
+import ArticleBackLink from './ArticleBackLink';
 import {localSectionPlan} from '../local-section-plan';
 import {replaceNavigationUrl} from './navigation-lifecycle';
 import {useEffect,useRef,useState,useMemo} from 'react';
@@ -26,7 +27,7 @@ export default function VerticalNavbar({name,preview=false,slug,extraLinks=NO_LI
   setActive(id);window.dispatchEvent(new CustomEvent('ssn:section-change',{detail:{id}}));
  };
  return <header className="vertical-nav" ref={ref}>
-  <a className="vertical-brand" href={mainPortalVerticalsUrl} aria-label="Back to all verticals on the main Coding Club site"><span aria-hidden="true">←</span><div><small>SSN CODING CLUB</small><strong>{name}</strong></div></a>
+  {path.startsWith('/posts/')?<ArticleBackLink href="/#section-blogs" className="vertical-brand"><span aria-hidden="true">←</span><div><small>BACK TO BLOGS</small><strong>{name}</strong></div></ArticleBackLink>:<a className="vertical-brand" href={mainPortalVerticalsUrl} aria-label="Back to all verticals on the main Coding Club site"><span aria-hidden="true">←</span><div><small>SSN CODING CLUB</small><strong>{name}</strong></div></a>}
   <nav aria-label={`${name} navigation`}>{tabs.map((id,i)=><a key={id} href={`${path.startsWith('/verticals/')?'':'/'}#section-${id}`} onClick={e=>go(e,id)} className={active===id?'is-active':undefined} aria-current={isPortalHomeRoute(path)&&active===id?'location':undefined}><span>{String(i+1).padStart(2,'0')}.</span> {tabLabel(id,sections)}</a>)}{extraLinks.filter(l=>!(inlineTracks&&l.href==='/tracks')).map((l,j)=>{const here=path===l.href||path.startsWith(l.href+'/');return <a key={l.href} href={l.href} aria-current={here?'page':undefined}><span>{String(tabs.length+j+1).padStart(2,'0')}.</span> {l.label}</a>})}</nav>
  </header>;
 }

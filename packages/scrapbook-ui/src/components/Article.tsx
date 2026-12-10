@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import {ArticleReadingLink as Link} from './ArticleBackLink';
 import type {ReactNode} from 'react';
 import {ArticleBody,CopyLinkButton} from './ArticleClient';
 import {tagHref as defaultTagHref,initialsOf} from '../article';

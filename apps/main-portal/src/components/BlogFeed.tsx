@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import {ArticleReadingLink} from "@coding-club/scrapbook-ui/ArticleBackLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { postUrl, portalUrl } from "@coding-club/scrapbook-ui/portals";
@@ -78,13 +78,13 @@ export function BlogFeedView({ posts, urlFilter }: { posts: FeedPost[]; urlFilte
                 <span className="text-stone-600">{post.date}</span>
               </div>
               <h2 className="mt-3.5 text-lg font-bold text-stone-900 leading-snug">
-                <Link href={postUrl(post.vertical, post.slug)}>{post.title}</Link>
+                <ArticleReadingLink href={postUrl(post.vertical, post.slug)}>{post.title}</ArticleReadingLink>
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-stone-700 line-clamp-3">{post.summary}</p>
             </div>
             <div className="mt-6 flex items-center justify-between border-t border-stone-100 pt-4 font-mono text-xs">
               <span className="text-stone-600">By {post.author}</span>
-              <Link href={postUrl(post.vertical, post.slug)} className="font-bold text-rose-800 hover:underline">Read &rarr;</Link>
+              <ArticleReadingLink href={postUrl(post.vertical, post.slug)} className="font-bold text-rose-800 hover:underline">Read &rarr;</ArticleReadingLink>
             </div>
           </article>
         ))}

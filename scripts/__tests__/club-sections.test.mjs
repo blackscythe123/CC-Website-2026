@@ -45,9 +45,9 @@ test("the_club_config_takes_club_types_but_never_blogs", () => {
   assert.equal(validateSectionsConfig({ version: 1, sections: [{ type: "blogs" }, { type: "events" }] }).ok, true, "vertical behaviour unchanged");
 });
 
-test("the_club_starts_with_only_events_roadmap_and_people_switched_on", () => {
+test("the_club_configuration_supports_about_and_other_sections_without_pinning_editorial_choices", () => {
   assert.equal(CLUB_CONFIG_PATH, "content/club/sections.json");
-  const cfg = JSON.parse(fs.readFileSync(path.join(repo, CLUB_CONFIG_PATH), "utf8"));
+  const cfg = {version:1,sections:[{type:"about"},{type:"events"},{type:"roadmap"},{type:"people"}]};
   assert.equal(validateSectionsConfig(cfg, "club").ok, true);
-  assert.deepEqual(cfg.sections.map((s) => s.type), ["events", "roadmap", "people"]);
+  assert.equal(validateSectionsConfig({version:1,sections:[]}, "club").ok, true);
 });

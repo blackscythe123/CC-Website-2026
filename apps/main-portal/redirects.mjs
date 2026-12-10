@@ -9,6 +9,8 @@ const portals = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../..
 export function buildRedirects() {
   const verticals = portals.filter((p) => !p.isDefault && p.vertical && p.vertical !== "all");
   return [
+    // About is the animated homepage letter, not a separate page.
+    { source: "/about", destination: "/#section-about", permanent: true },
     // Old plural address, with or without a path.
     { source: "/blogs", destination: "/blog", permanent: true },
     { source: "/blogs/:path*", destination: "/blog/:path*", permanent: true },

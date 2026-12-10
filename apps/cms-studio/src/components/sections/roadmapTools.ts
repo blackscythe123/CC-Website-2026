@@ -15,7 +15,7 @@ export interface StopLinesResult {
   problems: { line: number; reason: string }[];
 }
 
-const FIELD_NAMES: { key: keyof RoadmapStop; label: string }[] = [
+const FIELD_NAMES: { key: keyof typeof STOP_LIMITS; label: string }[] = [
   { key: "title", label: "title" },
   { key: "summary", label: "what you learn" },
   { key: "practice", label: "what to practise" },

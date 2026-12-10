@@ -11,6 +11,8 @@ import '@coding-club/scrapbook-ui/responsive.css';
 import '@coding-club/scrapbook-ui/vertical-portal.css';
 import './verticals-interaction.css';
 import '@coding-club/scrapbook-ui/article.css';
+import 'katex/dist/katex.min.css';
+import '@coding-club/content-render/styles/math.css';
 
 import {siteUrl} from '../lib/site';
 

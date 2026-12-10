@@ -5,6 +5,7 @@ import { remark } from "remark";
 import html from "remark-html";
 import sanitizeHtml from "sanitize-html";
 import { extractEmbeds, injectEmbeds } from "@coding-club/content-render";
+import { extractMath, injectMath } from "@coding-club/content-render/math";
 
 export interface PostSummary {
   slug: string;
@@ -258,11 +259,13 @@ export async function getPost(
   const authorUsername = data.authorUsername || "";
   const authorAvatar = data.authorAvatar || (authorUsername ? `https://github.com/${authorUsername}.png` : "");
   // YouTube links alone on a line become players; the iframe is added only after sanitizing.
-  const { markdown: renderable, embeds } = extractEmbeds(content);
+  const { markdown: withoutEmbeds, embeds } = extractEmbeds(content);
+  // $...$ and $...$ become KaTeX equations, added after sanitizing like the players.
+  const { markdown: renderable, math } = extractMath(withoutEmbeds);
   const processed = await remark().use(html).process(renderable);
   const rawHtml = processed.toString();
   const sanitizedHtml = sanitizePostHtml(rawHtml);
-  const contentHtml = injectEmbeds(sanitizedHtml, embeds);
+  const contentHtml = injectMath(injectEmbeds(sanitizedHtml, embeds), math);
 
   return {
     slug: postSlug,

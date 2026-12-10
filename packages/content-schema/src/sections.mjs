@@ -179,6 +179,7 @@ const RoadmapSchema = z
     version: z.literal(1),
     mode: z.enum(["road", "sea", "rail"]),
     name: text(60),
+    guideResource: z.string().max(60).regex(ITEM_SLUG_RE).optional(),
     stops: z
       .array(
         z
@@ -187,6 +188,8 @@ const RoadmapSchema = z
             summary: text(300),
             practice: text(300),
             prerequisites: text(160),
+            trackSlug: z.string().max(60).regex(ITEM_SLUG_RE).optional(),
+            resourceSlugs: z.array(z.string().max(60).regex(ITEM_SLUG_RE)).max(12).optional(),
           })
           .strict()
       )

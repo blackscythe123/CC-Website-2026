@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyCode, applyInline, applyLinePrefix, insertBlock } from "@/lib/markdownEditing";
+import { applyCode, applyInline, applyLinePrefix, applyMath, insertBlock } from "@/lib/markdownEditing";
 
 describe("applyInline", () => {
   it("wraps a selection in bold and keeps it selected", () => {
@@ -65,5 +65,15 @@ describe("insertBlock", () => {
   });
   it("replaces the selection", () => {
     expect(insertBlock("abc", 0, 3, "X").text).toBe("X");
+  });
+});
+
+describe("applyMath", () => {
+  it("the_equation_button_wraps_a_selection_in_dollars_or_opens_a_block", () => {
+    expect(applyMath("so x^2 grows", 3, 6).text).toBe("so $x^2$ grows");
+    expect(applyMath("a\nb", 0, 3).text).toBe("$$\na\nb\n$$");
+    const empty = applyMath("Text", 4, 4);
+    expect(empty.text).toBe("Text\n\n$$\n\n$$\n");
+    expect(empty.selectionStart).toBe(9);
   });
 });

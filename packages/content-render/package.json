@@ -15,14 +15,17 @@
     "./sections-data": "./src/sections-data.ts",
     "./repo": "./src/repo.ts",
     "./comments-theme": "./src/comments-theme.ts",
-    "./comments-config": "./src/comments-config.ts"
+    "./comments-config": "./src/comments-config.ts",
+    "./math": "./src/math.ts",
+    "./styles/math.css": "./styles/math.css"
   },
   "peerDependencies": {
     "react": "^19.0.0"
   },
   "dependencies": {
     "@coding-club/content-schema": "workspace:*",
-    "gray-matter": "^4.0.3"
+    "gray-matter": "^4.0.3",
+    "katex": "^0.16.47"
   },
   "devDependencies": {
     "@types/react": "^19"

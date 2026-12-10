@@ -5,7 +5,7 @@ export type SitemapPost = { vertical: string; slug: string; date?: string };
 /** Pages that always exist on the main site. */
 const FIXED_PAGES = ["blog", "projects", "join"];
 /** Club sections that are a page of their own (the roadmap only lives on the home page). */
-const SECTION_PAGE: Record<string, string | null> = { roadmap: null };
+const SECTION_PAGE: Record<string, string | null> = { about: null, roadmap: null };
 
 export function sitemapEntries(base: string, posts: SitemapPost[], clubSections: string[]): { url: string; lastModified?: string }[] {
   const sectionPages = clubSections.map((t) => (t in SECTION_PAGE ? SECTION_PAGE[t] : t)).filter((p): p is string => !!p);

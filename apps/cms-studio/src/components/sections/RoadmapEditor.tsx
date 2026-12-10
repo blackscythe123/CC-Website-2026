@@ -40,6 +40,7 @@ export default function RoadmapEditor({
   preview?: (json: unknown) => PreviewModel;
 }) {
   const [mode, setMode] = useState<Roadmap["mode"]>(initial?.mode ?? "road");
+  const [guideResource, setGuideResource] = useState(initial?.guideResource ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [stops, setStops] = useState<RoadmapStop[]>(() =>
     Array.from({ length: ROADMAP_STOPS }, (_, i) => ({ ...blankStop(), ...(initial?.stops?.[i] ?? {}) }))
@@ -82,10 +83,11 @@ export default function RoadmapEditor({
       version: 1,
       mode,
       name: name.trim(),
-      stops: stops.map((s) => ({ title: s.title.trim(), summary: s.summary.trim(), practice: s.practice.trim(), prerequisites: s.prerequisites.trim() })),
+      ...(guideResource.trim() ? {guideResource:guideResource.trim()} : {}),
+      stops: stops.map((s) => ({ title: s.title.trim(), summary: s.summary.trim(), practice: s.practice.trim(), prerequisites: s.prerequisites.trim(), ...(s.trackSlug?.trim()?{trackSlug:s.trackSlug.trim()}:{}), ...(s.resourceSlugs?.length?{resourceSlugs:s.resourceSlugs.map(x=>x.trim()).filter(Boolean)}:{}) })),
     };
     return { data: d, errors: validateJsonSection("roadmap", d).errors };
-  }, [mode, name, stops]);
+  }, [mode, name, stops, guideResource]);
 
   const baseline = useRef<string | null>(null);
   if (baseline.current === null) baseline.current = fingerprint(data);
@@ -191,6 +193,7 @@ export default function RoadmapEditor({
         {note ? <p className="text-[13px] text-muted" role="status">{note}</p> : null}
       </div>
 
+      <Field label="Detailed guide resource (optional)" htmlFor="rm-guide" hint="The file name of a published resource, without .md. Its title and link are used on the roadmap." error={errFor("guideResource")}><Input id="rm-guide" value={guideResource} onChange={e=>setGuideResource(e.target.value)}/></Field>
       {stops.map((s, i) => (
         <Card key={i} className="space-y-3">
           <h4 className="text-[13px] font-bold uppercase tracking-wide text-muted">
@@ -206,6 +209,8 @@ export default function RoadmapEditor({
             <Field label="What you learn here" htmlFor={`rm-${i}-sum`} error={errFor(`stops.${i}.summary`)} counter={{ value: s.summary.length, max: 300 }} className="sm:col-span-2">
               <Textarea id={`rm-${i}-sum`} rows={2} value={s.summary} invalid={!!errFor(`stops.${i}.summary`)} onChange={(e) => setStop(i, { summary: e.target.value })} />
             </Field>
+            <Field label="Learning track (optional)" htmlFor={`rm-${i}-track`} hint="Published track file name, without .json. Links appear once the track exists." error={errFor(`stops.${i}.trackSlug`)}><Input id={`rm-${i}-track`} value={s.trackSlug||""} onChange={e=>setStop(i,{trackSlug:e.target.value})}/></Field>
+            <Field label="Resource Room cards (optional)" htmlFor={`rm-${i}-resources`} hint="Comma-separated resource file names, without .md." error={errFor(`stops.${i}.resourceSlugs`)}><Input id={`rm-${i}-resources`} value={(s.resourceSlugs||[]).join(", ")} onChange={e=>setStop(i,{resourceSlugs:e.target.value.split(",").map(x=>x.trim())})}/></Field>
             <Field label="What to practise" htmlFor={`rm-${i}-prac`} error={errFor(`stops.${i}.practice`)} counter={{ value: s.practice.length, max: 300 }} className="sm:col-span-2">
               <Textarea id={`rm-${i}-prac`} rows={2} value={s.practice} invalid={!!errFor(`stops.${i}.practice`)} onChange={(e) => setStop(i, { practice: e.target.value })} />
             </Field>

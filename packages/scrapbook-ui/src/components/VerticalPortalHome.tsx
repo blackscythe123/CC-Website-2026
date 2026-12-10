@@ -24,6 +24,7 @@ import BlogsIsolated from './BlogsIsolated';
 const LiveLeaderboard=dynamic(()=>import('./LiveLeaderboard'));
 import {verticalCategories,type VerticalSlug} from '../vertical-content';
 import {portalTabs,tabLabel,toEvents,toProjects,toAchievements,EMPTY_SECTIONS,type PortalSectionsData} from '../sections-view';
+import {roadmapConnections} from '../roadmap-links';
 import type {Blog} from '../blog';
 /**
  * A vertical portal home. Blogs are always shown; every other section appears only when the vertical switched it
@@ -73,7 +74,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   leaderboard:()=>liveLeaderboardUrl?<LiveLeaderboard key="leaderboard" url={liveLeaderboardUrl} initial={data.leaderboard} title={title('leaderboard')} label={category}/>:!(data.leaderboard?.boards||[]).some(b=>b.entries.length)?<PlannedSectionPreview key="leaderboard" type="leaderboard" title={title('leaderboard')} label={category}/>:<CodingLeaderboard key="leaderboard" title={title('leaderboard')} label={category} boards={data.leaderboard?.boards||[]}/>,
   'hall-of-fame':()=>!data.hallOfFame.length?<PlannedSectionPreview key="hall-of-fame" type="hall-of-fame" portraitLimit={slug==='open-source'?1:3} showSubmission={slug!=='open-source'} title={title('hall-of-fame')} label={category}/>:<HallOfFame portraitLimit={slug==='open-source'?1:3} showSubmission={slug!=='open-source'} key="hall-of-fame" title={title('hall-of-fame')} label={category} entries={toAchievements(data.hallOfFame)}/>,
   resources:()=><ResourceRoom key="resources" title={title('resources')} vertical={category} blogs={blogs} links={data.resources}/>,
-  roadmap:()=>data.roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label={`${category} learning roadmap`}><RoadmapJourney vertical={category} roadmap={data.roadmap} command={slug+'-roadmap_'}/></section>:<div key="roadmap">{empty('roadmap','roadmap','The learning roadmap is being written.')}</div>,
+  roadmap:()=>data.roadmap?<section key="roadmap" id="section-roadmap" className="vertical-roadmap-section" aria-label={`${category} learning roadmap`}><RoadmapJourney vertical={category} roadmap={data.roadmap} connections={roadmapConnections(data.roadmap,data.resources,tracks,displayedSections.some(s=>s.type==='resources'))} command={slug+'-roadmap_'}/></section>:<div key="roadmap">{empty('roadmap','roadmap','The learning roadmap is being written.')}</div>,
  };
  if(only)return <div className="ssn-scroll-site vertical-portal" data-vertical={slug}>{blocks[only]?.()}</div>;
  return <div className="ssn-scroll-site vertical-portal" data-vertical={slug}>

@@ -85,12 +85,15 @@ export interface Leaderboard {
   boards: LeaderboardBoard[];
 }
 export interface RoadmapStop {
+  trackSlug?: string;
+  resourceSlugs?: string[];
   title: string;
   summary: string;
   practice: string;
   prerequisites: string;
 }
 export interface Roadmap {
+  guideResource?: string;
   version: 1;
   mode: "road" | "sea" | "rail";
   name: string;

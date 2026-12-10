@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Bold, Code, Heading2, Heading3, Image as ImageIcon, ImagePlus, Italic, Link2, List, Minus, Quote, UploadCloud, SquarePlay, X } from "lucide-react";
+import { Bold, Code, Heading2, Heading3, Image as ImageIcon, ImagePlus, Italic, Link2, List, Minus, Quote, Sigma, UploadCloud, SquarePlay, X } from "lucide-react";
 import { parseYouTubeUrl } from "@coding-club/content-render";
 import type { UserRoleInfo } from "@/lib/roles";
 import type { UserProfile } from "@/lib/hooks/useStudioSession";
-import { applyCode, applyInline, applyLinePrefix, insertBlock, type EditResult } from "@/lib/markdownEditing";
+import { applyCode, applyInline, applyMath, applyLinePrefix, insertBlock, type EditResult } from "@/lib/markdownEditing";
 import { verticalLabel } from "@/lib/verticals";
 import { Avatar, Badge, Button, Dialog, IconButton, Input, Spinner } from "@/components/ui";
 import { roleLabel } from "@/components/shell/AccountMenu";
@@ -23,6 +23,7 @@ const FORMATS: { id: string; label: string; icon: typeof Bold; shortcut?: string
   { id: "h3", label: "Subheading", icon: Heading3, run: (t, s, e) => applyLinePrefix(t, s, e, "h3"), group: 2 },
   { id: "quote", label: "Quote", icon: Quote, run: (t, s, e) => applyLinePrefix(t, s, e, "quote"), group: 2 },
   { id: "code", label: "Code", icon: Code, run: applyCode, group: 2 },
+  { id: "math", label: "Equation (LaTeX: $x^2$ in a line, $$ on its own lines for a block)", icon: Sigma, run: applyMath, group: 2 },
   { id: "list", label: "Bulleted list", icon: List, run: (t, s, e) => applyLinePrefix(t, s, e, "list"), group: 2 },
   { id: "divider", label: "Divider", icon: Minus, run: (t, s, e) => insertBlock(t, s, e, "\n\n---\n\n"), group: 2 },
 ];

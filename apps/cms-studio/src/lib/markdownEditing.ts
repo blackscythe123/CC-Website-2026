@@ -103,6 +103,26 @@ export function applyCode(text: string, start: number, end: number): EditResult 
   return { text: splice(text, start, end, block), selectionStart: caret, selectionEnd: caret };
 }
 
+/**
+ * Equation button: a one-line selection becomes inline math (`$x$`), a multi-line one a display block,
+ * nothing selected inserts an empty display block with the caret inside. Rendered by content-render/math.
+ */
+export function applyMath(text: string, start: number, end: number): EditResult {
+  const selected = text.slice(start, end);
+  const nl = newlineOf(text);
+  if (selected && !selected.includes("\n")) {
+    return { text: splice(text, start, end, `$${selected}$`), selectionStart: start + 1, selectionEnd: end + 1 };
+  }
+  if (selected) {
+    const block = `$$${nl}${selected}${nl}$$`;
+    return { text: splice(text, start, end, block), selectionStart: start, selectionEnd: start + block.length };
+  }
+  const before = `${nl}${nl}$$${nl}`;
+  const block = `${before}${nl}$$${nl}`;
+  const caret = start + before.length;
+  return { text: splice(text, start, end, block), selectionStart: caret, selectionEnd: caret };
+}
+
 export function insertBlock(text: string, start: number, end: number, block: string): EditResult {
   const caret = start + block.length;
   return { text: splice(text, start, end, block), selectionStart: caret, selectionEnd: caret };

@@ -2,7 +2,9 @@
 import dynamic from 'next/dynamic';
 import ProjectsIsolated from './ProjectsIsolated';
 import EventsBooks from './EventsBooks';
-import {CodingLeaderboard,HallOfFame,ResourceRoom} from './CommunityExtras';
+const CodingLeaderboard=dynamic(()=>import('./CommunityExtras').then(m=>m.CodingLeaderboard));
+const HallOfFame=dynamic(()=>import('./CommunityExtras').then(m=>m.HallOfFame));
+const ResourceRoom=dynamic(()=>import('./CommunityExtras').then(m=>m.ResourceRoom));
 import type {ClubEvent,Project} from '../types';
 import '../../styles/section-preview.css';
 const RoadmapJourney=dynamic(()=>import('./RoadmapLab'),{ssr:false});

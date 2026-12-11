@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: 'SSN Coding Club', template: '%s | SSN Coding Club' },
   description,
-  openGraph: { siteName: 'SSN Coding Club', type: 'website', title: 'SSN Coding Club', description, images: [{ url: '/branding/ssn-coding-club.png', width: 280, height: 280, alt: 'SSN Coding Club logo' }] },
+  openGraph: { url: siteUrl(), siteName: 'SSN Coding Club', type: 'website', title: 'SSN Coding Club', description, images: [{ url: '/branding/ssn-coding-club.png', width: 280, height: 280, alt: 'SSN Coding Club logo' }] },
   twitter: { card: 'summary', title: 'SSN Coding Club', description, images: ['/branding/ssn-coding-club.png'] },
 };
 

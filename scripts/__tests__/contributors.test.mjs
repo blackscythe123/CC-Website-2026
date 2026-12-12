@@ -47,11 +47,12 @@ test("each_changed_file_counts_as_the_right_kind_of_work", () => {
 });
 
 test("the_repository_has_the_community_files_and_the_readme_links_them", () => {
-  for (const f of ["CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml", ".github/ISSUE_TEMPLATE/config.yml"]) {
+  for (const f of ["LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml", ".github/ISSUE_TEMPLATE/config.yml"]) {
     assert.ok(fs.existsSync(path.join(root, f)), `${f} exists`);
   }
   const readme = read("README.md");
-  for (const f of ["CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md"]) assert.match(readme, new RegExp(`\\]\\(${f}\\)`), `README links ${f}`);
+  assert.match(read("LICENSE"), /^MIT License\r?\n\r?\nCopyright \(c\) \d{4} SSN Coding Club and contributors/, "MIT, held by the club and its contributors (owner decision 2026-12-12)");
+  for (const f of ["LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md"]) assert.match(readme, new RegExp(`\\]\\(${f}\\)`), `README links ${f}`);
 });
 
 test("contributing_states_the_same_rules_ci_enforces", () => {

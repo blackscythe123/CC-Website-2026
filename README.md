@@ -160,3 +160,7 @@ Everyone who has shaped this site: code, writing, reviews, tests and the infrast
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
 Missing someone, or a kind of work (design, ideas, mentoring)? Add it to [`.all-contributorsrc`](.all-contributorsrc) and run `node scripts/contributors.mjs`.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright 2026 SSN Coding Club and contributors.

@@ -22,7 +22,7 @@ Please don't edit files under `content/` by hand for posts or sections. The Stud
 
 **Writing tips**
 - A YouTube link alone on its own line becomes a video player.
-- Equations: `$x^2$` inside a sentence, or `$$` on its own line, the formula, then `$$` for a centred block. The Σ button does this for you.
+- Equations: `$x^2$` inside a sentence, or `$$` on its own line, the formula, then `$$` for a centred block. The Equation button in the editor does this for you.
 - Images are uploaded with the post, up to 3 MB each.
 
 ---

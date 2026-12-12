@@ -1,0 +1,54 @@
+name: Update contributors
+
+# Every day, add new GitHub contributors (and new kinds of work) to .all-contributorsrc and the README,
+# and open one pull request if anything changed. It only touches those two files, so merging it deploys nothing.
+on:
+  schedule:
+    - cron: "30 3 * * *" # every day at 09:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: contributors
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the kinds of work come from the files in each person's commits
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Refresh the contributors list
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/contributors.mjs --refresh
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- .all-contributorsrc README.md; then
+            echo "Contributors are up to date."
+            exit 0
+          fi
+          branch=chore/contributors-update
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add .all-contributorsrc README.md
+          git commit -m "docs: update the contributors list"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base main --head "$branch" \
+              --title "docs: update the contributors list" \
+              --body "New contributors or new kinds of work since the last update, from \`node scripts/contributors.mjs --refresh\`. Only \`.all-contributorsrc\` and the README change, so nothing redeploys."
+          fi

@@ -1,0 +1,35 @@
+name: Feature or section idea
+description: A new feature for the sites or CMS Studio, or a new kind of portal section.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: Who needs it, and what they do today without it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Who is it for
+      options:
+        - Every portal (a new CMS section or shared feature)
+        - One vertical only (built inside that portal's app)
+        - The main site
+        - CMS Studio
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you send it
+      options:
+        - label: Its content would be edited in CMS Studio, not hardcoded (see CLAUDE.md, section 4)

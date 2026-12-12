@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Write or edit a post, track or section
+    url: https://cms.ssncc.in
+    about: Content is published from CMS Studio. Ask your vertical's Head if you can't sign in.
+  - name: Report a security problem
+    url: https://github.com/blackscythe123/CC-Website-2026/security/advisories/new
+    about: Please report security problems privately, never in a public issue.
+  - name: Ask a question
+    url: https://github.com/blackscythe123/CC-Website-2026/discussions
+    about: Questions about the code or how something works.

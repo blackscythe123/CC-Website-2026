@@ -70,3 +70,13 @@ test("community_files_and_the_contributors_list_never_redeploy_a_site", () => {
   const files = [".all-contributorsrc", "README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", ".github/workflows/contributors.yml", "scripts/contributors.mjs"];
   for (const app of ["main-portal", "cms-studio", "ai-ml-portal"]) assert.equal(shouldDeployApp(app, files).build, false, app);
 });
+
+// Owner decision 2026-12-12: "dont use emoji be professional". Plain text labels only.
+test("the_readme_and_community_files_never_use_emoji", () => {
+  const files = ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", ".all-contributorsrc", "scripts/contributors.mjs", ".github/PULL_REQUEST_TEMPLATE.md", ...fs.readdirSync(path.join(root, ".github/ISSUE_TEMPLATE")).map((f) => `.github/ISSUE_TEMPLATE/${f}`)];
+  for (const f of files) {
+    const found = read(f).match(/\p{Extended_Pictographic}/gu);
+    assert.equal(found, null, `${f} has emoji: ${found?.join(" ")}`);
+  }
+  assert.match(read("README.md"), /<sub>Code · Writing · Docs · Tests/, "kinds of work are written out in words");
+});

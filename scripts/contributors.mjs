@@ -17,19 +17,20 @@ const root = path.resolve(import.meta.dirname, "..");
 const RC = path.join(root, ".all-contributorsrc");
 const README = path.join(root, "README.md");
 
+// Plain text labels, never emoji (owner decision 2026-12-12: "be professional"). Keys follow all-contributors.
 export const TYPES = {
-  code: { emoji: "💻", title: "Code", link: "commits" },
-  content: { emoji: "🖋", title: "Content", link: "anchor" },
-  doc: { emoji: "📖", title: "Documentation", link: "commits" },
-  test: { emoji: "⚠️", title: "Tests", link: "commits" },
-  infra: { emoji: "🚇", title: "Infrastructure", link: "anchor" },
-  design: { emoji: "🎨", title: "Design", link: "anchor" },
-  review: { emoji: "👀", title: "Reviewed Pull Requests", link: "reviews" },
-  maintenance: { emoji: "🚧", title: "Maintenance", link: "anchor" },
-  projectManagement: { emoji: "📆", title: "Project Management", link: "anchor" },
-  ideas: { emoji: "🤔", title: "Ideas, Planning, & Feedback", link: "anchor" },
-  mentoring: { emoji: "🧑‍🏫", title: "Mentoring", link: "anchor" },
-  bug: { emoji: "🐛", title: "Bug reports", link: "issues" },
+  code: "Code",
+  content: "Writing",
+  doc: "Docs",
+  test: "Tests",
+  infra: "Infrastructure",
+  design: "Design",
+  review: "Reviews",
+  maintenance: "Maintenance",
+  projectManagement: "Project management",
+  ideas: "Ideas",
+  mentoring: "Mentoring",
+  bug: "Bug reports",
 };
 const ORDER = Object.keys(TYPES);
 
@@ -49,32 +50,20 @@ export function sortKinds(kinds) {
   return [...new Set(kinds)].filter((k) => TYPES[k]).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
 }
 
-function badgeLink(c, kind, repo) {
-  const t = TYPES[kind];
-  const base = `https://github.com/${repo}`;
-  if (t.link === "commits") return `${base}/commits?author=${c.login}`;
-  if (t.link === "reviews") return `${base}/pulls?q=is%3Apr+reviewed-by%3A${c.login}`;
-  if (t.link === "issues") return `${base}/issues?q=author%3A${c.login}`;
-  return `#${kind}-${c.login}`;
-}
-
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The table between the ALL-CONTRIBUTORS-LIST markers, laid out like the all-contributors tool. */
 export function renderTable(rc) {
-  const repo = `${rc.projectOwner}/${rc.projectName}`;
   const per = rc.contributorsPerLine || 7;
   const width = `${(100 / per).toFixed(2)}%`;
   const rows = [];
   for (let i = 0; i < rc.contributors.length; i += per) {
     const cells = rc.contributors.slice(i, i + per).map((c) => {
-      const badges = sortKinds(c.contributions)
-        .map((k) => `<a href="${badgeLink(c, k, repo)}" title="${TYPES[k].title}">${TYPES[k].emoji}</a>`)
-        .join(" ");
+      const kinds = sortKinds(c.contributions).map((k) => TYPES[k]).join(" · ");
       return (
         `      <td align="center" valign="top" width="${width}"><a href="${esc(c.profile)}">` +
         `<img src="${esc(c.avatar_url)}?s=${rc.imageSize}" width="${rc.imageSize}px;" alt="${esc(c.name)}"/>` +
-        `<br /><sub><b>${esc(c.name)}</b></sub></a><br />${badges}</td>`
+        `<br /><sub><b>${esc(c.name)}</b></sub></a><br /><sub>${kinds}</sub></td>`
       );
     });
     rows.push(`    <tr>\n${cells.join("\n")}\n    </tr>`);

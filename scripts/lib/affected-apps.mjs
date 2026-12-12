@@ -44,7 +44,8 @@ const GLOBAL_IGNORE_PATTERNS = [
   ...CI_ONLY_PACKAGE_FILES.map((f) => new RegExp(`^${f.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`)),
   // A shared package's own tests folder is never shipped (guarded in affected-apps-ci-only.test.mjs).
   /^packages\/[^/]+\/tests\//,
-  /^(README|CLAUDE|AGENTS)\.md$/i,
+  /^(README|CLAUDE|AGENTS|CONTRIBUTING|CODE_OF_CONDUCT|SECURITY)\.md$/i,
+  /^\.all-contributorsrc$/,
   /^apps\/[^/]+\/(README|AGENTS|CLAUDE)\.md$/i,
   /^docs\//,
   /^\.githooks\//,

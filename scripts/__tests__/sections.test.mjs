@@ -74,9 +74,17 @@ test("a leaderboard-only change redeploys nothing; other section content redeplo
   assert.equal(shouldDeployApp("cp-portal", [...lb, ...ev]).build, true);
 });
 
-test("ranking is competition style (1, 2, 2, 4)", () => {
+// Bug 2026-12-13 (CP leaderboard): Rasika and Tarun S both had 4 solves and both showed "1", one on the second
+// step in silver. Every person now has one place; equal scores follow the order the Head listed the rows in.
+test("a_leaderboard_never_shows_two_first_places_and_the_head_decides_ties", () => {
+  const cp = [{ name: "Tarun S", score: 4 }, { name: "Rasika", score: 4 }, { name: "Sanjay N", score: 3 }];
+  assert.deepEqual(rankEntries(cp).map((e) => `${e.rank} ${e.name}`), ["1 Tarun S", "2 Rasika", "3 Sanjay N"]);
+  const swapped = [cp[1], cp[0], cp[2]];
+  assert.deepEqual(rankEntries(swapped).map((e) => `${e.rank} ${e.name}`), ["1 Rasika", "2 Tarun S", "3 Sanjay N"], "moving a row changes who is ahead");
   const r = rankEntries([{ name: "b", score: 5 }, { name: "a", score: 9 }, { name: "c", score: 5 }, { name: "d", score: 1 }]);
-  assert.deepEqual(r.map((e) => `${e.name}${e.rank}`), ["a1", "b2", "c2", "d4"]);
+  assert.deepEqual(r.map((e) => `${e.name}${e.rank}`), ["a1", "b2", "c3", "d4"], "places are 1, 2, 3... with no repeats");
+  const home = fs.readFileSync(path.join(repoRoot, "packages/scrapbook-ui/src/components/CommunityExtras.tsx"), "utf8");
+  assert.match(home, /rank-dot rank-\x27\+Math\.min\(designPreview\?i:row\.rank-1,4\)/, "the medal colour follows the place");
 });
 
 test("extension rule: every section type is registered in the schema, the portal renderer and the CMS", () => {

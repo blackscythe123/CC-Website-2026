@@ -33,6 +33,22 @@ test("the_contributors_list_refreshes_every_day", () => {
   assert.doesNotMatch(wf, /git push[^\n]*\bmain\b/, "never pushes to main; it opens a pull request");
 });
 
+// Owner decision 2026-12-14: no daily approval for the bot. It merges its own pull request only when the
+// change is exactly .all-contributorsrc and README.md and the contributors checks pass; anything else waits.
+test("the_contributors_update_merges_itself_only_when_it_touches_just_the_list", () => {
+  const wf = read(".github/workflows/contributors.yml");
+  const step = wf.slice(wf.indexOf("Merge the update when it is only the contributors list"));
+  assert.ok(step.length > 100, "the auto-merge step exists");
+  assert.match(step, /GH_TOKEN: \$\{\{ secrets\.CONTRIBUTORS_TOKEN \}\}/, "merges with the admin token, never GITHUB_TOKEN");
+  assert.match(step, /\[ "\$changed" != "\.all-contributorsrc README\.md " \]/, "merges only when exactly those two files change");
+  assert.match(step, /node scripts\/contributors\.mjs --check/);
+  assert.match(step, /node --test scripts\/__tests__\/contributors\.test\.mjs/);
+  const checks = step.indexOf("--check"), merge = step.indexOf("gh pr merge");
+  assert.ok(checks > 0 && merge > checks, "checks run before the merge");
+  assert.match(step, /gh pr merge "\$branch" --rebase --admin --delete-branch/, "rebase merge only");
+  assert.equal((wf.match(/gh pr merge/g) || []).length, 1, "no other step merges");
+});
+
 test("each_changed_file_counts_as_the_right_kind_of_work", () => {
   assert.equal(kindOfPath("content/verticals/ai-ml/posts/x.md"), "content");
   assert.equal(kindOfPath("apps/main-portal/public/uploads/a.png"), "content");

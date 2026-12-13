@@ -2,6 +2,8 @@ name: Update contributors
 
 # Every day, add new GitHub contributors (and new kinds of work) to .all-contributorsrc and the README,
 # and open one pull request if anything changed. It only touches those two files, so merging it deploys nothing.
+# Owner decision 2026-12-14: the job merges its own pull request when it changes exactly those two files and
+# the contributors checks pass, using the CONTRIBUTORS_TOKEN secret (an admin token). Anything else waits for review.
 on:
   schedule:
     - cron: "30 3 * * *" # every day at 09:00 IST
@@ -52,3 +54,22 @@ jobs:
               --title "docs: update the contributors list" \
               --body "New contributors or new kinds of work since the last update, from \`node scripts/contributors.mjs --refresh\`. Only \`.all-contributorsrc\` and the README change, so nothing redeploys."
           fi
+
+      - name: Merge the update when it is only the contributors list
+        env:
+          GH_TOKEN: ${{ secrets.CONTRIBUTORS_TOKEN }}
+        run: |
+          branch=chore/contributors-update
+          if ! git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null; then exit 0; fi
+          if [ -z "$GH_TOKEN" ]; then
+            echo "No CONTRIBUTORS_TOKEN secret, so the pull request waits for a review."
+            exit 0
+          fi
+          changed=$(git diff --name-only origin/main...HEAD | sort | tr "\n" " ")
+          if [ "$changed" != ".all-contributorsrc README.md " ]; then
+            echo "The update changes more than the contributors list ($changed), so it waits for a review."
+            exit 0
+          fi
+          node scripts/contributors.mjs --check
+          node --test scripts/__tests__/contributors.test.mjs
+          gh pr merge "$branch" --rebase --admin --delete-branch

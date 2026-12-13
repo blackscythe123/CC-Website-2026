@@ -81,3 +81,23 @@
  .vertical-portal #section-events .events-page[data-upcoming-limit] .calendar-book-slot{display:flex;align-items:flex-end;height:clamp(190px,35svh,280px)}
  .vertical-portal #section-events .events-page[data-upcoming-limit] .calendar-spine{height:clamp(180px,33svh,260px)!important}
 }
+
+/* The repeating prompt occupies its own row above the shelf. */
+.vertical-portal .events-page[data-upcoming-limit] .upcoming-book-hint{position:relative;inset:auto;transform:none;flex:none;align-self:center;width:100%;min-height:64px;box-sizing:border-box;padding:12px 40px 25px;margin:8px 0 0}
+.vertical-portal .events-page[data-upcoming-limit] .upcoming-book-hint .calendar-book-hint-arrow{top:22px;right:-30px;width:48px;height:40px}
+.vertical-portal[data-vertical="ssnhacks"] .senior-tapes{display:grid;grid-template-rows:auto auto minmax(260px,1fr) auto auto;height:auto;min-height:calc(100svh - var(--site-nav-height,64px));row-gap:12px}
+.vertical-portal[data-vertical="ssnhacks"] .st-player{height:100%;min-height:260px;width:100%;margin:0 auto;align-self:stretch}
+.vertical-portal[data-vertical="ssnhacks"] .st-canvas{height:100%;width:calc(100% - 100px)}
+.vertical-portal[data-vertical="ssnhacks"] .st-arrow{top:50%;transform:translateY(-50%)}
+.vertical-portal[data-vertical="ssnhacks"] .st-prev{left:4px}
+.vertical-portal[data-vertical="ssnhacks"] .st-next{right:4px}
+.vertical-portal[data-vertical="ssnhacks"] .st-details{min-height:0;margin:0 auto}
+.vertical-portal[data-vertical="ssnhacks"] .st-controls{margin:0 auto}
+@media(max-width:760px){
+ .vertical-portal[data-vertical="ssnhacks"] .senior-tapes{height:auto;min-height:calc(100svh - var(--site-nav-height,100px));grid-template-rows:auto auto minmax(280px,1fr) auto auto;padding-bottom:24px}
+ .vertical-portal[data-vertical="ssnhacks"] .st-player{min-height:280px;height:clamp(280px,48svh,480px)}
+ .vertical-portal[data-vertical="ssnhacks"] .st-canvas{width:calc(100% - 64px);height:100%}
+ .vertical-portal .events-page[data-upcoming-limit] .upcoming-book-hint{min-height:74px;padding-inline:25px}
+ .vertical-portal .events-page[data-upcoming-limit] .upcoming-book-hint .calendar-book-hint-label{font-size:9px}
+}
+@media(min-width:761px){.vertical-portal[data-vertical="ssnhacks"] .senior-tapes{height:calc(100svh - var(--site-nav-height,64px));grid-template-rows:auto auto minmax(0,1fr) auto auto}.vertical-portal[data-vertical="ssnhacks"] .st-player{min-height:0}}

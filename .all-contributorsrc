@@ -76,16 +76,6 @@
       ]
     },
     {
-      "login": "Ramcharan-Swaminathan",
-      "name": "Ramcharan S",
-      "avatar_url": "https://avatars.githubusercontent.com/u/139494941?v=4",
-      "profile": "https://github.com/Ramcharan-Swaminathan",
-      "contributions": [
-        "content",
-        "review"
-      ]
-    },
-    {
       "login": "sandhyadayanithi",
       "name": "Sandhya",
       "avatar_url": "https://avatars.githubusercontent.com/u/214626982?v=4",
@@ -96,10 +86,29 @@
       ]
     },
     {
+      "login": "Ramcharan-Swaminathan",
+      "name": "Ramcharan S",
+      "avatar_url": "https://avatars.githubusercontent.com/u/139494941?v=4",
+      "profile": "https://github.com/Ramcharan-Swaminathan",
+      "contributions": [
+        "content",
+        "review"
+      ]
+    },
+    {
       "login": "AvGeeky",
       "name": "Saipranav",
       "avatar_url": "https://avatars.githubusercontent.com/u/112182195?v=4",
       "profile": "https://github.com/AvGeeky",
+      "contributions": [
+        "content"
+      ]
+    },
+    {
+      "login": "Pranvesh-Kun",
+      "name": "Pranvesh B",
+      "avatar_url": "https://avatars.githubusercontent.com/u/172109293?v=4",
+      "profile": "https://github.com/Pranvesh-Kun",
       "contributions": [
         "content"
       ]
@@ -123,55 +132,10 @@
       ]
     },
     {
-      "login": "Shivaprakash-NP",
-      "name": "shiva___np",
-      "avatar_url": "https://avatars.githubusercontent.com/u/177909871?v=4",
-      "profile": "https://github.com/Shivaprakash-NP",
-      "contributions": [
-        "content"
-      ]
-    },
-    {
-      "login": "root-sarvesh",
-      "name": "Sarvesh K P",
-      "avatar_url": "https://avatars.githubusercontent.com/u/62554695?v=4",
-      "profile": "https://github.com/root-sarvesh",
-      "contributions": [
-        "content"
-      ]
-    },
-    {
-      "login": "slimycashcodes",
-      "name": "Rahul Suresh",
-      "avatar_url": "https://avatars.githubusercontent.com/u/130126170?v=4",
-      "profile": "https://github.com/slimycashcodes",
-      "contributions": [
-        "content"
-      ]
-    },
-    {
-      "login": "R-Sundararajan",
-      "name": "R-Sundararajan",
-      "avatar_url": "https://avatars.githubusercontent.com/u/189998518?v=4",
-      "profile": "https://github.com/R-Sundararajan",
-      "contributions": [
-        "content"
-      ]
-    },
-    {
-      "login": "Pranvesh-Kun",
-      "name": "Pranvesh B",
-      "avatar_url": "https://avatars.githubusercontent.com/u/172109293?v=4",
-      "profile": "https://github.com/Pranvesh-Kun",
-      "contributions": [
-        "content"
-      ]
-    },
-    {
-      "login": "shalonjovan",
-      "name": "CacCat",
-      "avatar_url": "https://avatars.githubusercontent.com/u/190952582?v=4",
-      "profile": "https://github.com/shalonjovan",
+      "login": "Amudhan-A",
+      "name": "Amudhan-A",
+      "avatar_url": "https://avatars.githubusercontent.com/u/191139368?v=4",
+      "profile": "https://github.com/Amudhan-A",
       "contributions": [
         "content"
       ]
@@ -186,10 +150,46 @@
       ]
     },
     {
-      "login": "Amudhan-A",
-      "name": "Amudhan-A",
-      "avatar_url": "https://avatars.githubusercontent.com/u/191139368?v=4",
-      "profile": "https://github.com/Amudhan-A",
+      "login": "shalonjovan",
+      "name": "CacCat",
+      "avatar_url": "https://avatars.githubusercontent.com/u/190952582?v=4",
+      "profile": "https://github.com/shalonjovan",
+      "contributions": [
+        "content"
+      ]
+    },
+    {
+      "login": "R-Sundararajan",
+      "name": "R-Sundararajan",
+      "avatar_url": "https://avatars.githubusercontent.com/u/189998518?v=4",
+      "profile": "https://github.com/R-Sundararajan",
+      "contributions": [
+        "content"
+      ]
+    },
+    {
+      "login": "slimycashcodes",
+      "name": "Rahul Suresh",
+      "avatar_url": "https://avatars.githubusercontent.com/u/130126170?v=4",
+      "profile": "https://github.com/slimycashcodes",
+      "contributions": [
+        "content"
+      ]
+    },
+    {
+      "login": "root-sarvesh",
+      "name": "Sarvesh K P",
+      "avatar_url": "https://avatars.githubusercontent.com/u/62554695?v=4",
+      "profile": "https://github.com/root-sarvesh",
+      "contributions": [
+        "content"
+      ]
+    },
+    {
+      "login": "Shivaprakash-NP",
+      "name": "shiva___np",
+      "avatar_url": "https://avatars.githubusercontent.com/u/177909871?v=4",
+      "profile": "https://github.com/Shivaprakash-NP",
       "contributions": [
         "content"
       ]

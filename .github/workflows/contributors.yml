@@ -31,6 +31,15 @@ jobs:
         with:
           node-version: 24
 
+      - name: Check the contributors token still has admin rights
+        env:
+          GH_TOKEN: ${{ secrets.CONTRIBUTORS_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "No CONTRIBUTORS_TOKEN; updates will wait for a review."; exit 0; fi
+          admin=$(gh api "repos/${{ github.repository }}" --jq .permissions.admin) || { echo "::error::CONTRIBUTORS_TOKEN is invalid or expired"; exit 1; }
+          [ "$admin" = true ] || { echo "::error::CONTRIBUTORS_TOKEN has no admin rights on this repository"; exit 1; }
+          echo "CONTRIBUTORS_TOKEN is valid and has admin rights."
+
       - name: Refresh the contributors list
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

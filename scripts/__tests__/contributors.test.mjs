@@ -48,6 +48,9 @@ test("the_contributors_update_merges_itself_only_when_it_touches_just_the_list",
   assert.ok(checks > 0 && merge > checks, "checks run before the merge");
   assert.match(step, /gh pr merge "\$branch" --rebase --admin --delete-branch/, "rebase merge only");
   assert.equal((wf.match(/gh pr merge/g) || []).length, 1, "no other step merges");
+  const check = wf.indexOf("Check the contributors token still has admin rights");
+  assert.ok(check > 0 && check < wf.indexOf("Refresh the contributors list"), "an expired or weak token fails the run before any work");
+  assert.match(wf, /CONTRIBUTORS_TOKEN is invalid or expired/);
 });
 
 test("each_changed_file_counts_as_the_right_kind_of_work", () => {

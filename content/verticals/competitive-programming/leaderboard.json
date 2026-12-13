@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "boards": [
+    {
+      "id": "coder-of-the-month",
+      "title": "Coder Of The Month",
+      "period": "November 2026",
+      "unit": "solves",
+      "status": "active",
+      "entries": [
+        {
+          "id": "tarun-s",
+          "name": "Tarun S",
+          "score": 4
+        },
+        {
+          "id": "rasika",
+          "name": "Rasika",
+          "score": 4
+        },
+        {
+          "id": "sanjay-n",
+          "name": "Sanjay N",
+          "score": 3
+        }
+      ]
+    }
+  ]
+}

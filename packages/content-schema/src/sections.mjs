@@ -379,14 +379,17 @@ export function validateJsonSection(type, json, ctx = {}) {
   return { ok: false, errors: [`"${type}" is not a JSON section.`], data: null };
 }
 
-/** Competition ranking (1, 2, 2, 4) by score descending, ties by name. */
+/**
+ * Places 1, 2, 3... by score, highest first. Equal scores keep the order the rows are listed in, which the
+ * Head sets in CMS Studio, so every person has exactly one place and the number, the podium step and the
+ * colour always agree (owner decision 2026-12-13; before, ties shared a place and were ordered by name, which
+ * showed two "1"s with one of them on the second step).
+ */
 export function rankEntries(entries) {
-  const sorted = [...entries].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  let rank = 0;
-  return sorted.map((e, i) => {
-    if (i === 0 || e.score !== sorted[i - 1].score) rank = i + 1;
-    return { ...e, rank };
-  });
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => b.entry.score - a.entry.score || a.index - b.index)
+    .map(({ entry }, i) => ({ ...entry, rank: i + 1 }));
 }
 
 /**

@@ -39,6 +39,7 @@ test("the_contributors_update_merges_itself_only_when_it_touches_just_the_list",
   const wf = read(".github/workflows/contributors.yml");
   const step = wf.slice(wf.indexOf("Merge the update when it is only the contributors list"));
   assert.ok(step.length > 100, "the auto-merge step exists");
+  assert.match(wf, /\n    environment: contributors\r?\n/, "the admin token comes from the main-only contributors environment");
   assert.match(step, /GH_TOKEN: \$\{\{ secrets\.CONTRIBUTORS_TOKEN \}\}/, "merges with the admin token, never GITHUB_TOKEN");
   assert.match(step, /\[ "\$changed" != "\.all-contributorsrc README\.md " \]/, "merges only when exactly those two files change");
   assert.match(step, /node scripts\/contributors\.mjs --check/);

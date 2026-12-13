@@ -59,3 +59,25 @@
  .vertical-portal[data-vertical="ssnhacks"] .fyp-scene{gap:8px}
  .vertical-portal[data-vertical="ssnhacks"] .fyp-bubble h3{font-size:25px}
 }
+
+/* Narrow scenes must reserve real space for their objects rather than overlap
+   fixed-height grid tracks. Content may grow on short screens and at text zoom. */
+@media(max-width:760px){
+ .vertical-portal[data-vertical="ssnhacks"] :is(.hackathon-calendar,.find-your-people){height:auto;min-height:calc(100svh - var(--site-nav-height,100px));overflow:clip;padding-block:20px 28px}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-layout{flex:none;grid-template-rows:auto auto;align-items:start;gap:28px;margin-top:26px}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-object{width:min(100%,360px);min-width:0;max-width:360px;align-self:start;padding:18px 12px 35px}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-day,.vertical-portal[data-vertical="ssnhacks"] .hc-blank{height:34px;min-height:34px;padding:2px 0}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel{position:relative;inset:auto;width:100%;min-width:0;max-height:none;margin:0;padding:22px 16px 14px}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel ul{max-height:180px;overflow:auto}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-scene{flex:none;min-height:0;gap:24px;margin-top:20px;justify-content:flex-start}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-bubble{flex:none;width:100%;margin:0;padding:16px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-bubble h3{font-size:clamp(23px,6vw,28px)}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-cast{flex:none;height:175px;min-height:175px;margin-top:20px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-person{height:175px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-figure{--figure-scale:.5;scale:.5;translate:0 -22px}
+ .vertical-portal[data-vertical="ssnhacks"] .fyp-caption{flex:none;margin:0}
+ .vertical-portal #section-events .events-page[data-upcoming-limit] .events-board{height:auto;min-height:calc(100svh - var(--site-nav-height,100px));padding-block:20px 28px}
+ .vertical-portal #section-events .events-page[data-upcoming-limit] .date-library{flex:none;min-height:0;margin-top:20px}
+ .vertical-portal #section-events .events-page[data-upcoming-limit] .calendar-book-slot{display:flex;align-items:flex-end;height:clamp(190px,35svh,280px)}
+ .vertical-portal #section-events .events-page[data-upcoming-limit] .calendar-spine{height:clamp(180px,33svh,260px)!important}
+}

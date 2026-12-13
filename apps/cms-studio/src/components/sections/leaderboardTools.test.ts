@@ -13,6 +13,7 @@ import {
   splitCsv,
   startNextPeriod,
   suggestNextPeriod,
+  tiedNames,
   uniqueId,
   type BoardRow,
   type EntryRow,
@@ -135,8 +136,13 @@ describe("start next period", () => {
 
 describe("sorting and moving rows", () => {
   const rows = [e("Cy", "5"), e("Al", "9"), e("Bo", "9"), e("Di", "")];
-  it("sorts_by_score_high_first_with_ties_by_name_and_blank_scores_last", () => {
+  it("sorting_by_score_keeps_the_heads_order_for_equal_scores_and_blank_scores_last", () => {
     expect(sortEntries(rows, "score").map((x) => x.name)).toEqual(["Al", "Bo", "Cy", "Di"]);
+    expect(sortEntries([e("Tarun", "4"), e("Sanjay", "3"), e("Rasika", "4")], "score").map((x) => x.name)).toEqual(["Tarun", "Rasika", "Sanjay"]);
+  });
+  it("the_editor_names_who_shares_a_score", () => {
+    expect(tiedNames([e("Rasika", "4"), e("Tarun S", "4"), e("Sanjay N", "3"), e("Ana", ""), e("Bo", "")])).toEqual([["Rasika", "Tarun S"]]);
+    expect(tiedNames([e("A", "1"), e("B", "2")])).toEqual([]);
   });
   it("sorts_by_name", () => {
     expect(sortEntries(rows, "name").map((x) => x.name)).toEqual(["Al", "Bo", "Cy", "Di"]);

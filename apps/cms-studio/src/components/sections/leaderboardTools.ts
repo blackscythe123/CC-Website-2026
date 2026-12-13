@@ -299,7 +299,19 @@ function slugForBoard(text: string): string {
 /** Rows by score (highest first, ties by name) or by name. Returns a new list; ids stay with their rows. */
 export function sortEntries(entries: EntryRow[], by: "score" | "name"): EntryRow[] {
   const score = (e: EntryRow) => (Number.isFinite(Number(e.scoreText)) && e.scoreText.trim() !== "" ? Number(e.scoreText) : Number.NEGATIVE_INFINITY);
-  return [...entries].sort((a, b) => (by === "score" ? score(b) - score(a) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) || score(b) - score(a)));
+  // By score, equal scores keep their current order: that order decides who places higher (rankEntries).
+  return [...entries].sort((a, b) => (by === "score" ? score(b) - score(a) : a.name.localeCompare(b.name) || score(b) - score(a)));
+}
+
+/** Names of people who share a score (groups of 2+, highest score first), so the editor can say who is tied. */
+export function tiedNames(entries: Pick<EntryRow, "name" | "scoreText">[]): string[][] {
+  const groups = new Map<number, string[]>();
+  for (const e of entries) {
+    if (e.scoreText.trim() === "" || !Number.isFinite(Number(e.scoreText))) continue;
+    const n = Number(e.scoreText);
+    groups.set(n, [...(groups.get(n) ?? []), e.name.trim() || "(no name)"]);
+  }
+  return [...groups.entries()].filter(([, names]) => names.length > 1).sort((x, y) => y[0] - x[0]).map(([, names]) => names);
 }
 
 /** Move the row at `from` so it ends up at position `to` (both 0-based; `to` is clamped to the list). */

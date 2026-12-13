@@ -26,6 +26,7 @@ import {
   splitRecords,
   startNextPeriod,
   suggestNextPeriod,
+  tiedNames,
   uniqueId,
   MAX_BOARDS,
 } from "./leaderboardTools";
@@ -370,6 +371,11 @@ export default function LeaderboardEditor({
                   Replace all rows
                 </Button>
               </div>
+              {tiedNames(b.entries).length ? (
+                <p className="text-[12px] text-muted" role="note">
+                  Same score: {tiedNames(b.entries).map((g) => g.join(" and ")).join("; ")}. The higher row places higher on the site, so move a row up or down to choose who is ahead.
+                </p>
+              ) : null}
               <BoardTools
                 board={b}
                 index={bi}
@@ -414,7 +420,7 @@ export default function LeaderboardEditor({
                 renderItem={(e, ei, handle) => (
                 <div className="flex flex-wrap items-center gap-2">
                   {handle}
-                  <Badge tone="neutral" className="w-9 justify-center" title="Rank (ties share a rank)">
+                  <Badge tone="neutral" className="w-9 justify-center" title="Place on the site. Equal scores: the higher row places higher.">
                     #{rankOf.get(ei)}
                   </Badge>
                   <Input aria-label={`Row ${ei + 1} name`} placeholder="Name" className="min-w-0 flex-1 basis-32" value={e.name} onChange={(ev) => updateEntry(bi, ei, { name: ev.target.value })} />

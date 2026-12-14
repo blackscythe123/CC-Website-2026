@@ -106,3 +106,13 @@
 .vertical-portal[data-vertical="ssnhacks"] .hackathon-calendar{height:auto;min-height:calc(100svh - var(--site-nav-height,64px));overflow:clip;padding-bottom:40px}
 .vertical-portal[data-vertical="ssnhacks"] .hc-layout{flex:none;min-height:auto;align-items:center}
 .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel{max-height:none}
+
+/* A shared reading edge for section titles and terminal commands. */
+.ssn-scroll-site{--section-heading-gutter:clamp(20px,4vw,65px)}
+.ssn-scroll-site :is(.hackathon-calendar,.find-your-people,.senior-tapes,.questions-board,.royal-hall,.resource-room,.coding-league,.learning-tracks){padding-inline:var(--section-heading-gutter)}
+.ssn-scroll-site .events-page .events-board{padding-inline:var(--section-heading-gutter)}
+.ssn-scroll-site :is(.st-heading,.fyp-heading,.hc-heading,.questions-board__heading,.extra-heading,.extra-terminal){text-align:left;justify-self:stretch;align-self:start;margin-inline:0}
+.ssn-scroll-site :is(.st-heading,.fyp-heading,.hc-heading,.questions-board__heading){width:100%;max-width:none}
+.ssn-scroll-site :is(.st-heading,.fyp-heading,.hc-heading,.questions-board__heading,.extra-heading) :is(h1,h2){text-align:left;justify-content:flex-start}
+.ssn-scroll-site :is(.st-heading,.fyp-heading,.hc-heading,.questions-board__heading) > p:first-child{margin-left:0;text-align:left}
+@media(max-width:760px){.ssn-scroll-site{--section-heading-gutter:16px}}

@@ -116,3 +116,19 @@
 .ssn-scroll-site :is(.st-heading,.fyp-heading,.hc-heading,.questions-board__heading,.extra-heading) :is(h1,h2){text-align:left;justify-content:flex-start}
 .ssn-scroll-site :is(.st-heading,.fyp-heading,.hc-heading,.questions-board__heading) > p:first-child{margin-left:0;text-align:left}
 @media(max-width:760px){.ssn-scroll-site{--section-heading-gutter:16px}}
+/* Fit the complete physical calendar into the available row, including six-week months. */
+.vertical-portal[data-vertical="ssnhacks"] .hackathon-calendar{height:calc(100svh - var(--site-nav-height,64px));min-height:0;padding-block:16px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px}
+.vertical-portal[data-vertical="ssnhacks"] .hc-layout{height:100%;min-height:0;margin:0;align-items:center;grid-template-rows:minmax(0,1fr)}
+.hc-calendar-fit{position:relative;width:100%;height:100%;min-width:0;min-height:0}
+.hc-calendar-scale{position:absolute;left:50%;top:50%;width:570px;transform:translate(-50%,-50%) scale(var(--calendar-fit,.7));transform-origin:center}
+.vertical-portal[data-vertical="ssnhacks"] .hc-calendar-scale .hc-object{width:100%;max-width:none;margin:0}
+.vertical-portal[data-vertical="ssnhacks"] .hc-link-panel{max-height:100%;overflow:auto}
+@media(max-width:760px){
+ .vertical-portal[data-vertical="ssnhacks"] .hc-layout{grid-template-rows:minmax(0,1fr) auto;gap:12px}
+ .hc-calendar-scale{width:360px}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel{padding:14px 12px 10px;max-height:24svh}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel h3{font-size:18px;margin:5px 0}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel p{font-size:9px;line-height:1.4;margin:4px 0}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel .hc-panel-eyebrow{font-size:8px;padding:3px 5px}
+ .vertical-portal[data-vertical="ssnhacks"] .hc-calendar-scale .hc-gesture-hint{display:none}
+}

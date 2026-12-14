@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Octokit } from "@octokit/rest";
+import { OWNER as REPO_OWNER, REPO as REPO_NAME } from "@/lib/repo";
 import {
   ALL_VERTICAL_SLUGS,
   GITHUB_USERNAME_REGEX,
@@ -16,6 +18,31 @@ import { canManageSections, grantProblem } from "@/lib/sections-auth";
 import { sessionUser } from "@/lib/sections-api";
 
 const superLists = (isSuper: boolean, r: ClubRoles) => (isSuper ? { officeBearers: r.office_bearers || [], clubGrants: r.club_section_editors || {} } : {});
+
+/** Everyone these club roles give Studio access: Office Bearers, PR Heads and people granted a club section. */
+function clubRoleLogins(r: ClubRoles): string[] {
+  return [...(r.office_bearers || []), ...(r.pr_heads || []), ...Object.values(r.club_section_editors || {}).flat()];
+}
+
+/**
+ * Bug 2026-12-14 (Prawin, a new Office Bearer, saw "Request access to Studio"): the Studio only lets in repository
+ * collaborators, and appointing a vertical role sends that invite but these club roles never did. Invite each
+ * person this save newly gave a club role, with the admin token like /api/roles; a failure never undoes the save.
+ */
+async function inviteNewClubRoles(before: ClubRoles, after: ClubRoles, fallbackToken: string): Promise<string[]> {
+  const had = new Set(clubRoleLogins(before).map((l) => l.toLowerCase()));
+  const fresh = [...new Set(clubRoleLogins(after).map((l) => l.toLowerCase()))].filter((l) => !had.has(l) && l !== REPO_OWNER.toLowerCase());
+  const invited: string[] = [];
+  for (const login of fresh) {
+    try {
+      const res = await new Octokit({ auth: process.env.GITHUB_ADMIN_TOKEN || fallbackToken }).repos.addCollaborator({ owner: REPO_OWNER, repo: REPO_NAME, username: login, permission: "push" });
+      if ((res.status as number) !== 204) invited.push(login);
+    } catch (err) {
+      console.warn("Could not dispatch repo collaborator invite:", err);
+    }
+  }
+  return invited;
+}
 
 const sameLogins = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.some((y) => y.toLowerCase() === x.toLowerCase()));
 
@@ -150,7 +177,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "No change.", sectionEditors: live.section_editors, prHeads: isSuper ? live.pr_heads : undefined, ...superLists(isSuper, live) });
     }
     await writeRolesAndSyncCodeowners(roles, user.token, { name: user.name, email: `${user.login}@users.noreply.github.com`, message }, sha);
-    return NextResponse.json({ message: "Saved.", sectionEditors: roles.section_editors, prHeads: isSuper ? roles.pr_heads : undefined, ...superLists(isSuper, roles) });
+    const invited = await inviteNewClubRoles(live, roles, user.token);
+    return NextResponse.json({ message: "Saved.", invited, sectionEditors: roles.section_editors, prHeads: isSuper ? roles.pr_heads : undefined, ...superLists(isSuper, roles) });
   } catch (e) {
     if (e instanceof RolesConflictError) return NextResponse.json({ error: e.message }, { status: 409 });
     console.error("Section editors error:", e);

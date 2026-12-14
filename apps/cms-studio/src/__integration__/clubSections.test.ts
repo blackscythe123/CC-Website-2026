@@ -156,4 +156,20 @@ describe("club sections", () => {
     const list = await w.call("ob2", "GET", "/api/sections");
     expect(list.json.requests.map((q: any) => q.pullNumber)).toContain(r.json.pullNumber);
   });
+
+  // Bug 2026-12-14: a new Office Bearer saw "Request access to Studio" because club roles never sent the GitHub invite.
+  it("a_new_office_bearer_pr_head_or_club_grantee_gets_the_repo_invite", async () => {
+    for (const u of ["newob", "newpr", "newgrant"]) w.fake.addUser(u, u.toUpperCase());
+    const ob = await editors("sa1", { action: "set", officeBearers: ["ob1", "newob"] });
+    expect(ob.status).toBe(200);
+    expect(ob.json.invited).toEqual(["newob"]); // ob1 already had the role and access: no new invite
+    expect((await editors("sa1", { action: "set", prHeads: ["newpr"] })).json.invited).toEqual(["newpr"]);
+    expect((await editors("sa1", { action: "set", clubGrants: { "q-and-a": ["g1", "newgrant"] } })).json.invited).toEqual(["newgrant"]);
+    for (const u of ["newob", "newpr", "newgrant"]) {
+      expect(w.fake.invitations.has(u)).toBe(true);
+      expect(w.fake.collaboratorPermission.get(u)).toBe("push");
+    }
+    expect(w.fake.collaboratorPermission.has("ob1")).toBe(false);
+    expect(w.fake.collaboratorPermission.has("g1")).toBe(false);
+  });
 });

@@ -90,4 +90,29 @@ describe("math in posts", () => {
     expect(out).toContain("youtube-nocookie.com/embed/dQw4w9WgXcQ");
     expect((out.match(/class="katex"/g) ?? []).length).toBe(2);
   });
+
+  // Bug 2026-12-14 (AI/ML team): a formula pasted from ChatGPT as \[ ... \] showed as "[ P(\hat{Y}...) ]".
+  it("latex_bracket_formulas_from_chatgpt_render_like_dollar_ones", async () => {
+    const md = [
+      "Mathematically, for a classification model, we can express ideal top-label calibration as:",
+      "",
+      "\\[",
+      "P(\\hat{Y}=Y\\mid \\hat{P}_{max}=p)\\approx p",
+      "\\]",
+      "",
+      "Inline \\(x^2\\) and one line \\[\\sum_k k\\] too.",
+    ].join("\n");
+    for (const out of [await portalHtml(md), await renderArticlePreview(md)]) {
+      expect(out).toContain('<div class="cc-math cc-math-display">');
+      expect((out.match(/class="katex"/g) ?? []).length).toBe(3);
+      expect(visible(out)).not.toMatch(/\\hat|\[\s*P\(|\\\(|CCMATH/);
+    }
+  });
+
+  it("escaped_or_code_brackets_stay_text", async () => {
+    const out = await portalHtml("A link [text](https://example.com), an escaped \\\\[x\\\\] and `\\(code\\)`.\n\n```\n\\[\nnot math\n\\]\n```");
+    expect(out).not.toContain('class="katex"');
+    expect(out).toContain('href="https://example.com"');
+    expect(out).toContain("not math");
+  });
 });

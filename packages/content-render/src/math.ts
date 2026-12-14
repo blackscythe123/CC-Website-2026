@@ -2,6 +2,8 @@ import katex from "katex";
 
 /**
  * Math in posts: `$...$` inline and `$$...$$` display (also a `$$` line, the formula, then a `$$` line).
+ * The LaTeX forms ChatGPT and Overleaf paste work too: `\(...\)` inline and `\[...\]` display (also a `\[`
+ * line, the formula, then a `\]` line). Markdown would otherwise drop the backslashes and show "[ ... ]".
  * Works like the YouTube embeds: extractMath swaps each formula for a plain token before markdown runs,
  * the page is rendered and sanitized as usual, then injectMath swaps the tokens for KaTeX's HTML. The
  * sanitizer never has to allow KaTeX markup, and author text can't forge a token (random per render).
@@ -32,6 +34,15 @@ function inlineMath(line: string, add: (tex: string, display: boolean) => string
   let i = 0;
   while (i < line.length) {
     const ch = line[i];
+    if (ch === "\\" && (line[i + 1] === "(" || line[i + 1] === "[")) {
+      const closer = line[i + 1] === "(" ? "\\)" : "\\]";
+      const end = line.indexOf(closer, i + 2);
+      if (end !== -1 && line.slice(i + 2, end).trim() !== "") {
+        out += add(line.slice(i + 2, end), line[i + 1] === "[");
+        i = end + 2;
+        continue;
+      }
+    }
     if (ch === "\\" && i + 1 < line.length) {
       out += line.slice(i, i + 2);
       i += 2;
@@ -135,9 +146,10 @@ export function extractMath(markdown: string): { markdown: string; math: MathSet
       out.push(line);
       continue;
     }
-    // A display block: a line that is only `$$`, the formula, and a closing `$$` line.
-    if (line.trim() === "$$") {
-      const end = lines.findIndex((l, k) => k > i && l.trim() === "$$");
+    // A display block: a line that is only `$$` (or `\[`), the formula, and a closing `$$` (or `\]`) line.
+    if (line.trim() === "$$" || line.trim() === "\\[") {
+      const closer = line.trim() === "$$" ? "$$" : "\\]";
+      const end = lines.findIndex((l, k) => k > i && l.trim() === closer);
       if (end !== -1) {
         out.push(add(lines.slice(i + 1, end).join("\n"), true));
         i = end;

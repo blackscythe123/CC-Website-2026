@@ -25,6 +25,12 @@ export default function HackathonCalendar({entries,title='HACKATHON CALENDAR'}:{
  const suppressClick=useRef(false);
  const [base]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
  const [offset,setOffset]=useState(0),[selected,setSelected]=useState<string|null>(null),[turning,setTurning]=useState(false),[direction,setDirection]=useState(1);
+ const fit=useRef<HTMLDivElement>(null),scaled=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  const box=fit.current,content=scaled.current;if(!box||!content)return;
+  const update=()=>{const scale=Math.min(1,box.clientWidth/content.offsetWidth,(box.clientHeight-16)/content.offsetHeight);content.style.setProperty('--calendar-fit',String(Math.max(.1,scale)))};
+  const observer=new ResizeObserver(update);observer.observe(box);observer.observe(content);update();return()=>observer.disconnect();
+ },[]);
  const root=useRef<HTMLElement>(null),surface=useRef<HTMLDivElement>(null),leaf=useRef<HTMLDivElement>(null),phase=useRef({value:0}),monthOffset=useRef(0),directionRef=useRef(1),busy=useRef(false),tween=useRef<gsap.core.Tween|null>(null);
  const month=monthAt(base,offset),next=monthAt(base,offset+direction);
  const safeEntries=entries.filter(e=>/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&/^https:\/\//i.test(e.url));
@@ -69,7 +75,7 @@ export default function HackathonCalendar({entries,title='HACKATHON CALENDAR'}:{
  return <section ref={root} id="section-hackathon-calendar" className="hackathon-calendar" aria-label="Hackathon calendar">
  <header className="hc-heading"><p>ssn@codingclub:~$ <b>hackathons_</b></p><h2><em>//</em> <SectionHeadingText text={title}/></h2><span>Find your next challenge. Pick a date to explore.</span></header>
  <div className="hc-layout">
- <div className="hc-object" data-calendar-piece><div className="hc-stand" aria-hidden="true"/><div className="hc-paper-stack" aria-hidden="true"/>
+ <div className="hc-calendar-fit" ref={fit}><div className="hc-calendar-scale" ref={scaled}><div className="hc-object" data-calendar-piece><div className="hc-stand" aria-hidden="true"/><div className="hc-paper-stack" aria-hidden="true"/>
  <div ref={surface} className="hc-paper" onClickCapture={e=>{if(suppressClick.current){suppressClick.current=false;e.preventDefault();e.stopPropagation()}}} onKeyDown={e=>{if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}}}>
  <span className="hc-month-tab" aria-hidden="true">{month.toLocaleDateString('en-GB',{month:'short'}).toUpperCase()}</span><div className="hc-month-controls"><button aria-label="Previous calendar month" onClick={()=>turn(-1)} disabled={turning}><ChevronLeft/></button><button className="hc-today" onClick={()=>{if(turning)return;setOffset(0);monthOffset.current=0;setSelected(null)}} disabled={turning}>Today</button><button aria-label="Next calendar month" onClick={()=>turn(1)} disabled={turning}><ChevronRight/></button></div>
  <div className="hc-page-under" inert={turning||undefined}><MonthGrid month={turning?next:month} entries={safeEntries} selected={selected} onSelect={setSelected}/></div>
@@ -78,6 +84,7 @@ export default function HackathonCalendar({entries,title='HACKATHON CALENDAR'}:{
  </div><div className="hc-rings" aria-hidden="true">{Array.from({length:4},(_,i)=><span className="hc-gold-ring" key={i}><svg viewBox="0 0 60 100"><defs><linearGradient id={goldId+'-gold-'+i} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#7d541a"/><stop offset=".22" stopColor="#d0a34e"/><stop offset=".44" stopColor="#fff0b4"/><stop offset=".62" stopColor="#d9b164"/><stop offset=".82" stopColor="#a27329"/><stop offset="1" stopColor="#f0cf85"/></linearGradient></defs><ellipse cx="30" cy="79" rx="15" ry="10" fill="#c7b490"/><ellipse cx="30" cy="79" rx="10" ry="6" fill="#4a3c26"/><path d="M30 79C10 80 10 13 28 10C49 7 48 70 30 79" fill="none" stroke="#8a6229" strokeWidth="12"/><path d="M30 78C12 79 12 14 28 11C47 8 46 69 30 78" fill="none" stroke={'url(#'+goldId+'-gold-'+i+')'} strokeWidth="10"/><path d="M24 16C15 27 16 53 21 66" fill="none" stroke="#fff5cb" strokeOpacity=".75" strokeWidth="2" strokeLinecap="round"/></svg></span>)}</div>
  <p className="hc-gesture-hint">Lift the page up and over · swipe sideways on your trackpad · use the arrows</p><p className="hc-live-month" role="status" aria-live="polite">{monthName(month)}</p>
  </div>
+ </div></div>
  <aside className="hc-link-panel" data-calendar-piece aria-label="Hackathons on the selected date">
  {selected?<><button className="hc-close-day" aria-label="Close selected date" onClick={()=>setSelected(null)}><X size={18}/></button><span className="hc-ticket-clip" aria-hidden="true"/><span className="hc-panel-eyebrow">{selectedLabel}</span><h3>Find your next challenge.</h3><p className="hc-panel-count">{selectedEntries.length} {selectedEntries.length===1?'hackathon':'hackathons'} on this date</p>{selectedEntries.length?<ul>{selectedEntries.map(item=><li key={item.id}><a href={item.url} target="_blank" rel="noopener noreferrer"><span><strong>{item.title}</strong><small>{item.source||'Visit organiser website'} · opens in a new tab</small>{hackathonDateDetails(item).map(row=><small className="hc-event-date" key={row.label}><b>{row.label}:</b> {row.value}</small>)}{item.description&&<small>{item.description}</small>}</span><ArrowUpRight size={21}/></a></li>)}</ul>:<p className="hc-no-events">No hackathons listed for this day yet. Try another marked date.</p>}</>:<><span className="hc-ticket-clip" aria-hidden="true"/><span className="hc-panel-eyebrow">MAKE ROOM FOR SOMETHING NEW</span><h3>A date. A team.<br/>Your next big idea.</h3><p>Select a date to see its hackathons and open their registration pages.</p>{safeEntries.length===0&&<p className="hc-no-events">Hackathon links are coming soon. You can still flip through the calendar.</p>}</>}
  </aside>

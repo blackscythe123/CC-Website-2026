@@ -101,3 +101,8 @@
  .vertical-portal .events-page[data-upcoming-limit] .upcoming-book-hint .calendar-book-hint-label{font-size:9px}
 }
 @media(min-width:761px){.vertical-portal[data-vertical="ssnhacks"] .senior-tapes{height:calc(100svh - var(--site-nav-height,64px));grid-template-rows:auto auto minmax(0,1fr) auto auto}.vertical-portal[data-vertical="ssnhacks"] .st-player{min-height:0}}
+/* Calendar content defines the section height at every width. A short desktop
+   viewport must not clip the final week or the clipboard's content. */
+.vertical-portal[data-vertical="ssnhacks"] .hackathon-calendar{height:auto;min-height:calc(100svh - var(--site-nav-height,64px));overflow:clip;padding-bottom:40px}
+.vertical-portal[data-vertical="ssnhacks"] .hc-layout{flex:none;min-height:auto;align-items:center}
+.vertical-portal[data-vertical="ssnhacks"] .hc-link-panel{max-height:none}

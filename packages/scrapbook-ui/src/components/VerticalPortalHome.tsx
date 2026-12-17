@@ -23,7 +23,7 @@ import EventsBooks from './EventsBooks';
 import BlogsIsolated from './BlogsIsolated';
 const LiveLeaderboard=dynamic(()=>import('./LiveLeaderboard'));
 import {verticalCategories,type VerticalSlug} from '../vertical-content';
-import {portalTabs,tabLabel,toEvents,toProjects,toAchievements,EMPTY_SECTIONS,type PortalSectionsData} from '../sections-view';
+import {portalTabs,tabLabel,toEvents,toHackathonEvents,toProjects,toAchievements,EMPTY_SECTIONS,type PortalSectionsData} from '../sections-view';
 import {roadmapConnections} from '../roadmap-links';
 import type {Blog} from '../blog';
 /**
@@ -57,6 +57,9 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   return()=>{clearTimeout(finish);clearTimeout(settle);window.removeEventListener('keydown',stop);observer.disconnect();cancelAnimationFrame(frame);cancelAnimationFrame(replayFrame);window.removeEventListener('wheel',stop);window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop)};
  },[preview,slug,tabs.join()]);
  const title=(type:string)=>data.sections.find(s=>s.type===type)?.heading || displayedSections.find(s=>s.type===type)?.title;
+ const events=slug==='ssnhacks'
+  ? toHackathonEvents(data.hackathons||[],category)
+  : toEvents(data.events,category,slug);
  const projects=toProjects(data.projects,category,slug);
  const empty=(id:string,_label:string,_text:string)=><PlannedSectionPreview type={id} title={title(id)} label={category} upcomingLimit={slug==='ssnhacks'&&id==='events'?3:undefined}/>;
  if(preview)return <div className="ssn-scroll-site vertical-portal">{projects.length?<section id="preview-projects" className="ssn-scroll-panel" aria-label={`${category} projects preview`}><ProjectsIsolated projects={projects} settled/></section>:null}</div>;
@@ -70,7 +73,7 @@ export default function VerticalPortalHome({slug,blogs=[],broadcastItems=[],sect
   'senior-tapes':()=><SeniorTapes key="senior-tapes" tapes={data.seniorTapes||[]} title={title("senior-tapes")}/>,
   'hackathon-calendar':()=><HackathonCalendar key="hackathon-calendar" title={title('hackathon-calendar')?.toUpperCase()} entries={(data.hackathons||[]).map(event=>({id:event.slug,title:event.title,date:event.date,endDate:event.endDate,registrationStartDate:event.registrationStartDate,registrationDeadline:event.registrationDeadline,duration:event.duration,durationUnit:event.durationUnit,url:event.url,source:event.organiser,description:event.description}))}/>,
   projects:()=>projects.length?<section key="projects" id="section-projects" className="ssn-scroll-panel" aria-label={`${category} projects`}><div className="vertical-project-surface"><ProjectsIsolated projects={projects} heading={title('projects')?.toUpperCase()} settled={arrived}/></div></section>:<div key="projects">{empty('projects','projects','Projects from this vertical will appear here soon.')}</div>,
-  events:()=>data.events.length?<section key="events" id="section-events" className="ssn-scroll-panel" aria-label={`${category} events`}><EventsBooks events={toEvents(data.events,category,slug)} heading={title('events')?.toUpperCase()} upcomingLimit={slug==='ssnhacks'?3:undefined}/></section>:<div key="events">{empty('events','events','No events scheduled yet. Check back soon.')}</div>,
+  events:()=>events.length?<section key="events" id="section-events" className="ssn-scroll-panel" aria-label={`${category} events`}><EventsBooks events={events} heading={title('events')?.toUpperCase()} upcomingLimit={slug==='ssnhacks'?3:undefined}/></section>:<div key="events">{empty('events','events','No events scheduled yet. Check back soon.')}</div>,
   leaderboard:()=>liveLeaderboardUrl?<LiveLeaderboard key="leaderboard" url={liveLeaderboardUrl} initial={data.leaderboard} title={title('leaderboard')} label={category}/>:!(data.leaderboard?.boards||[]).some(b=>b.entries.length)?<PlannedSectionPreview key="leaderboard" type="leaderboard" title={title('leaderboard')} label={category}/>:<CodingLeaderboard key="leaderboard" title={title('leaderboard')} label={category} boards={data.leaderboard?.boards||[]}/>,
   'hall-of-fame':()=>!data.hallOfFame.length?<PlannedSectionPreview key="hall-of-fame" type="hall-of-fame" portraitLimit={slug==='open-source'?1:3} showSubmission={slug!=='open-source'} title={title('hall-of-fame')} label={category}/>:<HallOfFame portraitLimit={slug==='open-source'?1:3} showSubmission={slug!=='open-source'} key="hall-of-fame" title={title('hall-of-fame')} label={category} entries={toAchievements(data.hallOfFame)}/>,
   resources:()=><ResourceRoom key="resources" title={title('resources')} vertical={category} blogs={blogs} links={data.resources}/>,

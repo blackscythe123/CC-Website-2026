@@ -53,6 +53,25 @@ export function toEvents(items:(EventItem&{scope?:string})[],category:string,ver
  return items.map(e=>({id:e.slug,title:e.title,date:e.date,endDate:e.endDate,time:clockText(e.time),venue:e.venue,type:kindLabel[e.kind],vertical:category,description:e.summary,story:e.body||undefined,image:e.poster||`/event-posters/${verticalPoster[e.scope||vertical]||'capture'}.svg`,accent:kindAccent[e.kind],link:e.registrationUrl,startTime:e.time||undefined}));
 }
 
+/** SSN Hacks uses the calendar collection for its three upcoming books. */
+export function toHackathonEvents(items: HackathonItem[], category: string): ClubEvent[] {
+ return items.map(item => ({
+  id: item.slug,
+  title: item.title,
+  date: item.date,
+  endDate: item.endDate,
+  time: clockText(),
+  venue: '',
+  type: 'Hackathon',
+  vertical: category,
+  description: item.description || '',
+  story: item.body || undefined,
+  image: '/event-posters/ssnhacks.svg',
+  accent: kindAccent.hackathon,
+  link: item.url,
+ }));
+}
+
 export type AchievementPortrait={name:string;image:string;position?:string};
 export type Achievement={id:string;team:string;title:string;event:string;year:string;members:string;portraits:AchievementPortrait[];story:string;detail:string};
 export function toAchievements(items:HallOfFameItem[]):Achievement[]{

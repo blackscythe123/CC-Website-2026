@@ -140,3 +140,51 @@
  .vertical-portal[data-vertical="ssnhacks"] .hc-calendar-scale .hc-month-controls button:not(.hc-today){width:38px;height:38px}
  .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel{padding:22px 16px 14px;max-height:30svh}
 }
+
+/* Keep calendar details legible independently of the scaled calendar object. */
+.vertical-portal[data-vertical="ssnhacks"] .hc-layout {
+ grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.vertical-portal[data-vertical="ssnhacks"] .hc-link-panel {
+ width: 100%;
+ padding: 24px clamp(16px, 2.2vw, 32px);
+}
+.vertical-portal[data-vertical="ssnhacks"] .hc-link-panel h3 {
+ font-size: clamp(22px, 2.8vw, 34px);
+ line-height: 1.15;
+}
+.vertical-portal[data-vertical="ssnhacks"] .hc-link-panel :is(p, small, .hc-panel-eyebrow) {
+ font-size: 14px;
+ line-height: 1.5;
+}
+.vertical-portal[data-vertical="ssnhacks"] .hc-link-panel ul { max-height: none; overflow: visible; }
+.vertical-portal[data-vertical="ssnhacks"] .hc-link-panel a strong { font-size: 19px; }
+.vertical-portal[data-vertical="ssnhacks"] .hc-event-description {
+ display: block;
+ margin-top: 8px;
+ font: 400 16px/1.55 system-ui, sans-serif;
+ overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+ .vertical-portal[data-vertical="ssnhacks"] .hackathon-calendar {
+  height: auto;
+  min-height: calc(100svh - var(--site-nav-height, 64px));
+  grid-template-rows: auto auto;
+ }
+ .vertical-portal[data-vertical="ssnhacks"] .hc-layout {
+  height: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: clamp(320px, 52svh, 440px) auto;
+  gap: 18px;
+ }
+ .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel {
+  max-height: none;
+  overflow: visible;
+ }
+}
+@media (min-width: 761px) {
+ .vertical-portal[data-vertical="ssnhacks"] .hc-link-panel .hc-ticket-clip {
+  top: 14px;
+  scale: .72;
+ }
+}

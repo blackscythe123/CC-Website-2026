@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {portalTabs,toEvents,toProjects,toAchievements,clockText,tabLabel} from '../src/sections-view';
+import {portalTabs,toEvents,toHackathonEvents,toProjects,toAchievements,clockText,tabLabel} from '../src/sections-view';
+
+import {splitEvents} from '../src/events';
 
 test('a vertical with no sections shows blogs only (dispatches for AI/ML and Cyber)',()=>{
  assert.deepEqual(portalTabs('full-stack',[]),['blogs']);
@@ -82,4 +84,21 @@ test('custom blocks and inline tracks coexist without dead links or label change
  const sections=[{type:'blogs'},{type:'custom-practice',title:'Practice'},{type:'hall-of-fame',heading:'Contributor of the Month'},{type:'custom-missing'},{type:'roadmap'}];
  assert.deepEqual(portalTabs('competitive-programming',sections,['custom-practice'],true),['blogs','custom-practice','hall-of-fame','roadmap','tracks']);
  assert.equal(tabLabel('hall-of-fame',sections),'hall of fame');
+});
+
+
+test('hackathon calendar listings feed the upcoming books in event date order',()=>{
+ const listings=[
+  {slug:'fourth',date:'2026-12-30'},
+  {slug:'third',date:'2026-12-25'},
+  {slug:'past',date:'2026-12-01'},
+  {slug:'first',date:'2026-12-20',endDate:'2026-12-21'},
+  {slug:'second',date:'2026-12-22'},
+ ].map(item=>({...item,title:item.slug,organiser:'Club',url:'https://example.com/register',registrationDeadline:'2026-12-14',description:'Bring a team',body:''}));
+ const {upcoming}=splitEvents(toHackathonEvents(listings,'SSN Hacks'),'2026-12-16');
+ const books=upcoming.slice(0,3);
+ assert.deepEqual(books.map(book=>book.id),['first','second','third']);
+ assert.equal(books[0].endDate,'2026-12-21');
+ assert.equal(books[0].link,'https://example.com/register');
+ assert.equal(books[0].description,'Bring a team');
 });

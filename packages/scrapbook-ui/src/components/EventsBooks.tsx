@@ -25,6 +25,8 @@ function EventBookHint({month,text=EVENT_BOOK_HINT}:{month:string;text?:string})
  </span>;
 }
 
+const upcomingBookAccents = ['#f59abf', '#83d9b0', '#a9a0ed'];
+
 export default function EventsBooks({events:allEvents,heading="EVENTS",designPreview=false,upcomingLimit}:{events:ClubEvent[];heading?:string;designPreview?:boolean;upcomingLimit?:number}){
  // Today is read after mount: the prerendered page and the first client render both show every event, so they always match.
  const [today,setToday]=useState<string|null>(null);
@@ -33,7 +35,7 @@ export default function EventsBooks({events:allEvents,heading="EVENTS",designPre
  const [showPast,setShowPast]=useState(false);
  useEffect(()=>{if(today&&!upcomingLimit&&!designPreview)setShowPast(defaultShowPast(split.upcoming.length,split.past.length))},[today]); // eslint-disable-line react-hooks/exhaustive-deps
  const emptyMessage=designPreview?null:upcomingLimit&&!split.upcoming.length?'No upcoming events yet. New dates will appear here.':eventsEmptyMessage(allEvents.length,split.upcoming.length,split.past.length,showPast);
- const events=useMemo(()=>designPreview?allEvents:upcomingLimit?split.upcoming.slice(0,upcomingLimit):showPast?split.past:split.upcoming,[designPreview,allEvents,upcomingLimit,split,showPast]);
+ const events=useMemo(()=>designPreview?allEvents:upcomingLimit?split.upcoming.slice(0,upcomingLimit).map((event,index)=>({...event,accent:upcomingBookAccents[index%upcomingBookAccents.length]})):showPast?split.past:split.upcoming,[designPreview,allEvents,upcomingLimit,split,showPast]);
  const [visibleMonth,setVisibleMonth]=useState(''),[active,setActive]=useState<string|null>(null),[month,setMonth]=useState<string>('all'),[query,setQuery]=useState(''),[opening,setOpening]=useState(false);
  const overlay=useRef<HTMLDivElement>(null),book=useRef<HTMLDivElement>(null),cover=useRef<HTMLDivElement>(null),spread=useRef<HTMLDivElement>(null),animation=useRef<gsap.core.Timeline|null>(null);
  const months=useMemo(()=>designPreview?[]:Array.from(new Set(events.map(e=>e.date.slice(0,7)))).sort(),[events,designPreview]);

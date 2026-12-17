@@ -27,8 +27,77 @@ export default function Landing({onNavigate,available}:{onNavigate?:(route:strin
   else if(command==='help'){setMessage('available: '+names.join(', '))}
   else{setMessage('type '+names.slice(0,-1).join(', ')+' or '+names[names.length-1])}
   setInput('');};
- return <main className='landing-shell realistic-landing'><link rel="preload" as="image" href="/desk-scene-succulents-v3.webp" media="(min-width:1100px)" fetchPriority="high"/><link rel="preload" as="image" href="/desk-scene-succulents-v3-mobile.webp" media="(max-width:1099px)" fetchPriority="high"/>
+ return <main className='landing-shell realistic-landing'>
   <section className='photo-hero' aria-label='SSN Coding Club landing page'>
+    <div className='hero-scrapbook-background' aria-hidden='true'>
+      <div className='hero-paper hero-wireframe'>
+        <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="5" y="6" width="110" height="78" rx="4"/>
+          <path d="M5 21h110M13 14h5m5 0h5M16 31h42v31H16zM16 31l42 31m0-31L16 62m52-28h36m-36 11h28m-28 11h33M16 72h88"/>
+        </svg>
+      </div>
+      <div className='hero-paper hero-circuit'>
+        <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+          <path d="M15 49V23h24l5-7 8 14 8-14 8 14 6-7h31v43H15v-8m-10-9h20m-16 9h12M50 66v12m-11 0h22m-17 6h12M84 40l10-10m-2 9 10-10"/>
+          <circle cx="105" cy="66" r="7" className="hero-circuit-signal"/>
+          <circle cx="105" cy="66" r="4" className="hero-circuit-light"/>
+        </svg>
+      </div>
+      <div className='hero-keycaps'>
+        <div><kbd>Ctrl</kbd><kbd>S</kbd></div>
+        <div><kbd>Ctrl</kbd><kbd>/</kbd></div>
+        <div><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></div>
+      </div>
+      <div className='hero-plane' aria-hidden='true'><span className='hero-plane-loop'>
+        <svg viewBox="0 0 64 44" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+          <path d="M3 17 61 3 42 41 30 25 3 17Z" fill="#f9d991"/>
+          <path d="M30 25 61 3 21 22l1 14 8-11" fill="#fff0c4"/>
+        </svg>
+      </span></div>
+      <div className='hero-art hero-art-orbit'>
+        <svg viewBox="0 0 108 86" aria-hidden="true">
+          <circle cx="56" cy="44" r="23" fill="#e8a98c"/>
+          <ellipse cx="56" cy="44" rx="42" ry="10" transform="rotate(-27 56 44)" fill="none" stroke="#fff0c4" strokeWidth="4"/>
+          <path d="M20 13v12m-6-6h12m55 46v12m-6-6h12" stroke="#fff0c4" strokeWidth="2" strokeLinecap="round"/>
+          <circle cx="89" cy="20" r="3" fill="#fff0c4"/>
+        </svg>
+      </div>
+      <div className='hero-art hero-art-window'>
+        <svg viewBox="0 0 108 86" aria-hidden="true">
+          <circle cx="75" cy="24" r="11" fill="#f3cd75"/>
+          <path d="M0 66 29 33 53 58 71 43 108 70v16H0Z" fill="#769e88"/>
+          <path d="M0 73Q29 60 54 73t54-5v18H0Z" fill="#477366"/>
+          <path d="M36 24q4-5 8 0 4-5 8 0" fill="none" stroke="#477366" strokeWidth="2"/>
+        </svg>
+      </div>
+      <div className='hero-book-stack'><i/><i/><i/></div>
+      <div className='hero-pencil'/>
+      <span className='hero-braces'>{'{ }'}</span>
+      <span className='hero-tiny-star'>✦</span>
+      <span className='hero-code-sticker'>&lt;/&gt;</span>
+      <span className='hero-spark'>✧</span>
+      <span className='hero-scrap hero-scrap-mint'/>
+      <span className='hero-scrap hero-scrap-pink'/>
+      <svg className='hero-desk-arrow' viewBox="0 0 100 60" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M4 52C12 13 49 4 91 19m-11-13 13 14-18 6" strokeDasharray="4 5"/>
+      </svg>
+    </div>
+      <svg aria-hidden='true' className='hero-robot' viewBox="0 0 68 68" stroke="#3b4251" strokeWidth="2">
+        <path d="M34 18V8m-25 31H5m54 0h4" fill="none" strokeLinecap="round"/>
+        <circle cx="34" cy="7" r="4" fill="#efb66d"/>
+        <rect x="10" y="18" width="48" height="36" rx="11" fill="#b7aed7"/>
+        <rect x="17" y="25" width="34" height="20" rx="7" fill="#faf0dc"/>
+        <path className='hero-robot-eyes' d="M26 32v4m16-4v4" strokeWidth="4" strokeLinecap="round"/>
+        <path d="M25 55v6m18-6v6" strokeLinecap="round"/>
+      </svg>
+      <svg aria-hidden='true' className='hero-plant' viewBox="0 0 78 88" stroke="#36564a" strokeWidth="2" strokeLinejoin="round">
+        <g className='hero-plant-leaves'>
+          <path d="M39 57V11m0 32Q13 43 12 19q22 2 27 24Zm0-11Q45 8 66 11 61 29 39 32Z" fill="#80a88b"/>
+        </g>
+        <path d="M21 54h36l-6 27H27Z" fill="#db8e77"/>
+        <path d="M19 51h40v8H19Z" fill="#efb197"/>
+      </svg>
+    <div className='hero-laptop-shell' aria-hidden='true'/>
     <div className='photo-screen' ref={screenRef}>
     <div className='display-main'><div className='terminal-welcome'>ssn@codingclub:~$ <b><TypeLine value='welcome' delay={120}/></b></div><div className='hero-headline'>{headline.map((line,i)=><div key={line} className={i===2?'pink-text':''}><TypeLine value={line} delay={380+i*1050}/></div>)}</div><p className='hero-description'>SSN Coding Club is a space to explore technology<br className='desktop-break'/> in all its forms — through workshops, projects,<br className='desktop-break'/> blogs and a community that learns and builds together.</p>
      <div className='command-box'><div className='command-box-heading'>Type a command to explore:</div>{commands.map(([command,description,color])=><button type='button' key={command} className='command-row' onClick={()=>navigate('/'+command)}><span className='command-chevron' style={{color}}>›</span><b style={{color}}>{command}_</b><span>– {description}</span></button>)}</div>

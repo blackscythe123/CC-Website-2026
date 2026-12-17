@@ -47,7 +47,7 @@
 /* Photo-realistic reference scene: live React terminal positioned over the actual screen. */
 .realistic-landing{background:#f4e0ca}
 .realistic-landing .landing-nav{margin:15px 1.6% 8px;height:50px}
-.photo-hero{position:relative;width:100%;aspect-ratio:1536/775;background:#f3dfca url('/desk-scene.webp') center/100% 100% no-repeat;container-type:inline-size;overflow:hidden}
+.photo-hero{position:relative;width:100%;aspect-ratio:1536/775;background:#f7ead6;container-type:inline-size;overflow:hidden}
 .photo-screen{position:absolute;left:23.45%;top:6.97%;width:56.65%;height:67.1%;display:grid;grid-template-columns:58% 42%;overflow:hidden;background:#ffebd4;background-image:linear-gradient(#b8997612 1px,transparent 1px),linear-gradient(90deg,#b8997612 1px,transparent 1px);background-size:1.55cqw 1.55cqw;border-radius:.35cqw;color:#101820;box-shadow:inset 0 0 16px #4b2b1718}
 .photo-screen .display-main{padding:2.1cqw 0 1cqw 1.8cqw;min-width:0}
 .photo-screen .terminal-welcome{font-size:.82cqw;margin-bottom:1.5cqw}
@@ -1273,21 +1273,6 @@ html,body{overscroll-behavior-x:none}
 /* One scroll cue, covering the photograph's printed arrow without a second bobbing copy. */
 .realistic-landing .photo-scroll{animation:none;bottom:0!important;width:52px;height:52px;background:#f5e5d3;box-shadow:0 0 0 7px #f5e5d3;border-radius:50%;transform:translateX(-50%)}
 @media(min-width:900px){.realistic-landing .photo-scroll{bottom:24px!important}}
-/* Natural desk variant. The original laptop remains a separate, unchanged image layer. */
-.realistic-landing .photo-hero{background-image:url('/desk-scene-natural-v2.webp')}
-.realistic-landing .photo-hero::before{content:'';position:absolute;inset:0;pointer-events:none;background:url('/desk-scene.webp') center/100% 100% no-repeat;clip-path:polygon(23% 2.8%,80.1% 2.8%,81.4% 3.2%,81.9% 4.5%,82.1% 7%,83% 75.2%,82.8% 77.5%,87.3% 89.8%,87.5% 91.3%,87.4% 93%,86.8% 94%,14.6% 94%,13.9% 93.3%,13.8% 91%,14.3% 89.6%,20.2% 77.2%,20.4% 74%,21.5% 6.5%,21.9% 4.4%,22.3% 3.5%)}
-.realistic-landing .photo-screen{z-index:1}
-.realistic-landing .photo-scroll{z-index:2;background:#dec1a0;box-shadow:none}
-@media(max-width:750px){.realistic-landing .photo-hero::before{display:none}}
-/* Gentle background-only tonal adjustment; original laptop stays above this layer. */
-.realistic-landing .photo-hero::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:inherit;filter:brightness(1.035) contrast(.95) saturate(1.1)}
-.realistic-landing .photo-hero::before{z-index:1}
-.realistic-landing .photo-screen{z-index:2}
-.realistic-landing .photo-scroll{z-index:3}
-/* Reference-inspired mint and blush succulent pots. */
-.realistic-landing .photo-hero{background-image:url('/desk-scene-succulents-v3.webp')}
-/* Lift the scene gently, with extra light on the shaded right wall. */
-.realistic-landing .photo-hero::after{background-image:linear-gradient(90deg,rgba(255,248,235,.025) 0%,rgba(255,248,235,.04) 55%,rgba(255,248,235,.16) 100%),url('/desk-scene-succulents-v3.webp');background-size:100% 100%;background-position:center;filter:brightness(1.065) contrast(.92) saturate(1.1)}
 /* Keep assembling objects outside the viewport from creating sideways page scrolling. */
 .ssn-scroll-site{overflow-x:clip}
 /* Portrait entrances use movement, replacing the older team opacity reveal. */

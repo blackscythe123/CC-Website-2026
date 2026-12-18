@@ -12,7 +12,7 @@ targetPortals:
   - main-portal
   - full-stack-portal
 vertical: full-stack
-coverImage: /uploads/1797613869573-inside-the-browser_-from-url-to-pixels.png
+coverImage: /uploads/1797613939561-inside-the-browser_-from-url-to-pixels.png
 tags:
   - full-stack
   - browser
@@ -34,7 +34,7 @@ isWipDraft: true
 
 
 
-![Neon Browser Rendering Pipeline](/uploads/1797613871189-neon-browser-rendering-pipeline.png)
+![Neon Browser Rendering Pipeline](/uploads/1797613941207-neon-browser-rendering-pipeline.png)
 
 
 
@@ -108,7 +108,7 @@ Every HTML element becomes a node. Elements can have parent nodes, child nodes a
 
 
 
-![HTML to DOM_ Parsing in Action](/uploads/1797613872750-html-to-dom_-parsing-in-action.png)
+![HTML to DOM_ Parsing in Action](/uploads/1797613942673-html-to-dom_-parsing-in-action.png)
 
 
 
@@ -163,7 +163,7 @@ The CSSOM contains the parsed CSS rules and their relationships.
 
 
 
-![CSS to CSSOM_ Building the Style Tree](/uploads/1797613874302-css-to-cssom_-building-the-style-tree.png)
+![CSS to CSSOM_ Building the Style Tree](/uploads/1797613944227-css-to-cssom_-building-the-style-tree.png)
 
 
 
@@ -205,7 +205,7 @@ The render tree represents the content that participates in rendering, along wit
 
 
 
-![DOM + CSSOM_ Building the Render Tree](/uploads/1797613875716-dom-cssom_-building-the-render-tree.png)
+![DOM + CSSOM_ Building the Render Tree](/uploads/1797613945665-dom-cssom_-building-the-render-tree.png)
 
 
 
@@ -264,6 +264,10 @@ During layout, the browser determines:
 
 
 
+
+
+
+![Neon CSS Layout and Box Model Infographic](/uploads/1797613946990-neon-css-layout-and-box-model-infographi.png)
 
 
 

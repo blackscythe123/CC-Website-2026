@@ -63,7 +63,8 @@
       "contributions": [
         "code",
         "content",
-        "design"
+        "design",
+        "review"
       ]
     },
     {
@@ -183,6 +184,15 @@
       "name": "R-Sundararajan",
       "avatar_url": "https://avatars.githubusercontent.com/u/189998518?v=4",
       "profile": "https://github.com/R-Sundararajan",
+      "contributions": [
+        "content"
+      ]
+    },
+    {
+      "login": "rohit-sabapathi",
+      "name": "Rohit Sabapathi A",
+      "avatar_url": "https://avatars.githubusercontent.com/u/148078755?v=4",
+      "profile": "https://github.com/rohit-sabapathi",
       "contributions": [
         "content"
       ]

@@ -4,7 +4,7 @@
 [![Website](https://img.shields.io/badge/website-ssncc.in-111?style=flat-square)](https://ssncc.in)
 [![CMS Studio](https://img.shields.io/badge/write-cms.ssncc.in-111?style=flat-square)](https://cms.ssncc.in)
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-22-orange.svg?style=flat-square)](#contributors)
+[![All Contributors](https://img.shields.io/badge/all_contributors-23-orange.svg?style=flat-square)](#contributors)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
 The website of **SSN Coding Club (CC)**: a main site, eight vertical portals and **CMS Studio**, a Git-backed content studio. There is **no database**: every article, event, role and image lives in this repository, and every change goes through a pull request.
@@ -138,24 +138,25 @@ Everyone who has shaped this site: code, writing, reviews, tests and the infrast
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/Ramcharan-Swaminathan"><img src="https://avatars.githubusercontent.com/u/139494941?v=4?s=100" width="100px;" alt="Ramcharan S"/><br /><sub><b>Ramcharan S</b></sub></a><br /><sub>Writing · Reviews</sub></td>
     </tr>
     <tr>
-      <td align="center" valign="top" width="14.29%"><a href="https://github.com/AvGeeky"><img src="https://avatars.githubusercontent.com/u/112182195?v=4?s=100" width="100px;" alt="Saipranav"/><br /><sub><b>Saipranav</b></sub></a><br /><sub>Writing</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/gautham-gln"><img src="https://avatars.githubusercontent.com/u/202831931?v=4?s=100" width="100px;" alt="Gautham Narayan G"/><br /><sub><b>Gautham Narayan G</b></sub></a><br /><sub>Writing</sub></td>
-      <td align="center" valign="top" width="14.29%"><a href="https://github.com/Pranvesh-Kun"><img src="https://avatars.githubusercontent.com/u/172109293?v=4?s=100" width="100px;" alt="Pranvesh B"/><br /><sub><b>Pranvesh B</b></sub></a><br /><sub>Writing</sub></td>
-      <td align="center" valign="top" width="14.29%"><a href="https://github.com/slimycashcodes"><img src="https://avatars.githubusercontent.com/u/130126170?v=4?s=100" width="100px;" alt="Rahul Suresh"/><br /><sub><b>Rahul Suresh</b></sub></a><br /><sub>Writing</sub></td>
+      <td align="center" valign="top" width="14.29%"><a href="https://github.com/AvGeeky"><img src="https://avatars.githubusercontent.com/u/112182195?v=4?s=100" width="100px;" alt="Saipranav"/><br /><sub><b>Saipranav</b></sub></a><br /><sub>Writing</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/Shailesh926"><img src="https://avatars.githubusercontent.com/u/157290223?v=4?s=100" width="100px;" alt="Shailesh926"/><br /><sub><b>Shailesh926</b></sub></a><br /><sub>Writing</sub></td>
+      <td align="center" valign="top" width="14.29%"><a href="https://github.com/SwathiiBaskar"><img src="https://avatars.githubusercontent.com/u/214531660?v=4?s=100" width="100px;" alt="Swathi Baskar"/><br /><sub><b>Swathi Baskar</b></sub></a><br /><sub>Writing</sub></td>
+      <td align="center" valign="top" width="14.29%"><a href="https://github.com/slimycashcodes"><img src="https://avatars.githubusercontent.com/u/130126170?v=4?s=100" width="100px;" alt="Rahul Suresh"/><br /><sub><b>Rahul Suresh</b></sub></a><br /><sub>Writing</sub></td>
+      <td align="center" valign="top" width="14.29%"><a href="https://github.com/Pranvesh-Kun"><img src="https://avatars.githubusercontent.com/u/172109293?v=4?s=100" width="100px;" alt="Pranvesh B"/><br /><sub><b>Pranvesh B</b></sub></a><br /><sub>Writing</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/Amudhan-A"><img src="https://avatars.githubusercontent.com/u/191139368?v=4?s=100" width="100px;" alt="Amudhan-A"/><br /><sub><b>Amudhan-A</b></sub></a><br /><sub>Writing</sub></td>
-      <td align="center" valign="top" width="14.29%"><a href="https://github.com/Barath-j593"><img src="https://avatars.githubusercontent.com/u/198330371?v=4?s=100" width="100px;" alt="Barath j"/><br /><sub><b>Barath j</b></sub></a><br /><sub>Writing</sub></td>
     </tr>
     <tr>
+      <td align="center" valign="top" width="14.29%"><a href="https://github.com/Barath-j593"><img src="https://avatars.githubusercontent.com/u/198330371?v=4?s=100" width="100px;" alt="Barath j"/><br /><sub><b>Barath j</b></sub></a><br /><sub>Writing</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/shalonjovan"><img src="https://avatars.githubusercontent.com/u/190952582?v=4?s=100" width="100px;" alt="CacCat"/><br /><sub><b>CacCat</b></sub></a><br /><sub>Writing</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/Praveenpk2112"><img src="https://avatars.githubusercontent.com/u/183473225?v=4?s=100" width="100px;" alt="Praveenpk2112"/><br /><sub><b>Praveenpk2112</b></sub></a><br /><sub>Writing · Reviews</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/R-Sundararajan"><img src="https://avatars.githubusercontent.com/u/189998518?v=4?s=100" width="100px;" alt="R-Sundararajan"/><br /><sub><b>R-Sundararajan</b></sub></a><br /><sub>Writing</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/rohit-sabapathi"><img src="https://avatars.githubusercontent.com/u/148078755?v=4?s=100" width="100px;" alt="Rohit Sabapathi A"/><br /><sub><b>Rohit Sabapathi A</b></sub></a><br /><sub>Writing</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/root-sarvesh"><img src="https://avatars.githubusercontent.com/u/62554695?v=4?s=100" width="100px;" alt="Sarvesh K P"/><br /><sub><b>Sarvesh K P</b></sub></a><br /><sub>Writing</sub></td>
-      <td align="center" valign="top" width="14.29%"><a href="https://github.com/SwathiiBaskar"><img src="https://avatars.githubusercontent.com/u/214531660?v=4?s=100" width="100px;" alt="Swathi Baskar"/><br /><sub><b>Swathi Baskar</b></sub></a><br /><sub>Writing</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/Thushar070"><img src="https://avatars.githubusercontent.com/u/204050942?v=4?s=100" width="100px;" alt="Thushar TL"/><br /><sub><b>Thushar TL</b></sub></a><br /><sub>Writing · Reviews</sub></td>
     </tr>
     <tr>
+      <td align="center" valign="top" width="14.29%"><a href="https://github.com/Tushyent"><img src="https://avatars.githubusercontent.com/u/195173388?v=4?s=100" width="100px;" alt="Tushyent N P"/><br /><sub><b>Tushyent N P</b></sub></a><br /><sub>Writing · Reviews</sub></td>
       <td align="center" valign="top" width="14.29%"><a href="https://github.com/Shivaprakash-NP"><img src="https://avatars.githubusercontent.com/u/177909871?v=4?s=100" width="100px;" alt="shiva___np"/><br /><sub><b>shiva___np</b></sub></a><br /><sub>Writing</sub></td>
     </tr>
   </tbody>

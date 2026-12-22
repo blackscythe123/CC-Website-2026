@@ -98,15 +98,6 @@
       ]
     },
     {
-      "login": "AvGeeky",
-      "name": "Saipranav",
-      "avatar_url": "https://avatars.githubusercontent.com/u/112182195?v=4",
-      "profile": "https://github.com/AvGeeky",
-      "contributions": [
-        "content"
-      ]
-    },
-    {
       "login": "gautham-gln",
       "name": "Gautham Narayan G",
       "avatar_url": "https://avatars.githubusercontent.com/u/202831931?v=4",
@@ -116,10 +107,28 @@
       ]
     },
     {
-      "login": "Pranvesh-Kun",
-      "name": "Pranvesh B",
-      "avatar_url": "https://avatars.githubusercontent.com/u/172109293?v=4",
-      "profile": "https://github.com/Pranvesh-Kun",
+      "login": "AvGeeky",
+      "name": "Saipranav",
+      "avatar_url": "https://avatars.githubusercontent.com/u/112182195?v=4",
+      "profile": "https://github.com/AvGeeky",
+      "contributions": [
+        "content"
+      ]
+    },
+    {
+      "login": "Shailesh926",
+      "name": "Shailesh926",
+      "avatar_url": "https://avatars.githubusercontent.com/u/157290223?v=4",
+      "profile": "https://github.com/Shailesh926",
+      "contributions": [
+        "content"
+      ]
+    },
+    {
+      "login": "SwathiiBaskar",
+      "name": "Swathi Baskar",
+      "avatar_url": "https://avatars.githubusercontent.com/u/214531660?v=4",
+      "profile": "https://github.com/SwathiiBaskar",
       "contributions": [
         "content"
       ]
@@ -134,10 +143,10 @@
       ]
     },
     {
-      "login": "Shailesh926",
-      "name": "Shailesh926",
-      "avatar_url": "https://avatars.githubusercontent.com/u/157290223?v=4",
-      "profile": "https://github.com/Shailesh926",
+      "login": "Pranvesh-Kun",
+      "name": "Pranvesh B",
+      "avatar_url": "https://avatars.githubusercontent.com/u/172109293?v=4",
+      "profile": "https://github.com/Pranvesh-Kun",
       "contributions": [
         "content"
       ]
@@ -207,19 +216,20 @@
       ]
     },
     {
-      "login": "SwathiiBaskar",
-      "name": "Swathi Baskar",
-      "avatar_url": "https://avatars.githubusercontent.com/u/214531660?v=4",
-      "profile": "https://github.com/SwathiiBaskar",
-      "contributions": [
-        "content"
-      ]
-    },
-    {
       "login": "Thushar070",
       "name": "Thushar TL",
       "avatar_url": "https://avatars.githubusercontent.com/u/204050942?v=4",
       "profile": "https://github.com/Thushar070",
+      "contributions": [
+        "content",
+        "review"
+      ]
+    },
+    {
+      "login": "Tushyent",
+      "name": "Tushyent N P",
+      "avatar_url": "https://avatars.githubusercontent.com/u/195173388?v=4",
+      "profile": "https://github.com/Tushyent",
       "contributions": [
         "content",
         "review"
